@@ -32,11 +32,11 @@ function channelMenu(r, on) {
   ];
 }
 
-/** A channel's row (`r`: channel-model.js rowOf, with `chosen`: its details are shown). */
+/** A channel's row (`r`: channel-model.js rowOf). */
 export function channelRow(r, on) {
-  const row = el(
+  return el(
     'div',
-    { class: `item pick${r.chosen ? ' chosen' : ''}` },
+    { class: 'item' },
     avatar(r),
     el(
       'div',
@@ -53,10 +53,6 @@ export function channelRow(r, on) {
     ),
     menuButton(`Actions for ${r.name}`, () => channelMenu(r, on)),
   );
-  row.addEventListener('click', (e) => {
-    if (!e.target.closest('button, a')) on.choose(r.login);
-  });
-  return row;
 }
 
 /** One of a channel's VODs, in its details, with "Save again" or "Try again" when that can help. */

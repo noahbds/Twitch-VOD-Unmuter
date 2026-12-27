@@ -86,7 +86,7 @@ const ORDERS = {
     (deletedOn(a, about) ?? Infinity) - (deletedOn(b, about) ?? Infinity) || a.savedAt - b.savedAt,
 };
 
-/** The VODs to list: `view` is { text, filter, order, channel }. */
+/** The VODs to list: `view` is { text, filter, order }. */
 export function pickVods(vods, view, about) {
   const words = String(view.text || '')
     .toLowerCase()
@@ -96,7 +96,6 @@ export function pickVods(vods, view, about) {
   const order = ORDERS[view.order] || ORDERS.newest;
   return vods
     .filter((v) => {
-      if (view.channel && v.channel !== view.channel) return false;
       const text = `${v.channel || ''} ${v.title || ''}`.toLowerCase();
       return words.every((w) => text.includes(w)) && test(v, about);
     })

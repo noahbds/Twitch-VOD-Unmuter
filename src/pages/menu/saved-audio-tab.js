@@ -10,7 +10,7 @@ import { $, api, askBackground, BACKUP_URL } from '../page-parts/background-requ
 import { confirmBox } from '../page-parts/confirm-box.js';
 import { filterChips } from '../page-parts/filter-chips.js';
 import { keyedList, onceAFrame } from '../page-parts/keyed-list.js';
-import { isWide, openSheet } from '../page-parts/sheet.js';
+import { openSheet } from '../page-parts/sheet.js';
 import { saveNow } from './auto-save/channel-actions.js';
 import { selectionBar, undoBar } from './saved/bottom-bars.js';
 import { channelFaces, faceOf } from './saved/channel-faces.js';
@@ -42,13 +42,13 @@ let settings = SETTINGS,
   faces = {},
   smaller = false;
 /** What is shown. */
-const view = { filter: 'all', order: DEFAULT_ORDER, channel: null, chosen: null, most: PAGE };
+const view = { filter: 'all', order: DEFAULT_ORDER, most: PAGE };
 /** The ticked VODs' keys, and the channels open in the list by channel. */
 const ticked = new Set(),
   openGroups = new Set();
 /** The VODs listed now, by key. */
 let byKey = new Map();
-/** The open details panel, when the page has no room for the column: { key, box, close }. */
+/** The open details panel: { key, box, close }. */
 let sheet = null;
 
 /** The saved VODs, without those being deleted. */
@@ -113,16 +113,7 @@ const on = {
     if (!openGroups.delete(channel)) openGroups.add(channel);
     draw();
   },
-  choose(key) {
-    if (!isWide()) return;
-    view.chosen = key;
-    draw();
-  },
   details(key) {
-    if (isWide()) {
-      on.choose(key);
-      return;
-    }
     const box = el('div');
     sheet = { key, box };
     drawDetails();
@@ -178,20 +169,6 @@ const showFilters = filterChips(
   { all: 'All', pinned: 'Pinned', incomplete: 'Incomplete', watched: 'Watched', gone: 'Deleted on Twitch' },
   (key) => lookAt({ filter: key }),
 );
-const showChannels = keyedList($('savedChannels'), (c) =>
-  el(
-    'button',
-    {
-      type: 'button',
-      class: 'chip',
-      'data-act': 'channel',
-      'aria-pressed': String(c.on),
-      onclick: () => lookAt({ channel: c.on ? null : c.key }),
-    },
-    c.name,
-    el('span', { class: 'count' }, ` ${c.count}`),
-  ),
-);
 
 /** Changes what is listed, from its start. */
 function lookAt(patch) {
@@ -223,8 +200,7 @@ function message(all, picked) {
 /** The rows to draw: the VODs, or the channels with the open ones' VODs (a channel alone starts open). */
 function rowsOf(picked) {
   const grouped = view.order === 'channel';
-  const item = (v) =>
-    vodItem(v, about(), { ticked: ticked.has(v.vod), chosen: isWide() && v.vod === view.chosen, grouped });
+  const item = (v) => vodItem(v, about(), { ticked: ticked.has(v.vod), grouped });
   if (!grouped) return picked.slice(0, view.most).map(item);
   const groups = byChannel(picked);
   return groups.flatMap(({ channel, vods, bytes }) => {
@@ -239,20 +215,15 @@ function rowsOf(picked) {
 
 /** What was drawn last in the details: the same isn't drawn again. */
 let drawnDetails = '';
-/** Draws the chosen VOD's details, where they are open. */
+/** Draws a VOD's details, when they are open. */
 function drawDetails() {
-  const wide = isWide();
-  const box = wide ? $('savedDetails') : sheet && sheet.box;
-  if (!box) return;
-  const v = savedVods().find((x) => x.vod === (wide ? view.chosen : sheet.key));
-  const now = JSON.stringify([wide, v, v && about().played[v.vodId], [...gone], settings, faces]);
+  if (!sheet) return;
+  const { box, key } = sheet;
+  const v = savedVods().find((x) => x.vod === key);
+  const now = JSON.stringify([v, v && about().played[v.vodId], [...gone], settings, faces]);
   if (now === drawnDetails && box.childElementCount) return;
   drawnDetails = now;
-  box.replaceChildren(
-    ...(v
-      ? vodDetails(v, about(), on)
-      : [el('p', { class: 'muted' }, wide ? 'Pick a VOD to see its details.' : 'No longer saved.')]),
-  );
+  box.replaceChildren(...(v ? vodDetails(v, about(), on) : [el('p', { class: 'muted' }, 'No longer saved.')]));
 }
 
 /** Draws the bars at the bottom. A VOD no longer listed is no longer ticked: nothing hidden gets deleted. */
@@ -280,23 +251,12 @@ async function undo(id) {
 
 /** The VODs that match the search and the filters, in order. */
 const pickedNow = () =>
-  pickVods(
-    savedVods(),
-    { text: $('savedFilter').value, filter: view.filter, order: view.order, channel: view.channel },
-    about(),
-  );
-
-/** Puts the filters under the search field, or in the side column when there is one. */
-function placeFilters() {
-  if (isWide()) $('savedChannels').before($('savedFilters'));
-  else $('savedTools').after($('savedFilters'));
-}
+  pickVods(savedVods(), { text: $('savedFilter').value, filter: view.filter, order: view.order }, about());
 
 /** Draws the whole tab from what was read. */
 const draw = onceAFrame(() => {
   const all = savedVods();
   byKey = new Map(all.map((v) => [v.vod, v]));
-  if (view.channel && !all.some((v) => v.channel === view.channel)) view.channel = null;
   const picked = pickedNow();
   $('savedCount').textContent = all.length ? String(all.length) : '';
   $('storage').replaceChildren(
@@ -306,16 +266,6 @@ const draw = onceAFrame(() => {
   $('savedFilters').hidden = !all.length;
   $('deleteAll').hidden = !all.length;
   showFilters(filterCounts(all, about()), view.filter);
-  showChannels(
-    isWide()
-      ? byChannel(all).map((g) => ({
-          key: g.channel,
-          name: faceOf(g.channel, faces).name,
-          count: g.vods.length,
-          on: g.channel === view.channel,
-        }))
-      : [],
-  );
   const instead = message(all, picked);
   $('savedMessage').hidden = !instead;
   $('savedMessage').replaceChildren(...(instead || []));
@@ -386,11 +336,6 @@ $('deleteAll').addEventListener('click', async () => {
 $('backup').addEventListener('click', () => {
   api.tabs.create({ url: BACKUP_URL });
   window.close();
-});
-placeFilters();
-matchMedia('(min-width: 900px)').addEventListener('change', () => {
-  placeFilters();
-  draw();
 });
 
 /** Saved audio is read when its tab is first shown. */

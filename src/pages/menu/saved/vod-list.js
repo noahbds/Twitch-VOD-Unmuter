@@ -24,12 +24,12 @@ const deletedText = (t) => (t > Date.now() ? `deleted ${day(t)}` : 'deleted soon
 const nameOf = (v) => v.title || `${v.channel || 'Unknown channel'}, ${day(v.streamedAt)}`;
 
 /**
- * What a row shows, as plain data (keyed-list.js). `ticked`, `chosen`: its
- * state in the list; `grouped`: under its channel's heading, which says whose
+ * What a row shows, as plain data (keyed-list.js). `ticked`: its
+ * box in the list; `grouped`: under its channel's heading, which says whose
  * it is. A VOD saved whole says so among the facts; the bar is only for one
  * with parts that can still be saved.
  */
-export function vodItem(v, about, { ticked, chosen, grouped }) {
+export function vodItem(v, about, { ticked, grouped }) {
   const c = coverage(v);
   const whole = c.saved === c.total;
   const face = faceOf(v.channel, about.faces);
@@ -54,7 +54,6 @@ export function vodItem(v, about, { ticked, chosen, grouped }) {
     dev: about.dev ? devLines(v) : null,
     bar: c.left ? shares(c) : null,
     ticked,
-    chosen,
   };
 }
 
@@ -86,9 +85,9 @@ function vodActions(v, about, on) {
 
 /** A saved VOD's row (`item`: vodItem). `on.vod(key)` gives the VOD, `on.about()` what is known besides. */
 export function vodRow(item, on) {
-  const row = el(
+  return el(
     'div',
-    { class: `item pick${item.chosen ? ' chosen' : ''}` },
+    { class: 'item' },
     el('input', {
       type: 'checkbox',
       class: 'tick',
@@ -114,10 +113,6 @@ export function vodRow(item, on) {
       ...vodActions(on.vod(item.key), on.about(), on),
     ]),
   );
-  row.addEventListener('click', (e) => {
-    if (!e.target.closest('button, a, input')) on.choose(item.key);
-  });
-  return row;
 }
 
 /** A channel's heading in the list by channel; a click opens or closes it. */

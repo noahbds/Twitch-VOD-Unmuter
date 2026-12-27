@@ -55,7 +55,6 @@ test('filters, search and orders of saved VODs', () => {
   assert.equal(ids({ order: 'biggest' }), '213');
   assert.equal(ids({ order: 'expiring' }), '312', "a channel's own time counts, a pinned VOD comes last");
   assert.equal(ids({ text: 'climb A' }), '1');
-  assert.equal(ids({ channel: 'b' }), '3');
   assert.equal(S.deletedOn(list[1], a), null, 'pinned: never');
   assert.equal(
     S.deletedOn(vod('9', { channel: 'c' }), about({ rules: { c: { keepDays: 0 } } })),

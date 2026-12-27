@@ -5,7 +5,7 @@ import { $, api } from '../page-parts/background-request.js';
 import { bindChannelForm, parseChannelLogin } from '../page-parts/channel-input.js';
 import { filterChips } from '../page-parts/filter-chips.js';
 import { keyedList, onceAFrame } from '../page-parts/keyed-list.js';
-import { isWide, openSheet } from '../page-parts/sheet.js';
+import { openSheet } from '../page-parts/sheet.js';
 import { timeAgo } from '../../common/format.js';
 import { followedTaken } from '../../common/settings-defaults.js';
 import { channelRows, filterCounts, groupProblems, pickRows } from './auto-save/channel-model.js';
@@ -25,9 +25,9 @@ const STORED = {
 let settings = SETTINGS,
   stored = STORED,
   rows = [];
-/** What is shown: the filter, whether every channel is, and the channel whose details are open. */
-const view = { filter: 'all', showAll: false, chosen: null };
-/** The open details panel's channel, when the page has no room for the column. */
+/** What is shown: the filter, and whether every channel is. */
+const view = { filter: 'all', showAll: false };
+/** The open details panel: { login, box }. */
 let sheet = null;
 
 /** A VOD's id when the text is a link to one, else null. */
@@ -51,18 +51,8 @@ const on = {
       draw();
     }
   },
-  /** A click on a row: its details, where there is a column for them. */
-  choose(login) {
-    if (!isWide()) return;
-    view.chosen = login;
-    draw();
-  },
-  /** "Details…": in the column, or over the page. */
+  /** "Details…": over the menu. */
   details(login) {
-    if (isWide()) {
-      on.choose(login);
-      return;
-    }
     const box = el('div');
     sheet = { login, box };
     drawDetails();
@@ -103,21 +93,19 @@ const showFilters = filterChips(
 
 /** What was drawn last in the details, so the same isn't drawn again (a list open in it would close). */
 let drawnDetails = '';
-/** Draws the chosen channel's details, where they are open. */
+/** Draws a channel's details, when they are open. */
 function drawDetails() {
-  const wide = isWide();
-  const login = wide ? view.chosen : sheet && sheet.login;
-  const box = wide ? $('autoDetails') : sheet && sheet.box;
-  if (!box) return;
+  if (!sheet) return;
+  const { box, login } = sheet;
   const r = rows.find((x) => x.login === login);
   const vods = Object.entries(stored.autoState.vods || {}).filter(([, v]) => v.channel === login);
-  const now = JSON.stringify([wide, r, vods, settings.keepDays, settings.channelRules]);
+  const now = JSON.stringify([r, vods, settings.keepDays, settings.channelRules]);
   if (now === drawnDetails && box.childElementCount) return;
   drawnDetails = now;
   box.replaceChildren(
     ...(r
       ? channelDetails(r, { settings, state: stored.autoState }, on).filter(Boolean)
-      : [el('p', { class: 'muted' }, wide ? 'Pick a channel to see its VODs and options.' : 'No longer in the list.')]),
+      : [el('p', { class: 'muted' }, 'No longer in the list.')]),
   );
 }
 
@@ -155,7 +143,7 @@ const draw = onceAFrame(() => {
   showFilters(counts, view.filter);
   $('autoFilters').hidden = !rows.length;
   showProblems(problems());
-  showRows(picked.rows.map((r) => Object.assign({ chosen: isWide() && r.login === view.chosen }, r)));
+  showRows(picked.rows);
   $('showAll').hidden = !picked.more;
   $('showAll').textContent = `Show ${picked.more} more channel${picked.more === 1 ? '' : 's'}`;
   $('noChannels').hidden = !rows.length || picked.rows.length > 0 || picked.more > 0;
@@ -213,7 +201,6 @@ $('showAll').addEventListener('click', () => {
   draw();
 });
 $('activityBox').addEventListener('toggle', draw);
-matchMedia('(min-width: 900px)').addEventListener('change', draw);
 
 /** The tab is read when it is first shown, then kept up to date. */
 let loaded = false;

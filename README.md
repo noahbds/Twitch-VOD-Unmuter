@@ -304,8 +304,6 @@ on this computer only.
   pin, export, delete or make them smaller at once.
 - **Undo:** what you delete there is really deleted 30 seconds later, even if
   the menu is closed. Until then, *Undo* keeps it.
-- **Full page** (top right) opens the menu as a page, with the details beside
-  the lists.
 - The list opens instantly, with no Twitch tab: the extension keeps a copy of
   it (details only, no audio), which Twitch pages update when saved audio
   changes ("Updated 5 min ago"). Deleting, pinning or compressing with no

@@ -21,8 +21,3 @@ export function openSheet(title, content) {
   box.showModal();
   return () => box.close();
 }
-
-/** Whether the menu is open as a full page with room for a details column. */
-export const isWide = () =>
-  document.documentElement.classList.contains('vu-in-tab') &&
-  matchMedia('(min-width: 900px) and (pointer: fine)').matches;
