@@ -101,6 +101,19 @@ Twitch отдаёт оригинальный звук только сайту ww
 **Конфиденциальность:** всё остаётся в вашем браузере. Без аккаунта, без сервера, без аналитики, без слежки. Расширение обращается только к Twitch.
 ```
 
+## Russian: release notes for version 3.3.0
+
+```
+Новое:
+• Расширение теперь доступно и на русском, испанском и французском языках. Язык выбирается по языку вашего браузера.
+
+Исправлено:
+• Функция «Удалять после просмотра» часто ничего не удаляла. Теперь запись считается просмотренной, когда вы дошли до конца и воспроизвели не меньше половины. Её сохранённый звук удаляется через день, даже если ни одна вкладка Twitch не открыта. Когда именно, показано на вкладке «Сохранено».
+
+Изменено:
+• Меню больше не открывается на отдельной странице.
+```
+
 ---
 
 # Spanish
@@ -186,6 +199,19 @@ Recupera el sonido de las partes silenciadas de los VOD de Twitch mientras exist
 **Privacidad:** todo se queda en tu navegador. Sin cuenta, sin servidor, sin analíticas, sin rastreo. La extensión solo se comunica con Twitch.
 ```
 
+## Spanish: release notes for version 3.3.0
+
+```
+Novedades:
+• La extensión ahora también está en español, francés y ruso. Usa el idioma de tu navegador.
+
+Corregido:
+• «Eliminar después de verlo» a menudo no eliminaba nada. Ahora un VOD cuenta como visto cuando llegas al final y has reproducido al menos la mitad, y su audio guardado se elimina un día después, aunque no haya ninguna pestaña de Twitch abierta. La pestaña «Guardado» indica cuándo.
+
+Cambios:
+• El menú ya no se abre a página completa.
+```
+
 ---
 
 # French
@@ -269,4 +295,17 @@ Rétablit le son des parties muettes des VOD Twitch tant que l'audio d'origine e
 * Ni affiliée à Twitch ni approuvée par Twitch.
 
 **Confidentialité :** tout reste dans votre navigateur. Pas de compte, pas de serveur, pas de statistiques, pas de pistage. L'extension ne communique qu'avec Twitch.
+```
+
+## French: release notes for version 3.3.0
+
+```
+Nouveautés :
+• L'extension est maintenant aussi en français, en espagnol et en russe. Elle suit la langue de votre navigateur.
+
+Corrigé :
+• « Supprimer après l'avoir regardée » ne supprimait souvent rien. Une VOD compte maintenant comme regardée quand vous arrivez à la fin en ayant lu au moins la moitié, et son audio sauvegardé est supprimé un jour plus tard, même sans onglet Twitch ouvert. L'onglet « Sauvegardé » indique quand.
+
+Changé :
+• Le menu ne s'ouvre plus en pleine page.
 ```

@@ -104,7 +104,7 @@ Runs the auto-save check every 20 minutes, only when the user has added channels
 ### Justification de l'autorisation d'accès à l'hôte
 
 ```
-www.twitch.tv, m.twitch.tv and player.twitch.tv: the content scripts run on Twitch's VOD player to replace muted video segments with the original audio, to show the unmute counter and seek bar colors, and to store saved audio in twitch.tv's local browser storage (and export or import it on a twitch.tv page, since that's where it is stored). gql.twitch.tv: the background script asks Twitch's API for the recent VODs of the channels the user added to auto-save, and for the names and pictures of the channels shown in the menu. The extension runs on no other website and contacts no server other than Twitch.
+www.twitch.tv, m.twitch.tv and player.twitch.tv: the content scripts run on Twitch's VOD player to replace muted video segments with the original audio, to show the unmute counter and seek bar colors, and to store saved audio in twitch.tv's local browser storage (and export or import it on a twitch.tv page, since that's where it is stored). gql.twitch.tv: the background script asks Twitch's API for the recent VODs of the channels the user added to auto-save, for whether the stream of a VOD the user watched is over (only with "Delete after I've watched it" on), and for the names and pictures of the channels shown in the menu. The extension runs on no other website and contacts no server other than Twitch.
 ```
 
 ### Consommation des données (what to tick)
@@ -200,6 +200,21 @@ Why some code looks unusual:
 - Saved audio lives in twitch.tv's IndexedDB (so it survives removing the extension). The page script starts a small worker from a Blob (src/store-worker/store-worker.js, bundled into hook.js as a string) that owns that database and re-encodes saved audio to AAC with WebCodecs (in Firefox, which can't encode AAC, with the WebAssembly encoder above, which this worker starts as a worker of its own from aac-encoder.js), so neither the page nor Twitch's video player worker is slowed down by it. The page talks to it over a MessageChannel.
 - Optional compatibility with the TwitchNoSub extension (subscriber-only VODs): if TwitchNoSub's page script holds the address of its own player patch (its global patch_url, or, in its versions from 2026, twitch.tv's localStorage key tns_internal_patch_url), auto-save loads that file, and only that file (an extension URL ending in src/patch_amazonworker.js), with importScripts in a small worker. It is code from another installed extension, never from the web. When that address is not an extension URL (TwitchNoSub 0.9.3 for Chrome imports its patch from jsDelivr), nothing is loaded: auto-save only tells the user to update TwitchNoSub.
 - No remote code, no eval, no analytics. Data stays in the browser (see the privacy policy).
+```
+
+### Release notes for version 3.3.0
+
+In Russian, Spanish and French: STORE_LISTING_TRANSLATED.md.
+
+```
+New:
+• The extension is now also in French, Russian and Spanish. It follows your browser's language.
+
+Fixed:
+• "Delete after I've watched it" often deleted nothing. A VOD now counts as watched once you reach its end with at least half of it played, and its saved audio is deleted a day later, even with no Twitch tab open. The Saved tab says when.
+
+Changed:
+• The menu no longer opens as a full page.
 ```
 
 ### Release notes for version 3.2.0

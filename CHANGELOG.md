@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.3.0 (in progress: not released yet)
+
+- **New: in French, Russian and Spanish**, besides English. The menu, the
+  counter and its panel, the seek bar's tooltips, the backup page and the
+  notifications follow your browser's own language. The diagnostic report stays
+  in English.
+- **Fixed: *Delete after I've watched it* often deleted nothing.**
+  - A VOD now counts as watched once you reach its end with at least half of it
+    played. Before, 90% of it had to be played, so skipping around was enough
+    to keep it for ever.
+  - A VOD could be taken for still live long after its stream, and kept: Twitch
+    is now asked.
+  - It no longer waits for you to open a Twitch tab: the extension opens its
+    own for a moment (not with *Open a Twitch tab if needed* off).
+  - The Saved tab says when the audio of a watched VOD is deleted.
+- **Auto-save skips the VODs you watched by the same rule:** the end reached
+  with at least half played, or 90% played.
+- **Removed: the menu as a full page.** The menu does the same in less space.
+- Small wording fixes, such as "1 hour ago" instead of "1 hours ago".
+
 ## 3.2.0 (2026-12-25)
 
 - **New Auto-save tab.** All your channels are in one list, added by hand or
