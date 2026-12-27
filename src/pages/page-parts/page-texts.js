@@ -331,7 +331,7 @@ export const TEXTS = {
   Restore: { es: 'Restaurar', fr: 'Restaurer', ru: 'Восстановить' },
   Dismiss: { es: 'Descartar', fr: 'Ignorer', ru: 'Скрыть' },
   Sections: { es: 'Secciones', fr: 'Sections', ru: 'Разделы' },
-  'Auto-save': { es: 'Autoguardado', fr: 'Auto', ru: 'Автосохранение' },
+  'Auto-save': { es: 'Autoguardado', fr: 'Sauvegarde auto', ru: 'Автосохранение' },
   'Saved <1></1>': { es: 'Guardado <1></1>', fr: 'Sauvegardé <1></1>', ru: 'Сохранено <1></1>' },
   Help: { es: 'Ayuda', fr: 'Aide', ru: 'Справка' },
   'In the player': { es: 'En el reproductor', fr: 'Dans le lecteur', ru: 'В плеере' },

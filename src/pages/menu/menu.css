@@ -99,7 +99,8 @@ nav {
   border-bottom: 1px solid var(--line);
 }
 nav button {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
