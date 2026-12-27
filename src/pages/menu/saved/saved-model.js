@@ -1,9 +1,9 @@
 // Menu, Saved tab. Pure: from the saved VODs to what the list shows (which
 // ones, in which order, what each says). `about` is what is known besides
 // the list: { gone: Set of VOD ids deleted on Twitch, played: watchedVods,
-// keepDays, rules: channelRules, limit: bytes, 0 for none }.
+// deleteWatched, keepDays, rules: channelRules, limit: bytes, 0 for none }.
 import { mb } from '../../../common/format.js';
-import { playedSeconds, watchedWhole } from '../../../common/watched-ranges.js';
+import { DELETE_WATCHED_MS, playedSeconds, watchedWhole } from '../../../common/watched-ranges.js';
 
 /** Close to the storage limit from this share of it. */
 const NEARLY_FULL = 0.85;
@@ -43,14 +43,24 @@ export function watchedPercent(v, about) {
   const w = v.vodId && about.played[v.vodId];
   return w && w.length > 0 ? Math.min(100, Math.round((playedSeconds(w.played, w.length) / w.length) * 100)) : null;
 }
-/** Whether the VOD was watched whole. */
+/** Whether the VOD counts as watched. */
 const isWatched = (v, about) => {
   const w = v.vodId && about.played[v.vodId];
   return !!w && watchedWhole(w.played, w.length);
 };
 
+/** When "Delete after I've watched it" deletes a VOD's audio, or null: off, pinned or not watched. */
+export const watchedDeletedOn = (v, about) =>
+  about.deleteWatched && !v.pinned && isWatched(v, about) ? about.played[v.vodId].at + DELETE_WATCHED_MS : null;
+
 /** When a VOD's audio is deleted automatically, or null: pinned, or kept always. */
 export function deletedOn(v, about) {
+  const kept = keptUntil(v, about),
+    watched = watchedDeletedOn(v, about);
+  return kept && watched ? Math.min(kept, watched) : kept || watched;
+}
+/** When the "Keep for" setting, or its channel's own, deletes it, or null. */
+function keptUntil(v, about) {
   const rule = about.rules[String(v.channel || '').toLowerCase()];
   const days = rule && rule.keepDays !== undefined ? rule.keepDays : about.keepDays;
   return v.pinned || !days || !v.savedAt ? null : v.savedAt + days * 864e5;

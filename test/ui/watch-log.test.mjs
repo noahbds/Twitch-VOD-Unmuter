@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addPlayed, playedSeconds, watchedWhole } from '../../src/common/watched-ranges.js';
 
-test('played stretches: joined, in order, and "whole" from 90%', () => {
+test('played stretches: joined, in order, and what counts as watched', () => {
   let p = [];
   for (const [a, b] of [
     [100, 130],
@@ -33,6 +33,32 @@ test('played stretches: joined, in order, and "whole" from 90%', () => {
     ],
     [true, false, false, false],
   );
+  const H = 3600;
+  assert.equal(
+    watchedWhole(
+      [
+        [0, H],
+        [2 * H, 3 * H],
+      ],
+      3 * H,
+    ),
+    true,
+    'skipped an hour, reached the end',
+  );
+  assert.equal(watchedWhole([[0, 2 * H]], 3 * H), false, 'stopped before the end');
+  assert.equal(
+    watchedWhole(
+      [
+        [0, 600],
+        [2.9 * H, 3 * H],
+      ],
+      3 * H,
+    ),
+    false,
+    'jumped to the end',
+  );
+  assert.equal(watchedWhole([[3.5 * H, 8 * H - 590]], 8 * H), true, 'left during the goodbyes');
+  assert.equal(watchedWhole([[3.5 * H, 8 * H - 660]], 8 * H), false, 'the end is 10 minutes at most');
 });
 
 test('the player: playing on counts, jumping does not', async () => {

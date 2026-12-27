@@ -1,31 +1,54 @@
-// Background: "Delete after I've watched it". Saved audio of the VODs watched
-// whole (common/watched-ranges.js) is deleted a day after they were last
+// Background: "Delete after I've watched it". Saved audio of the VODs you
+// watched (common/watched-ranges.js) is deleted a day after they were last
 // played. Looked at every 20 minutes, with auto-save on or off.
 import { api, log } from './background-state.js';
 import { watchedVods } from './leave-alone.js';
-import { pickTab, sendToTab, TWITCH_TABS } from './work-tab.js';
-import { ACTION_DELETE, VU_STORAGE } from '../common/messages.js';
-import { watchedWhole } from '../common/watched-ranges.js';
+import { menuUsedOwnTab, pickTab, sendToTab, TWITCH_TABS } from './work-tab.js';
+import { ACTION_DELETE, ACTION_LIST, VU_STORAGE } from '../common/messages.js';
+import { DEFAULTS } from '../common/settings-defaults.js';
+import { GQL_MAX_FIELDS, gqlJson } from '../common/twitch-names.js';
+import { DELETE_WATCHED_MS, playedSeconds, watchedWhole } from '../common/watched-ranges.js';
 
 /**
- * How long after it was last played: 90% counts as watched whole, and you may
- * come back for the rest.
+ * Whether a saved VOD (`v`, from the saved list) may be due, from what is
+ * known here. `w`: what was played of it; `rec`: what auto-save knows about
+ * it, if anything. Without a known length, Twitch's decides (isDue).
  */
-const WAIT_MS = 24 * 36e5;
-/** A VOD played this long after its last second was over: it wasn't still being recorded. */
-const OVER_MS = 15 * 6e4;
+function maybeDue(v, w, rec, now = Date.now()) {
+  if (v.pinned || !w || now - w.at < DELETE_WATCHED_MS) return false;
+  const length = knownLength(w, rec);
+  return length ? watchedWhole(w.played, length) : playedSeconds(w.played) > 0;
+}
+/** The VOD's length in seconds, as far as it's known here. */
+const knownLength = (w, rec) => Math.max(w.length || 0, (rec && rec.length) || 0);
 
 /**
- * Whether a saved VOD (`v`, from the saved list) can go. `w`: what was played
- * of it; `rec`: what auto-save knows about it, if anything. When its stream
- * may have gone on after you watched, its length then isn't the whole of it:
- * kept.
+ * Whether it is due, now that Twitch was asked (`video`: null when Twitch
+ * deleted the VOD). Not while its stream goes on, and by its final length:
+ * what you watched may have been all there was then, not the whole of it.
  */
-export function canDelete(v, w, rec, now = Date.now()) {
-  if (v.pinned || !w || now - w.at < WAIT_MS || (rec && rec.live)) return false;
-  const length = Math.max(w.length || 0, (rec && rec.length) || 0);
-  const over = !!(rec && rec.endedAt) || (!!v.streamedAt && w.at > v.streamedAt + length * 1000 + OVER_MS);
-  return over && watchedWhole(w.played, length);
+function isDue(video, w, rec) {
+  if (!video) return watchedWhole(w.played, knownLength(w, rec));
+  return video.status !== 'RECORDING' && watchedWhole(w.played, Number(video.lengthSeconds) || 0);
+}
+
+/**
+ * Twitch's API, for these VODs: Map id -> video (null: Twitch deleted it).
+ * One it gave no clear answer about is left out: it waits for the next look.
+ */
+async function askTwitch(ids) {
+  const out = new Map();
+  for (let start = 0; start < ids.length; start += GQL_MAX_FIELDS) {
+    const batch = ids.slice(start, start + GQL_MAX_FIELDS);
+    const fields = batch.map((id, i) => `v${i}: video(id: ${JSON.stringify(id)}) { id status lengthSeconds }`);
+    const reply = await gqlJson(`query {\n${fields.join('\n')}\n}`);
+    if (!reply || !reply.data) continue;
+    batch.forEach((id, i) => {
+      const video = reply.data['v' + i];
+      if (video || (video === null && !reply.errors)) out.set(id, video);
+    });
+  }
+  return out;
 }
 
 /** The ids of the VODs open in a Twitch tab. */
@@ -35,29 +58,49 @@ async function openVods() {
 }
 
 /**
- * Deletes them, when the option is on. The list is the extension's copy of
- * it, and no Twitch tab is opened for this: with none open, it waits for the
- * next look. A VOD open in a tab waits too. Auto-save doesn't save them again
- * (leave-alone.js: watched).
+ * Deletes them, when the option is on.
+ * - Which ones: from the extension's copy of the saved list, so no tab is
+ *   needed when nothing is due. A VOD open in a tab waits.
+ * - Where: a Twitch tab running this build's code, or else our own, closed a
+ *   minute later (unless "Open a Twitch tab if needed" is off: it then waits
+ *   for one). The tab's own list is read first, in case one was just pinned.
+ * - Our tab is marked as in use first: an auto-save run ending meanwhile would
+ *   close it.
+ * Auto-save doesn't save them again (leave-alone.js: watched).
  */
 export async function deleteWatched() {
-  const { deleteWatched: on } = await api.storage.sync.get({ deleteWatched: false });
-  if (!on) return;
+  const settings = await api.storage.sync.get(DEFAULTS);
+  if (!settings.deleteWatched) return;
   const { savedCache, autoState } = await api.storage.local.get({ savedCache: null, autoState: null });
   const watched = await watchedVods();
-  const vods = (autoState && autoState.vods) || {};
+  const recs = (autoState && autoState.vods) || {};
   const open = await openVods();
-  const gone = ((savedCache && savedCache.vods) || []).filter(
-    (v) => v.vodId && !open.includes(String(v.vodId)) && canDelete(v, watched[v.vodId], vods[v.vodId]),
+  const maybe = ((savedCache && savedCache.vods) || []).filter(
+    (v) => v.vodId && !open.includes(String(v.vodId)) && maybeDue(v, watched[v.vodId], recs[v.vodId]),
   );
+  if (!maybe.length) return;
+  const videos = await askTwitch(maybe.map((v) => String(v.vodId)));
+  const due = maybe.filter((v) => {
+    const id = String(v.vodId);
+    return videos.has(id) && isDue(videos.get(id), watched[id], recs[id]);
+  });
+  if (!due.length) return;
+
+  const waits = (why) => log('info', `saved audio of ${due.length} VOD(s) you watched not deleted yet: ${why}`);
+  const picked = await pickTab({ open: settings.autoOpenTab, current: true });
+  if (!picked) return waits('no Twitch tab is open');
+  if (picked.noAccess) return waits('no access to twitch.tv');
+  if (picked.oldPage) return waits('the open Twitch tabs run older extension code until they are reloaded');
+  if (picked.opened) await menuUsedOwnTab();
+  const now = await sendToTab(picked.tab.id, { vu: VU_STORAGE, action: ACTION_LIST });
+  if (!now || !Array.isArray(now.vods)) return waits((now && now.error) || 'the Twitch tab did not answer');
+  const gone = due.filter((v) => now.vods.some((x) => x.vod === v.vod && !x.pinned));
   if (!gone.length) return;
-  const picked = await pickTab({ open: false });
-  if (!picked || picked.noAccess || picked.oldPage) return;
   const reply = await sendToTab(picked.tab.id, {
     vu: VU_STORAGE,
     action: ACTION_DELETE,
     vodKeys: gone.map((v) => v.vod),
   });
-  if (reply && !reply.error)
-    log('info', `saved audio of ${gone.length} VOD(s) you watched deleted (${gone.map((v) => v.vodId).join(', ')})`);
+  if (!reply || reply.error) return waits((reply && reply.error) || 'the Twitch tab did not answer');
+  log('info', `saved audio of ${gone.length} VOD(s) you watched deleted (${gone.map((v) => v.vodId).join(', ')})`);
 }

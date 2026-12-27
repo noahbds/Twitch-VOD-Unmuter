@@ -6,8 +6,8 @@ import { addPlayed, watchedWhole } from '../common/watched-ranges.js';
 
 /** How long a deletion is remembered: Twitch's own limit for a VOD. */
 const DELETED_DAYS = 61;
-/** How long what was played is kept (auto-save only looks at VODs ended less than 7 days ago). */
-const WATCHED_DAYS = 14;
+/** How long what was played is kept: as long, so a VOD watched in several sittings still counts. */
+const WATCHED_DAYS = 61;
 /** The longest a VOD can be, in seconds (Twitch cuts streams at 48 h). */
 const LONGEST_VOD = 60 * 3600;
 /** Whether `id` looks like a Twitch VOD id. */

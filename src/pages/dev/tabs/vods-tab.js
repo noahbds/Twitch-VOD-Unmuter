@@ -98,7 +98,7 @@ function leftAloneList(app) {
     el(
       'p',
       { class: 'muted' },
-      "A VOD whose saved sound you deleted, or that you watched to 90%, isn't saved again. What you watch is only noted while auto-save is on, and forgotten after 14 days. Once allowed, a VOD is looked at in the next run, if it ended less than 7 days ago.",
+      "A VOD whose saved sound you deleted, or that you watched to its end, isn't saved again. What you watch is only noted while auto-save is on, and forgotten after 61 days. Once allowed, a VOD is looked at in the next run, if it ended less than 7 days ago.",
     ),
     el(
       'div',

@@ -64,6 +64,26 @@ test('filters, search and orders of saved VODs', () => {
   );
 });
 
+test('watched VODs: deleted a day after they were last played, when the option is on', () => {
+  const v = vod('1', { savedAt: now - 5 * D });
+  const played = {
+    1: {
+      at: now - 5 * H,
+      length: 100,
+      played: [
+        [0, 30],
+        [70, 98],
+      ],
+    },
+  };
+  const on = about({ played, deleteWatched: true });
+  assert.equal(S.watchedDeletedOn(v, on), now + 19 * H);
+  assert.equal(S.deletedOn(v, on), now + 19 * H, 'sooner than "Keep for"');
+  assert.equal(S.deletedOn(v, Object.assign({}, on, { keepDays: 0 })), now + 19 * H, 'even when kept always');
+  assert.equal(S.deletedOn(v, about({ played })), now + 55 * D, 'the option is off');
+  assert.equal(S.deletedOn(Object.assign({}, v, { pinned: true }), on), null, 'pinned: never');
+});
+
 test('what goes next: only when nearly full, oldest first, never pinned', () => {
   const list = [vod('1', { savedAt: 3 }), vod('2', { savedAt: 1, pinned: true }), vod('3', { savedAt: 2 })];
   assert.deepEqual(S.storageUse(list, 100e6).next, []);

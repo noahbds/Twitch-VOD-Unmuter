@@ -25,7 +25,14 @@ const PAGE = 100;
 const ORDER_KEY = 'vu-saved-order';
 /** The order until another one is chosen. */
 const DEFAULT_ORDER = 'channel';
-const SETTINGS = { keepDays: 60, maxStorageMB: 5000, saveQuality: 'high', saveAudio: true, channelRules: {} };
+const SETTINGS = {
+  keepDays: 60,
+  maxStorageMB: 5000,
+  saveQuality: 'high',
+  saveAudio: true,
+  deleteWatched: false,
+  channelRules: {},
+};
 const STORED = { savedCache: null, watchedVods: {}, pendingDelete: [], devInstall: false };
 /** What was read last. `list`: { vods, quota, cached?, at? }, { never } or { error, noAccess? }. */
 let settings = SETTINGS,
@@ -55,6 +62,7 @@ const about = () => ({
   faces,
   dev: !!stored.devInstall,
   played: stored.watchedVods,
+  deleteWatched: !!settings.deleteWatched,
   keepDays: Number(settings.keepDays) || 0,
   rules: settings.channelRules,
 });

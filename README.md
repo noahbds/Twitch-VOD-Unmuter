@@ -191,7 +191,7 @@ Click the extension's icon in the toolbar.
 | **Saved quality** | High | *Original*: lossless. *High*: 96 kbps. *Small*: 64 kbps. See [compression](#compression) |
 | **Storage limit** | 5 GB | 250 MB to 50 GB, or no limit. When full, the oldest saved VODs are deleted first |
 | **Delete saved audio after** | 60 days | 7 days, 30 days, 60 days, 6 months or never. Twitch keeps VODs at most 60 days |
-| **Delete after I've watched it** | Off | Deletes a VOD's saved audio a day after you last played it, once you've watched at least 90% of it. Pinned VODs are kept |
+| **Delete after I've watched it** | Off | Deletes a VOD's saved audio a day after you last played it, once you've reached its end and played at least half of it. Pinned VODs are kept |
 | **Auto-save channels** | none | Channels whose new VODs are saved without playing them. See [below](#auto-save-channels) |
 | **Channels I follow** | Off | Also auto-saves every channel you follow on Twitch. See [below](#auto-save-channels) |
 | **Downloads** | Everything | What auto-save may download. *Small files* uses much less data, but misses the sound that only big video files still have. See [below](#auto-save-channels) |
@@ -314,10 +314,14 @@ on this computer only.
 - Saves older than your **Delete saved audio after** setting are removed
   automatically. A channel can have its own time (*Auto-save* tab, **⋯** →
   *Details*).
-- With **Delete after I've watched it**, so are VODs you watched whole (at
-  least 90% really played), a day after you last played them, the next time a
-  Twitch tab is open. Kept: pinned VODs, VODs open in a tab, and VODs whose
-  stream may have gone on after you watched.
+- With **Delete after I've watched it**, so are VODs you watched, a
+  day after you last played them: you reached the end (its last 5%, at most 10
+  minutes) with at least half of it played, or played 90% of it. Only what you
+  play in this browser counts, and not a stream watched live. The *Saved* tab
+  says when each one goes. With no usable Twitch tab open, the extension's own
+  opens for a moment (not with **Open a Twitch tab if needed** off). Kept:
+  pinned VODs, VODs open in a tab, and VODs whose stream went on after you
+  watched.
 
 ### Backup and moving to another browser
 
@@ -355,8 +359,8 @@ playing them.
   nothing left costs a sample of 24 parts.
 
 - **VODs it leaves alone:** one whose saved audio you deleted, and one you
-  already watched whole (at least 90% of it really played, in one go or
-  several; jumping to the end doesn't count). Even for "Check now", and
+  already watched (its end reached and at least half of it played, or 90% of
+  it, in one go or several; jumping to the end doesn't count). Even for "Check now", and
   whatever Twitch mutes later. *Save it again* on a deleted VOD's page brings
   it back. Opening such a VOD yourself still saves it as usual.
 

@@ -4,7 +4,7 @@ import { avatar } from '../../page-parts/avatar.js';
 import { menuButton } from '../../page-parts/row-menu.js';
 import { faceOf } from './channel-faces.js';
 import { devLines } from './dev-lines.js';
-import { coverage, deletedOn, isGone, size, watchedPercent } from './saved-model.js';
+import { coverage, deletedOn, isGone, size, watchedDeletedOn, watchedPercent } from './saved-model.js';
 
 /** "Dec 12", with the year when it isn't this one. */
 const day = (t) =>
@@ -18,6 +18,8 @@ const day = (t) =>
 /** The VOD's address, or null when Twitch deleted it. */
 const urlOf = (v, about) =>
   v.vodId && !isGone(v, about) ? `https://www.twitch.tv/videos/${encodeURIComponent(v.vodId)}` : null;
+/** "deleted Dec 12", or "deleted soon" when that is past: it waits, e.g. while the VOD is open in a tab. */
+const deletedText = (t) => (t > Date.now() ? `deleted ${day(t)}` : 'deleted soon');
 /** What a VOD is called. */
 const nameOf = (v) => v.title || `${v.channel || 'Unknown channel'}, ${day(v.streamedAt)}`;
 
@@ -31,6 +33,7 @@ export function vodItem(v, about, { ticked, chosen, grouped }) {
   const c = coverage(v);
   const whole = c.saved === c.total;
   const face = faceOf(v.channel, about.faces);
+  const watched = watchedDeletedOn(v, about);
   return {
     key: v.vod,
     name: nameOf(v),
@@ -42,6 +45,7 @@ export function vodItem(v, about, { ticked, chosen, grouped }) {
       size(v.bytes),
       whole && (v.muted ? 'All saved' : c.text),
       v.pinned && 'Pinned',
+      watched && `Watched, ${deletedText(watched)}`,
       isGone(v, about) && 'Deleted on Twitch',
     ]
       .filter(Boolean)
@@ -136,7 +140,8 @@ export const groupRow = (item, on) =>
 export function vodDetails(v, about, on) {
   const c = coverage(v);
   const watched = watchedPercent(v, about);
-  const gone = deletedOn(v, about);
+  const gone = deletedOn(v, about),
+    seen = watchedDeletedOn(v, about);
   const facts = [
     ['Channel', faceOf(v.channel, about.faces).name],
     ['Streamed', day(v.streamedAt)],
@@ -144,7 +149,13 @@ export function vodDetails(v, about, on) {
     ['Size', size(v.bytes)],
     [
       'Deleted',
-      v.pinned ? 'Never: pinned' : gone ? `On ${day(gone)}, or when storage is full` : 'Only when storage is full',
+      v.pinned
+        ? 'Never: pinned'
+        : seen && seen === gone
+          ? `${gone > Date.now() ? `On ${day(gone)}` : 'Soon'}: you watched it`
+          : gone
+            ? `On ${day(gone)}, or when storage is full`
+            : 'Only when storage is full',
     ],
     watched === null ? null : ['Watched', `${watched}%`],
     isGone(v, about) ? ['On Twitch', 'Deleted'] : null,
