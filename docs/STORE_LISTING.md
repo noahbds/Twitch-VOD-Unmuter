@@ -1,6 +1,8 @@
 # Chrome Web Store listing: texts to paste
 
-Each section matches a field of the developer dashboard.
+Each section matches a field of the developer dashboard. The descriptions in
+Russian, Spanish and French are in
+[STORE_LISTING_TRANSLATED.md](STORE_LISTING_TRANSLATED.md).
 
 ---
 
@@ -48,7 +50,7 @@ Why doesn't it work on embedded players or the mobile site?
 Twitch only gives the original sound to www.twitch.tv. The counter offers to open the VOD there.
 
 Something is wrong?
-The extension's menu shows a status line and has a "Copy diagnostic report" button to paste in a GitHub issue.
+The extension's menu shows a status line and has a "Copy report" button to paste in a GitHub issue.
 
 PRIVACY
 

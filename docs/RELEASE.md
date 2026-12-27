@@ -32,7 +32,8 @@ Do these in order for every version. Releases are made from `main`, never from
 3. **Texts:**
    - [ ] `CHANGELOG.md`: remove "in progress", add the date.
    - [ ] `docs/STORE_LISTING.md`: description, release notes, and a
-         justification for any new permission.
+         justification for any new permission. A changed description:
+         `docs/STORE_LISTING_TRANSLATED.md` too.
    - [ ] `PRIVACY.md`: anything new stored or sent? Update the date.
 
 ## Publishing
