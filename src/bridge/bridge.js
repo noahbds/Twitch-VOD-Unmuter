@@ -7,6 +7,7 @@ import { autoSaveOn, cleanSettings, DEFAULTS, followedTaken } from '../common/se
 import { keepSettingsCopy } from '../common/settings-copy.js';
 import { consoleLine } from '../common/log-style.js';
 import { isTwitchLogin } from '../common/twitch-names.js';
+import { viewerLanguages } from '../common/translate.js';
 import {
   ACTION_AUTOCOMPRESS,
   ACTION_AUTOSAVE,
@@ -55,7 +56,7 @@ function keepCopy(settings) {
 }
 /**
  * Sends the settings to the page (the defaults if storage can't be read),
- * with, for "Auto-save channels I follow", the list the background read last,
+ * and the viewer's languages. With the settings, for "Auto-save channels I follow", the list the background read last,
  * and the WebAssembly AAC encoder's address (store-worker/aac/aac-wasm.js):
  * the page can't know the extension's. In the dev version (a temporary or
  * unpacked install, noted by background.js), also that it is, and the Dev
@@ -95,6 +96,7 @@ async function sendSettings() {
       devFaults = (await api.storage.local.get({ devFaults: null })).devFaults;
     } catch (e) {}
   postToPage(window, {
+    languages: viewerLanguages(),
     settings: Object.assign({}, settings, { version, followedLogins, dev, aacEncoderUrl }, dev ? { devFaults } : {}),
   });
 }

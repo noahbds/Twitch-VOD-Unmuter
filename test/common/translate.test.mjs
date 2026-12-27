@@ -3,7 +3,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEXTS as SHARED } from '../../src/common/shared-texts.js';
-import { dateLocale, inEnglish, languageUsed, startTexts, t, tn } from '../../src/common/translate.js';
+import { dateLocale, inEnglish, languageUsed, startTexts, t, tn, viewerLanguages } from '../../src/common/translate.js';
 import { shownError } from '../../src/common/stored-errors.js';
 import { mb, span, timeAgo } from '../../src/common/format.js';
 import { checkTexts, textsInPage, textsInScript } from '../../tools/build/texts.mjs';
@@ -20,6 +20,18 @@ test('the language is the first of the browser’s that there is, English includ
   assert.deepEqual(used('en-GB', 'fr'), ['en', undefined]);
   assert.deepEqual(used('ja'), ['en', undefined]);
   assert.deepEqual(used(), ['en', undefined]);
+});
+
+test('the browser’s own language comes before those it gives to sites', () => {
+  const was = globalThis.chrome;
+  globalThis.chrome = { i18n: { getUILanguage: () => 'fr' } };
+  try {
+    assert.equal(viewerLanguages()[0], 'fr');
+    startTexts([SHARED]);
+    assert.equal(languageUsed(), 'fr');
+  } finally {
+    globalThis.chrome = was;
+  }
 });
 
 test('Russian has three plurals, French counts 0 as one', () => {

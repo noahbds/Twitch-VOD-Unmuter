@@ -15,19 +15,33 @@ let language = null;
 let variant;
 
 /**
- * Starts showing the texts of these lists. The language is the first of the
- * browser's languages that there is, English included. Each entry (ui.js,
- * menu.js…) imports the module that calls this before all others, so texts
- * read while modules load are translated too. `wanted`: other languages than the browser's.
+ * The viewer's languages, first the browser's own (its menus'), then those it
+ * gives to sites: often only English, whatever the browser's. The page's code
+ * can't read the first one: bridge.js sends it (ui/ui-language.js).
  */
-export function startTexts(lists, wanted) {
+export function viewerLanguages() {
   const nav = typeof navigator === 'undefined' ? {} : navigator;
-  const asked = (wanted || nav.languages || [nav.language]).filter(Boolean);
+  const i18n = (globalThis.browser || globalThis.chrome)?.i18n;
+  return [i18n?.getUILanguage?.(), ...(nav.languages || [nav.language])].filter(Boolean);
+}
+
+/** Shows the texts in the first of these languages that there is, English included. */
+export function useLanguages(languages) {
+  const asked = languages.filter((tag) => typeof tag === 'string');
   const base = (tag) => tag.toLowerCase().split('-')[0];
   variant = asked.find((tag) => base(tag) === 'en' || LANGUAGES.includes(base(tag)));
   language = variant && base(variant) !== 'en' ? base(variant) : null;
   if (!language) variant = undefined;
+}
+
+/**
+ * Starts showing the texts of these lists. Each entry (ui.js, menu.js…)
+ * imports the module that calls this before all others, so texts read while
+ * modules load are translated too. `languages`: others than the viewer's.
+ */
+export function startTexts(lists, languages = viewerLanguages()) {
   texts = Object.assign({}, ...lists);
+  useLanguages(languages);
 }
 
 /** The language in use, for `<html lang>`: "en", "fr"… */

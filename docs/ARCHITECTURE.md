@@ -240,8 +240,8 @@ Each bundle is wrapped in a guard, so it runs once per page or worker.
 The code holds the English text, and `t('Still muted')` or, with a count,
 `tn(n, '{n} part', '{n} parts')` shows it in the viewer's language
 (`common/translate.js`). The translations are in the `-texts.js` files, by
-English text. Each entry imports its own first, which starts the language, so
-texts read while the other modules load are translated too.
+English text. Each entry imports its own first, which starts the language: the
+browser's own (`chrome.i18n.getUILanguage`), then those it gives to sites.
 
 - The text is written out in the call, not in a variable: the build looks for it.
 - The menu's and the welcome page's HTML is translated when the page opens
@@ -249,8 +249,10 @@ texts read while the other modules load are translated too.
 - Logs, the diagnostic report and the Dev page stay English. Errors are stored
   and compared in English too, and translated when shown
   (`common/stored-errors.js`).
-- The page's code (`ui/`) has no `chrome.i18n`, so `_locales/` is only for the
-  manifest.
+- The page's code (`ui/`) has no `chrome.i18n`: `bridge.js` sends it the
+  language with the settings (`ui/ui-language.js`), after the modules loaded.
+  So `ui/` calls `t()` when it draws, never in a constant. `_locales/` is only
+  for the manifest.
 
 ## Rules for the code
 

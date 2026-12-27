@@ -76,7 +76,8 @@ export const ACTION_DEV = 'dev';
 
 // 3. Window messages between bridge.js (isolated world) and the page's
 //    scripts (MAIN world), marked with `source` (see postToPage/postToBridge):
-//    bridge → page   { settings } (every hook instance and the UI)
+//    bridge → page   { settings, languages } (every hook instance and the UI;
+//                    languages: ui/ui-language.js)
 //                    { request: { id, action, … } } (answered PAGE_STORAGE_REPLY)
 //                    { work: { type } } (the work tab's page, ui/full-pages/work-page.js)
 //    page → bridge   { type: PAGE_GET_SETTINGS | PAGE_STORAGE_REPLY (id, reply)

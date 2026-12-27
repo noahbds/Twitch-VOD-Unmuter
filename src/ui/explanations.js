@@ -22,21 +22,23 @@ export function unreachableMessage(playerResponding) {
 }
 
 /** Short label of why a part is still muted (panel list). */
-export const REASON_SHORT = {
-  gone: t('deleted by Twitch'),
-  skipped: t('deleted by Twitch'),
-  network: t('not checked yet'),
-  splice: t("sound didn't fit"),
-  damaged: t('saved copy unusable'),
-  checking: t('checking…'),
-};
+export const reasonShort = (reason) =>
+  ({
+    gone: t('deleted by Twitch'),
+    skipped: t('deleted by Twitch'),
+    network: t('not checked yet'),
+    splice: t("sound didn't fit"),
+    damaged: t('saved copy unusable'),
+    checking: t('checking…'),
+  })[reason];
 
 /** How saved audio was kept, by its quality setting. */
-export const QUALITY_LABEL = {
-  original: t('Saved in original quality (lossless)'),
-  high: t('Saved in high quality (96 kbps)'),
-  small: t('Saved in small size (64 kbps)'),
-};
+export const qualityLabel = (quality) =>
+  ({
+    original: t('Saved in original quality (lossless)'),
+    high: t('Saved in high quality (96 kbps)'),
+    small: t('Saved in small size (64 kbps)'),
+  })[quality];
 
 /** "3 hours ago": when the stream ended, or null. */
 const endedAgo = (st) => (st && st.endedAt ? agoText(Date.now() - st.endedAt) : null);
@@ -45,7 +47,8 @@ const endedAgo = (st) => (st && st.endedAt ? agoText(Date.now() - st.endedAt) : 
  * How long Twitch keeps the sound of muted parts (README "How long Twitch
  * keeps the original audio").
  */
-const KEPT = t('how long Twitch keeps the sound depends on the channel, from minutes to several weeks after a stream');
+const kept = () =>
+  t('how long Twitch keeps the sound depends on the channel, from minutes to several weeks after a stream');
 
 /** Full explanation (seek bar tooltip). */
 export function reasonText(reason, st) {
@@ -60,14 +63,14 @@ export function reasonText(reason, st) {
           ? ' ' +
             t("The stream ended {ago}; {kept}, and this part wasn't saved before Twitch deleted it.", {
               ago,
-              kept: KEPT,
+              kept: kept(),
             })
           : '')
       );
     case 'skipped':
       return t(
         'Not checked one by one: the stream ended {ago}, and none of {n} parts spread over the VOD still had its sound. It is still checked if you play it ({kept}).',
-        { ago: ago || t('long ago'), n: (st && st.sampleSize) || 24, kept: KEPT },
+        { ago: ago || t('long ago'), n: (st && st.sampleSize) || 24, kept: kept() },
       );
     case 'network':
       return t("Twitch's video servers didn't answer when this part was checked. It is checked again automatically.");
@@ -111,7 +114,7 @@ export function verdictLines(st) {
         gone,
         'Twitch deleted the original sound of {n} part: the stream ended {ago}, and {kept}. Only audio saved before that can bring it back.',
         'Twitch deleted the original sound of {n} parts: the stream ended {ago}, and {kept}. Only audio saved before that can bring it back.',
-        { ago, kept: KEPT },
+        { ago, kept: kept() },
       );
     } else if (hours !== null) {
       text =
@@ -288,7 +291,7 @@ export function checkingText(st, sample) {
       lines.push(
         t('The stream ended {ago}. Twitch may have deleted the original sound already: {kept}.', {
           ago: agoText(since),
-          kept: KEPT,
+          kept: kept(),
         }),
       );
     }

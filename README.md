@@ -578,9 +578,11 @@ Use it for your own viewing. The muted audio is usually copyrighted music.
 
 ## Languages
 
-The extension is in English, French, Russian and Spanish: it uses the first
-of your browser's languages that it has (there is no setting). The diagnostic
-report, the console and the Dev page are always in English.
+The extension is in English, French, Russian and Spanish: it follows
+your browser's own language, the one of its menus (there is no setting). If it
+doesn't have that one, it uses the first it has of the languages your browser
+gives to sites. The diagnostic report, the console and the Dev page are always
+in English.
 
 To correct a translation, edit the `-texts.js` files (`src/ui/player-texts.js`,
 `src/pages/page-parts/page-texts.js`, `src/background/background-texts.js`,

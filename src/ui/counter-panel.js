@@ -7,8 +7,8 @@ import { diagButton } from './diagnostics.js';
 import {
   checkingText,
   mainReason,
-  QUALITY_LABEL,
-  REASON_SHORT,
+  qualityLabel,
+  reasonShort,
   REPO,
   unreachableMessage,
   verdictBox,
@@ -358,7 +358,7 @@ export function renderBadge() {
         )
       : h('div', { class: 'vu-list-title' }, t('Muted parts of this VOD')),
     state.ranges.map((r) => {
-      const label = r.restored ? span(r.end - r.start) : REASON_SHORT[mainReason(r)] || t('still muted');
+      const label = r.restored ? span(r.end - r.start) : reasonShort(mainReason(r)) || t('still muted');
       const active = ui.currentTime >= r.start && ui.currentTime < r.end;
       return h(
         'div',
@@ -547,7 +547,7 @@ function savedSection() {
             { class: 'vu-sub' },
             sv.aac === false && sv.quality !== 'original'
               ? t("Saved in original quality (lossless): this browser can't compress audio")
-              : QUALITY_LABEL[sv.quality] || '',
+              : qualityLabel(sv.quality) || '',
           ),
       h(
         'div',
