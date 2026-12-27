@@ -1,6 +1,7 @@
 // Background script (service worker in Chrome, event page in Firefox): every
 // event listener is registered here, when the worker starts. How auto-save
 // works, and which module does what, is written below the imports.
+import './background-texts.js';
 import { api, devLastRuns, devRun, devRunUpdate, log, setDevMode, updateState } from './background-state.js';
 import { ALARM, catchUp, schedule } from './auto-save-schedule.js';
 import { check, compressed, finished, isRunning, stillBusy } from './auto-save-run.js';

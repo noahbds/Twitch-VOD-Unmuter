@@ -2,6 +2,8 @@
 import { api } from '../../page-parts/background-request.js';
 import { confirmBox } from '../../page-parts/confirm-box.js';
 import { VU_AUTO_CHECK_NOW, VU_SAVE_VODS } from '../../../common/messages.js';
+import { shownError } from '../../../common/stored-errors.js';
+import { t, tn } from '../../../common/translate.js';
 import { cleanRules } from '../../../common/settings-defaults.js';
 import { amount } from '../saved/saved-model.js';
 
@@ -48,9 +50,11 @@ export async function keepFor(login, days, usual) {
   if (
     old.length &&
     !(await confirmBox({
-      title: `Keep ${login}'s audio for ${kept} days?`,
-      text: `${amount(old)}, saved longer ago than that: deleted for good. Pinned VODs are kept.`,
-      button: 'Delete older ones',
+      title: tn(kept, "Keep {channel}'s audio for {n} day?", "Keep {channel}'s audio for {n} days?", {
+        channel: login,
+      }),
+      text: t('{what}, saved longer ago than that: deleted for good. Pinned VODs are kept.', { what: amount(old) }),
+      button: t('Delete older ones'),
     }))
   )
     return false;
@@ -61,13 +65,16 @@ export async function keepFor(login, days, usual) {
 /** Asks to save these VODs now. Gives { text, bad }: what came of it. */
 export async function saveNow(vodIds) {
   const r = await api.runtime.sendMessage({ vu: VU_SAVE_VODS, vodIds }).catch(() => null);
-  if (!r || r.error) return { text: (r && r.error) || 'The extension did not answer. Try again.', bad: true };
+  if (!r || r.error)
+    return { text: r ? shownError(r.error) : t('The extension did not answer. Try again.'), bad: true };
   const [first] = r.vods;
-  const what = r.vods.length > 1 ? `${r.vods.length} VODs` : `“${first.title || first.channel || 'the VOD'}”`;
+  const what =
+    r.vods.length > 1 ? tn(r.vods.length, '{n} VOD', '{n} VODs') : `“${first.title || first.channel || t('the VOD')}”`;
   const run = r.run || {};
-  if (run.busy) return { text: `${what}: saved next, after the current run.` };
-  if (run.noAccess) return { text: "The extension isn't allowed on twitch.tv: click Allow at the top.", bad: true };
-  if (run.noTab) return { text: `${what}: saved at the next check that finds an open Twitch tab.` };
-  if (!run.work) return { text: `${what}: the Twitch tab didn't answer. Tried again at the next check.`, bad: true };
-  return { text: `Saving ${what}. You can close this menu.` };
+  if (run.busy) return { text: t('{what}: saved next, after the current run.', { what }) };
+  if (run.noAccess) return { text: t("The extension isn't allowed on twitch.tv: click Allow at the top."), bad: true };
+  if (run.noTab) return { text: t('{what}: saved at the next check that finds an open Twitch tab.', { what }) };
+  if (!run.work)
+    return { text: t("{what}: the Twitch tab didn't answer. Tried again at the next check.", { what }), bad: true };
+  return { text: t('Saving {what}. You can close this menu.', { what }) };
 }

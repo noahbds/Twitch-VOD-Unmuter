@@ -6,6 +6,7 @@
 import { h as el } from '../../common/dom.js';
 import { canEncodeAac } from '../../common/aac-config.js';
 import { VU_DELETE_LATER } from '../../common/messages.js';
+import { t, tn } from '../../common/translate.js';
 import { $, api, askBackground, BACKUP_URL } from '../page-parts/background-request.js';
 import { confirmBox } from '../page-parts/confirm-box.js';
 import { filterChips } from '../page-parts/filter-chips.js';
@@ -76,8 +77,8 @@ function say(text, bad) {
 /** Why a request to a Twitch tab failed. */
 const whyNot = (reply) =>
   reply.noAccess
-    ? "The extension isn't allowed on twitch.tv, where saved audio is stored: click Allow at the top."
-    : "Couldn't reach www.twitch.tv, where saved audio is stored. Try again in a moment.";
+    ? t("The extension isn't allowed on twitch.tv, where saved audio is stored: click Allow at the top.")
+    : t("Couldn't reach www.twitch.tv, where saved audio is stored. Try again in a moment.");
 
 /** Asks a Twitch tab to change something, saying `doing` meanwhile. Gives its reply, or null when it failed. */
 async function change(doing, action, extra) {
@@ -117,16 +118,17 @@ const on = {
     const box = el('div');
     sheet = { key, box };
     drawDetails();
-    sheet.close = openSheet('VOD details', box);
+    sheet.close = openSheet(t('VOD details'), box);
   },
-  pin: (vods, pinned) => change(pinned ? 'Pinning…' : 'Unpinning…', 'pin', { vodKeys: vods.map((v) => v.vod), pinned }),
+  pin: (vods, pinned) =>
+    change(pinned ? t('Pinning…') : t('Unpinning…'), 'pin', { vodKeys: vods.map((v) => v.vod), pinned }),
   /** Deleted in 30 seconds by the background, unless undone (background/delete-later.js). */
   async remove(vods) {
     if (sheet && sheet.close) sheet.close();
     const reply = await api.runtime
       .sendMessage({ vu: VU_DELETE_LATER, vodKeys: vods.map((v) => v.vod) })
       .catch(() => null);
-    if (!reply || reply.error) say("Couldn't delete it. Try again.", true);
+    if (!reply || reply.error) say(t("Couldn't delete it. Try again."), true);
     for (const v of vods) ticked.delete(v.vod);
   },
   /** On a twitch.tv page, where the saved audio lives. */
@@ -135,21 +137,24 @@ const on = {
     window.close();
   },
   async saveRest(v) {
-    say('Asking Twitch…');
+    say(t('Asking Twitch…'));
     const { text, bad } = await saveNow([String(v.vodId)]);
     say(text, bad);
   },
   async compress(vods) {
     const quality = settings.saveQuality === 'original' ? 'high' : settings.saveQuality;
     const yes = await confirmBox({
-      title: 'Make the selected audio smaller?',
-      text: `${amount(vods)}, stored at ${quality === 'small' ? '64' : '96'} kbps instead. What is already that small stays as it is. This can't be undone.`,
-      button: 'Make smaller',
+      title: t('Make the selected audio smaller?'),
+      text: t(
+        "{what}, stored at {rate} kbps instead. What is already that small stays as it is. This can't be undone.",
+        { what: amount(vods), rate: quality === 'small' ? 64 : 96 },
+      ),
+      button: t('Make smaller'),
     });
     if (!yes) return;
     const before = vods.reduce((n, v) => n + v.bytes, 0);
     const reply = await change(
-      'Making it smaller… This can take minutes: keep the menu open to see the result.',
+      t('Making it smaller… This can take minutes: keep the menu open to see the result.'),
       'compress',
       {
         vodKeys: vods.map((v) => v.vod),
@@ -159,14 +164,20 @@ const on = {
     if (!reply) return;
     const keys = new Set(vods.map((v) => v.vod));
     const freed = before - reply.vods.filter((v) => keys.has(v.vod)).reduce((n, v) => n + v.bytes, 0);
-    say(freed > 0 ? `${size(freed)} freed.` : 'It was already as small as it gets.');
+    say(freed > 0 ? t('{size} freed.', { size: size(freed) }) : t('It was already as small as it gets.'));
   },
 };
 
 const showRows = keyedList($('saved'), (item) => (item.channel ? groupRow(item, on) : vodRow(item, on)));
 const showFilters = filterChips(
   $('savedFilters'),
-  { all: 'All', pinned: 'Pinned', incomplete: 'Incomplete', watched: 'Watched', gone: 'Deleted on Twitch' },
+  {
+    all: t('All'),
+    pinned: t('Pinned'),
+    incomplete: t('Incomplete'),
+    watched: t('Watched'),
+    gone: t('Deleted on Twitch'),
+  },
   (key) => lookAt({ filter: key }),
 );
 
@@ -179,22 +190,22 @@ function lookAt(patch) {
 /** The message shown instead of the list: nothing read yet, no access, nothing saved, no match. Or null. */
 function message(all, picked) {
   const p = (text) => el('p', { class: 'muted' }, text);
-  if (!list) return [p('Loading…')];
+  if (!list) return [p(t('Loading…'))];
   if (list.never)
     return [
-      p("Saved audio is kept in twitch.tv's storage. Open any Twitch page once and it shows up here."),
-      el('button', { type: 'button', onclick: () => change('Reading…', 'list') }, 'Read it now'),
+      p(t("Saved audio is kept in twitch.tv's storage. Open any Twitch page once and it shows up here.")),
+      el('button', { type: 'button', onclick: () => change(t('Reading…'), 'list') }, t('Read it now')),
     ];
   if (list.error) return [p(whyNot(list))];
   if (!all.length)
     return [
       p(
         settings.saveAudio
-          ? 'Nothing saved yet. Open a VOD soon after the stream and its muted parts are saved automatically.'
-          : 'Nothing saved.',
+          ? t('Nothing saved yet. Open a VOD soon after the stream and its muted parts are saved automatically.')
+          : t('Nothing saved.'),
       ),
     ];
-  return picked.length ? null : [p('No saved VOD here.')];
+  return picked.length ? null : [p(t('No saved VOD here.'))];
 }
 
 /** The rows to draw: the VODs, or the channels with the open ones' VODs (a channel alone starts open). */
@@ -205,7 +216,7 @@ function rowsOf(picked) {
   const groups = byChannel(picked);
   return groups.flatMap(({ channel, vods, bytes }) => {
     const open = openGroups.has(channel) !== (groups.length === 1) || !!$('savedFilter').value.trim();
-    const facts = `${vods.length} VOD${vods.length === 1 ? '' : 's'} · ${size(bytes)}`;
+    const facts = `${tn(vods.length, '{n} VOD', '{n} VODs')} · ${size(bytes)}`;
     return [
       { key: `channel ${channel}`, channel, face: faceOf(channel, faces), facts, open },
       ...(open ? vods.map(item) : []),
@@ -223,7 +234,7 @@ function drawDetails() {
   const now = JSON.stringify([v, v && about().played[v.vodId], [...gone], settings, faces]);
   if (now === drawnDetails && box.childElementCount) return;
   drawnDetails = now;
-  box.replaceChildren(...(v ? vodDetails(v, about(), on) : [el('p', { class: 'muted' }, 'No longer saved.')]));
+  box.replaceChildren(...(v ? vodDetails(v, about(), on) : [el('p', { class: 'muted' }, t('No longer saved.'))]));
 }
 
 /** Draws the bars at the bottom. A VOD no longer listed is no longer ticked: nothing hidden gets deleted. */
@@ -246,7 +257,7 @@ function drawBars(picked) {
 /** Keeps what was just deleted. */
 async function undo(id) {
   const reply = await api.runtime.sendMessage({ vu: VU_DELETE_LATER, undo: id }).catch(() => null);
-  if (!reply || !reply.undone) say('Too late: it is already deleted.', true);
+  if (!reply || !reply.undone) say(t('Too late: it is already deleted.'), true);
 }
 
 /** The VODs that match the search and the filters, in order. */
@@ -272,7 +283,7 @@ const draw = onceAFrame(() => {
   showRows(rowsOf(picked));
   const more = view.order === 'channel' ? 0 : picked.length - view.most;
   $('showMore').hidden = more <= 0;
-  $('showMore').textContent = `Show ${Math.min(PAGE, more)} more`;
+  $('showMore').textContent = tn(Math.min(PAGE, more), 'Show {n} more', 'Show {n} more');
   drawBars(picked);
   drawDetails();
 });
@@ -327,9 +338,15 @@ $('deleteAll').addEventListener('click', async () => {
   const vods = savedVods();
   const pinned = vods.filter((v) => v.pinned).length;
   const yes = await confirmBox({
-    title: 'Delete all saved audio?',
-    text: `${amount(vods)}.${pinned ? ` This includes ${pinned} pinned.` : ''} If Twitch has already deleted the original sound, those VODs will be muted again.`,
-    button: 'Delete all',
+    title: t('Delete all saved audio?'),
+    text: [
+      `${amount(vods)}.`,
+      pinned && tn(pinned, 'This includes {n} pinned.', 'This includes {n} pinned.'),
+      t('If Twitch has already deleted the original sound, those VODs will be muted again.'),
+    ]
+      .filter(Boolean)
+      .join(' '),
+    button: t('Delete all'),
   });
   if (yes) on.remove(vods);
 });

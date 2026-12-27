@@ -1,22 +1,23 @@
 // Popup: the Settings tab.
 import { DEFAULTS, SETTING_KEYS } from '../../common/settings-defaults.js';
 import { canEncodeAac } from '../../common/aac-config.js';
+import { t } from '../../common/translate.js';
 import { $, api, askBackground } from '../page-parts/background-request.js';
 import { reloadSaved } from './saved-audio-tab.js';
 
 const NUMBERS = ['keepDays', 'maxStorageMB'];
 const QUALITY_HELP = {
-  original: 'Lossless, 1.1–2.4 MB per muted minute',
-  high: '96 kbps, ≈ 0.75 MB per muted minute',
-  small: '64 kbps, ≈ 0.5 MB per muted minute',
+  original: t('Lossless, 1.1–2.4 MB per muted minute'),
+  high: t('96 kbps, ≈ 0.75 MB per muted minute'),
+  small: t('64 kbps, ≈ 0.5 MB per muted minute'),
 };
 const MODE_HELP = {
-  whole: 'Every muted part, in the background',
-  unplayed: 'Parts behind where you are are removed: rewinding may be muted',
+  whole: t('Every muted part, in the background'),
+  unplayed: t('Parts behind where you are are removed: rewinding may be muted'),
 };
 const DOWNLOADS_HELP = {
-  all: 'Every part Twitch still has, up to 10 MB each',
-  small: 'Uses much less data, but misses sound that only big video files still have: often nearly half',
+  all: t('Every part Twitch still has, up to 10 MB each'),
+  small: t('Uses much less data, but misses sound that only big video files still have: often nearly half'),
 };
 
 let settingsReady;
@@ -59,7 +60,7 @@ let aac = true;
   if (!aac) {
     for (const o of $('saveQuality').options) {
       if (o.value === 'original') continue;
-      o.textContent += ' (not in this browser)';
+      o.textContent += ' ' + t('(not in this browser)');
       o.disabled = true;
     }
     if ($('saveQuality').value !== 'original') {
@@ -88,6 +89,6 @@ function refreshDependents() {
   $('autoDownloadsHelp').textContent = DOWNLOADS_HELP[$('autoDownloads').value];
   $('saveModeHelp').textContent = MODE_HELP[$('saveMode').value];
   $('saveQualityHelp').textContent = !aac
-    ? "Lossless (this browser can't compress), 1.1–2.4 MB per muted minute"
+    ? t("Lossless (this browser can't compress), 1.1–2.4 MB per muted minute")
     : QUALITY_HELP[$('saveQuality').value];
 }

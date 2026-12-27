@@ -1,4 +1,6 @@
-// The extension's menu (popup.html). Each tab is its own module.
+// The extension's menu (popup.html). Each tab is its own module. The texts come
+// first: the others read them while they load.
+import '../page-parts/page-texts.js';
 import './tab-bar.js';
 import { loadSettings } from './settings-tab.js';
 // These load when their tab is shown.

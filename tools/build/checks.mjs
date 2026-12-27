@@ -9,7 +9,7 @@ import { sandboxCheck, uiSandboxCheck } from '../verify-bundles.mjs';
 
 /**
  * Checks the sources before building. Returns manifest.json.
- * - Its description fits the Chrome Web Store's limit (132 characters).
+ * - Its description, in each language (src/_locales/), fits the Chrome Web Store's limit (132 characters).
  * - aac-encoder.js is web-accessible (the storage worker fetches it).
  * - Chrome refuses to load the extension if a script isn't strict UTF-8, which
  *   includes Unicode "non-characters" such as U+FFFF (Firefox accepts them).
@@ -17,10 +17,10 @@ import { sandboxCheck, uiSandboxCheck } from '../verify-bundles.mjs';
  */
 export function checkSources() {
   const base = JSON.parse(readText('manifest.json'));
-  if (base.description.length > 132)
-    throw new Error(
-      `manifest.json: description is ${base.description.length} characters; the Chrome Web Store allows 132.`,
-    );
+  for (const rel of sourceFiles().filter((f) => f.endsWith('/messages.json'))) {
+    const { length } = JSON.parse(readText(rel)).description.message;
+    if (length > 132) throw new Error(`${rel}: description is ${length} characters; the Chrome Web Store allows 132.`);
+  }
   if (!(base.web_accessible_resources || []).some((w) => w.resources.includes('aac-encoder.js')))
     throw new Error('manifest.json: aac-encoder.js must be web-accessible (the storage worker fetches it)');
   for (const rel of sourceFiles()) {

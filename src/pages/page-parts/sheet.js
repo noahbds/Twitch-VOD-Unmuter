@@ -1,5 +1,6 @@
 // Menu: a panel over the page, for the details that have no room in the popup.
 import { h as el } from '../../common/dom.js';
+import { t } from '../../common/translate.js';
 
 /** Shows `content` (elements) under `title`. Returns the function that closes it. */
 export function openSheet(title, content) {
@@ -10,7 +11,7 @@ export function openSheet(title, content) {
       'div',
       { class: 'confirm-body' },
       content,
-      el('div', { class: 'confirm-actions' }, el('button', { type: 'button', onclick: () => box.close() }, 'Close')),
+      el('div', { class: 'confirm-actions' }, el('button', { type: 'button', onclick: () => box.close() }, t('Close'))),
     ),
   );
   box.addEventListener('click', (e) => {

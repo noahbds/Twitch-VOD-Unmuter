@@ -3,25 +3,27 @@ import { h as el } from '../../../common/dom.js';
 import { avatar } from '../../page-parts/avatar.js';
 import { menuButton } from '../../page-parts/row-menu.js';
 import { faceOf } from './channel-faces.js';
+import { dateLocale, t } from '../../../common/translate.js';
 import { devLines } from './dev-lines.js';
 import { coverage, deletedOn, isGone, size, watchedDeletedOn, watchedPercent } from './saved-model.js';
 
 /** "Dec 12", with the year when it isn't this one. */
-const day = (t) =>
-  t
-    ? new Date(t).toLocaleDateString(undefined, {
+const day = (time) =>
+  time
+    ? new Date(time).toLocaleDateString(dateLocale(), {
         month: 'short',
         day: 'numeric',
-        year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+        year: new Date(time).getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
       })
     : '?';
 /** The VOD's address, or null when Twitch deleted it. */
 const urlOf = (v, about) =>
   v.vodId && !isGone(v, about) ? `https://www.twitch.tv/videos/${encodeURIComponent(v.vodId)}` : null;
-/** "deleted Dec 12", or "deleted soon" when that is past: it waits, e.g. while the VOD is open in a tab. */
-const deletedText = (t) => (t > Date.now() ? `deleted ${day(t)}` : 'deleted soon');
+/** "Watched, deleted Dec 12", or "… soon" when that is past: it waits, e.g. while the VOD is open in a tab. */
+const watchedText = (time) =>
+  time > Date.now() ? t('Watched, deleted {date}', { date: day(time) }) : t('Watched, deleted soon');
 /** What a VOD is called. */
-const nameOf = (v) => v.title || `${v.channel || 'Unknown channel'}, ${day(v.streamedAt)}`;
+const nameOf = (v) => v.title || `${v.channel || t('Unknown channel')}, ${day(v.streamedAt)}`;
 
 /**
  * What a row shows, as plain data (keyed-list.js). `ticked`: its
@@ -43,10 +45,10 @@ export function vodItem(v, about, { ticked, grouped }) {
       !grouped && face.name,
       day(v.streamedAt),
       size(v.bytes),
-      whole && (v.muted ? 'All saved' : c.text),
-      v.pinned && 'Pinned',
-      watched && `Watched, ${deletedText(watched)}`,
-      isGone(v, about) && 'Deleted on Twitch',
+      whole && (v.muted ? t('All saved') : c.text),
+      v.pinned && t('Pinned'),
+      watched && watchedText(watched),
+      isGone(v, about) && t('Deleted on Twitch'),
     ]
       .filter(Boolean)
       .join(' · '),
@@ -75,11 +77,11 @@ function vodActions(v, about, on) {
   const url = urlOf(v, about);
   const c = coverage(v);
   return [
-    url && c.left ? { label: 'Save the rest', run: () => on.saveRest(v) } : null,
-    url ? { label: 'Open on Twitch', href: url } : null,
-    { label: v.pinned ? 'Unpin' : 'Pin', run: () => on.pin([v], !v.pinned) },
-    { label: 'Export…', run: () => on.exportVods([v]) },
-    { label: 'Delete', danger: true, run: () => on.remove([v]) },
+    url && c.left ? { label: t('Save the rest'), run: () => on.saveRest(v) } : null,
+    url ? { label: t('Open on Twitch'), href: url } : null,
+    { label: v.pinned ? t('Unpin') : t('Pin'), run: () => on.pin([v], !v.pinned) },
+    { label: t('Export…'), run: () => on.exportVods([v]) },
+    { label: t('Delete'), danger: true, run: () => on.remove([v]) },
   ].filter(Boolean);
 }
 
@@ -93,7 +95,7 @@ export function vodRow(item, on) {
       class: 'tick',
       'data-act': 'tick',
       checked: item.ticked ? '' : null,
-      'aria-label': `Select ${item.name}`,
+      'aria-label': t('Select {name}', { name: item.name }),
       onchange: (e) => on.tick(item.key, e.target.checked),
     }),
     item.face ? avatar(item.face) : null,
@@ -108,8 +110,8 @@ export function vodRow(item, on) {
       item.text ? el('small', null, item.text) : null,
       item.dev ? el('small', { class: 'dev', title: item.dev.detail }, item.dev.text) : null,
     ),
-    menuButton(`Actions for ${item.name}`, () => [
-      { label: 'Details…', run: () => on.details(item.key) },
+    menuButton(t('Actions for {name}', { name: item.name }), () => [
+      { label: t('Details…'), run: () => on.details(item.key) },
       ...vodActions(on.vod(item.key), on.about(), on),
     ]),
   );
@@ -138,22 +140,24 @@ export function vodDetails(v, about, on) {
   const gone = deletedOn(v, about),
     seen = watchedDeletedOn(v, about);
   const facts = [
-    ['Channel', faceOf(v.channel, about.faces).name],
-    ['Streamed', day(v.streamedAt)],
-    ['Saved', day(v.savedAt)],
-    ['Size', size(v.bytes)],
+    [t('Channel'), faceOf(v.channel, about.faces).name],
+    [t('Streamed'), day(v.streamedAt)],
+    [t('Saved'), day(v.savedAt)],
+    [t('Size'), size(v.bytes)],
     [
-      'Deleted',
+      t('Deleted'),
       v.pinned
-        ? 'Never: pinned'
+        ? t('Never: pinned')
         : seen && seen === gone
-          ? `${gone > Date.now() ? `On ${day(gone)}` : 'Soon'}: you watched it`
+          ? gone > Date.now()
+            ? t('On {date}: you watched it', { date: day(gone) })
+            : t('Soon: you watched it')
           : gone
-            ? `On ${day(gone)}, or when storage is full`
-            : 'Only when storage is full',
+            ? t('On {date}, or when storage is full', { date: day(gone) })
+            : t('Only when storage is full'),
     ],
-    watched === null ? null : ['Watched', `${watched}%`],
-    isGone(v, about) ? ['On Twitch', 'Deleted'] : null,
+    watched === null ? null : [t('Watched'), `${watched}%`],
+    isGone(v, about) ? [t('On Twitch'), t('Deleted')] : null,
   ].filter(Boolean);
   return [
     el('h3', null, nameOf(v)),

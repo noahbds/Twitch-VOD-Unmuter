@@ -3,6 +3,8 @@
 // next to the player's settings button, recolors the seek bar (green = audio
 // restored, red = still muted), shows details when hovering a part of it, lets
 // you click a part in the panel to jump to it, and can skip parts still muted.
+// First: the others read their texts while they load.
+import './player-texts.js';
 import './twitch-page.js';
 import './ui-styles.js';
 import './speaker-icon.js';

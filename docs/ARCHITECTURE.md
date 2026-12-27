@@ -113,7 +113,9 @@ pages/                 the extension's own pages
   dev/                 the Dev page (dev-debugging only)
 dev/                   dev-debugging only: the developer tools (below)
 common/                library, any bundle: settings defaults, messages, Twitch
-                       names, files and API, formats, timing, saved-audio format
+                       names, files and API, formats, timing, saved-audio
+                       format, the viewer's language (translate.js)
+_locales/              the manifest's description in each language
 media/                 library, the hook and the storage worker: MPEG-TS, ADTS,
                        fragmented MP4, deflate (pure: no state, no browser APIs)
 ```
@@ -207,6 +209,7 @@ only, no zips).
 | `config.mjs` | what is built: the bundles, copied files, third-party files, browsers |
 | `bundler.mjs` | esbuild, one context per bundle kept between rebuilds |
 | `checks.mjs` | the checks below |
+| `texts.mjs` | finds every text shown, and checks its translations |
 | `output.mjs` | writes `dist/<browser>/` (only the files that changed) and the source zip |
 | `zip.mjs` | zips with Node's zlib, the same zip for the same files |
 | `report.mjs` | the sizes printed after a build |
@@ -226,9 +229,28 @@ The build stops when:
 - a file under `src/` is in no bundle;
 - a source isn't strict UTF-8 (Chrome won't load it), or the manifest's
   description is too long for the Chrome Web Store;
+- a text shown has no translation in one of the languages, a translation has
+  other `{values}` than its text, or its text is no longer used;
 - the bundles don't boot in a fake page and worker (`tools/verify-bundles.mjs`).
 
 Each bundle is wrapped in a guard, so it runs once per page or worker.
+
+## Languages
+
+The code holds the English text, and `t('Still muted')` or, with a count,
+`tn(n, '{n} part', '{n} parts')` shows it in the viewer's language
+(`common/translate.js`). The translations are in the `-texts.js` files, by
+English text. Each entry imports its own first, which starts the language, so
+texts read while the other modules load are translated too.
+
+- The text is written out in the call, not in a variable: the build looks for it.
+- The menu's and the welcome page's HTML is translated when the page opens
+  (`pages/page-parts/translate-page.js`); `translate="no"` leaves a part out.
+- Logs, the diagnostic report and the Dev page stay English. Errors are stored
+  and compared in English too, and translated when shown
+  (`common/stored-errors.js`).
+- The page's code (`ui/`) has no `chrome.i18n`, so `_locales/` is only for the
+  manifest.
 
 ## Rules for the code
 

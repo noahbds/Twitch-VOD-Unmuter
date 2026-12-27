@@ -5,6 +5,7 @@ import { settings, ui } from './ui-state.js';
 import { seekToTime } from './counter-panel.js';
 import { skippedOver } from './watch-log.js';
 import { clock } from '../common/format.js';
+import { t } from '../common/translate.js';
 import { h } from '../common/dom.js';
 import { findPlayer } from './twitch-page.js';
 
@@ -47,7 +48,7 @@ function showSkipToast(hit, fromTime) {
   ui.toast = h(
     'div',
     { class: 'vu-toast', role: 'status', 'aria-live': 'polite' },
-    h('span', null, `Skipped ${clock(hit.start)} – ${clock(hit.end)} (still muted)`),
+    h('span', null, t('Skipped {from} – {to} (still muted)', { from: clock(hit.start), to: clock(hit.end) })),
     h(
       'button',
       {
@@ -58,7 +59,7 @@ function showSkipToast(hit, fromTime) {
           seekToTime(fromTime);
         },
       },
-      'Undo',
+      t('Undo'),
     ),
   );
   player.append(ui.toast);
@@ -71,17 +72,17 @@ export function maybeSkipMuted(video) {
   if (!ui.state || (ui.state.type !== 'result' && ui.state.type !== 'checking') || !Array.isArray(ui.state.ranges))
     return false;
   if (Date.now() < ui.manualSeekUntil) return false;
-  const t = video.currentTime;
+  const at = video.currentTime;
   if (ui.lastSkippedStart >= 0) {
     const prev = ui.state.ranges.find((r) => r.start === ui.lastSkippedStart);
-    if (!prev || t < prev.start - 2 || t > prev.end + 2) ui.lastSkippedStart = -1;
+    if (!prev || at < prev.start - 2 || at > prev.end + 2) ui.lastSkippedStart = -1;
   }
-  const hit = findMutedRangeToSkip(ui.state.ranges, t, ui.lastSkippedStart);
+  const hit = findMutedRangeToSkip(ui.state.ranges, at, ui.lastSkippedStart);
   if (!hit) return false;
   ui.lastSkippedStart = hit.start;
   video.currentTime = hit.end;
   ui.currentTime = hit.end;
   skippedOver(hit.start, hit.end);
-  showSkipToast(hit, t);
+  showSkipToast(hit, at);
   return true;
 }

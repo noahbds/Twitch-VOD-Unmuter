@@ -7,6 +7,8 @@ import { filterChips } from '../page-parts/filter-chips.js';
 import { keyedList, onceAFrame } from '../page-parts/keyed-list.js';
 import { openSheet } from '../page-parts/sheet.js';
 import { timeAgo } from '../../common/format.js';
+import { shownError } from '../../common/stored-errors.js';
+import { t, tn } from '../../common/translate.js';
 import { followedTaken } from '../../common/settings-defaults.js';
 import { channelRows, filterCounts, groupProblems, pickRows } from './auto-save/channel-model.js';
 import { channelDetails, channelRow, suggestionChips, suggestions } from './auto-save/channel-list.js';
@@ -46,7 +48,7 @@ const on = {
     try {
       await run();
     } catch (e) {
-      say({ text: "The browser couldn't store this: too many channels have settings of their own.", bad: true });
+      say({ text: t("The browser couldn't store this: too many channels have settings of their own."), bad: true });
       drawnDetails = '';
       draw();
     }
@@ -56,7 +58,7 @@ const on = {
     const box = el('div');
     sheet = { login, box };
     drawDetails();
-    openSheet('Channel details', box);
+    openSheet(t('Channel details'), box);
   },
 };
 const showRows = keyedList($('channels'), (r) => channelRow(r, on));
@@ -78,13 +80,13 @@ const showProblems = keyedList($('problems'), (p) =>
           e.target.disabled = false;
         },
       },
-      'Try again',
+      t('Try again'),
     ),
   ),
 );
 const showFilters = filterChips(
   $('autoFilters'),
-  { all: 'All', live: 'Live', problem: 'Problems', paused: 'Paused', leftOut: 'Left out' },
+  { all: t('All'), live: t('Live'), problem: t('Problems'), paused: t('Paused'), leftOut: t('Left out') },
   (key) => {
     view.filter = key;
     draw();
@@ -105,7 +107,7 @@ function drawDetails() {
   box.replaceChildren(
     ...(r
       ? channelDetails(r, { settings, state: stored.autoState }, on).filter(Boolean)
-      : [el('p', { class: 'muted' }, 'No longer in the list.')]),
+      : [el('p', { class: 'muted' }, t('No longer in the list.'))]),
   );
 }
 
@@ -113,10 +115,13 @@ function drawDetails() {
 function followedNote() {
   const f = stored.followedChannels;
   if (!settings.autoFollowed) return '';
-  if (!f || !f.at) return 'Not read yet';
-  const n = followedTaken(settings, f.logins).length;
-  if (f.error) return `${n} channels · last read failed: ${f.error}`;
-  return `${n} channels${f.partial ? ' (the 100 most recent: open a Twitch tab to read the rest)' : ''} · read ${timeAgo(f.at)}`;
+  if (!f || !f.at) return t('Not read yet');
+  const channels = tn(followedTaken(settings, f.logins).length, '{n} channel', '{n} channels');
+  if (f.error) return `${channels} · ${t('last read failed: {why}', { why: shownError(f.error) })}`;
+  return [
+    channels + (f.partial ? ' ' + t('(the 100 most recent: open a Twitch tab to read the rest)') : ''),
+    t('read {ago}', { ago: timeAgo(f.at) }),
+  ].join(' · ');
 }
 
 /** The problems to show at the top: the channels', and the followed list's. */
@@ -124,7 +129,12 @@ function problems() {
   const list = groupProblems(rows).slice(0, 3);
   const f = stored.followedChannels;
   if (settings.autoFollowed && f && f.error)
-    list.push({ key: '*followed', name: 'Channels you follow', text: `Could not be read: ${f.error}`, failed: [] });
+    list.push({
+      key: '*followed',
+      name: t('Channels you follow'),
+      text: t('Could not be read: {why}', { why: shownError(f.error) }),
+      failed: [],
+    });
   return list;
 }
 
@@ -139,15 +149,15 @@ const draw = onceAFrame(() => {
     text: link ? '' : /[/.]/.test(text) && login ? login : text,
     showAll: view.showAll,
   });
-  $('addButton').textContent = link ? 'Save VOD' : 'Add';
+  $('addButton').textContent = link ? t('Save VOD') : t('Add');
   showFilters(counts, view.filter);
   $('autoFilters').hidden = !rows.length;
   showProblems(problems());
   showRows(picked.rows);
   $('showAll').hidden = !picked.more;
-  $('showAll').textContent = `Show ${picked.more} more channel${picked.more === 1 ? '' : 's'}`;
+  $('showAll').textContent = tn(picked.more, 'Show {n} more channel', 'Show {n} more channels');
   $('noChannels').hidden = !rows.length || picked.rows.length > 0 || picked.more > 0;
-  $('noChannels').textContent = text.trim() ? 'Not in your list. Press Add to auto-save it.' : 'No channel here.';
+  $('noChannels').textContent = text.trim() ? t('Not in your list. Press Add to auto-save it.') : t('No channel here.');
   const saved = (stored.savedCache || {}).vods || [];
   const chips = text.trim() ? [] : suggestions(saved, rows);
   $('suggest').hidden = !chips.length;
@@ -178,7 +188,7 @@ $('addChannel').addEventListener('submit', async (e) => {
   e.preventDefault();
   e.stopImmediatePropagation();
   $('addButton').disabled = true;
-  say({ text: 'Asking Twitch…' });
+  say({ text: t('Asking Twitch…') });
   const said = await saveNow([id]);
   $('addButton').disabled = false;
   if (!said.bad) $('channelInput').value = '';
@@ -190,7 +200,7 @@ bindChannelForm({
   form: $('addChannel'),
   input: $('channelInput'),
   error: $('channelError'),
-  onAdded: (login) => say({ text: `${login} is auto-saved from now on.` }),
+  onAdded: (login) => say({ text: t('{channel} is auto-saved from now on.', { channel: login }) }),
 });
 $('channelInput').addEventListener('input', () => {
   say({ text: '' });

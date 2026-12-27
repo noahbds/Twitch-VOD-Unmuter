@@ -27,6 +27,7 @@ after Twitch deletes it.
 - [How long Twitch keeps the original audio](#how-long-twitch-keeps-the-original-audio)
 - [Other ways to get the audio back](#other-ways-to-get-the-audio-back)
 - [Privacy](#privacy)
+- [Languages](#languages)
 - [Troubleshooting](#troubleshooting)
 - [Project files](#project-files)
 
@@ -574,6 +575,17 @@ and another browser extension saves recovered parts as files
 Use it for your own viewing. The muted audio is usually copyrighted music.
 
 ---
+
+## Languages
+
+The extension is in English, French, Russian and Spanish: it uses the first
+of your browser's languages that it has (there is no setting). The diagnostic
+report, the console and the Dev page are always in English.
+
+To correct a translation, edit the `-texts.js` files (`src/ui/player-texts.js`,
+`src/pages/page-parts/page-texts.js`, `src/background/background-texts.js`,
+`src/common/shared-texts.js`): each English text has its translations next to
+it. The build says what is missing.
 
 ## Troubleshooting
 

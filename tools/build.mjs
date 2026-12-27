@@ -10,6 +10,7 @@ import { DIST, TARGETS, zipName } from './build/config.mjs';
 import { createBundler } from './build/bundler.mjs';
 import { checkBoot, checkInputs, checkSources, checkSyntax } from './build/checks.mjs';
 import { checkNoDevTools } from './build/dev-version.mjs';
+import { checkTexts } from './build/texts.mjs';
 import { sourceZip, writeTarget } from './build/output.mjs';
 import { zip } from './build/zip.mjs';
 import { printSizes } from './build/report.mjs';
@@ -87,6 +88,7 @@ const disposeAll = (bundlers) => Promise.all([...bundlers.values()].map((b) => b
 async function buildOnce(bundlers, opts) {
   const started = Date.now();
   const base = checkSources();
+  checkTexts();
   const results = new Map();
   for (const [dev, bundler] of bundlers) {
     const result = await bundler.build();

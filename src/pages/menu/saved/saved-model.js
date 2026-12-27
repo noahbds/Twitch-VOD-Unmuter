@@ -3,17 +3,24 @@
 // the list: { gone: Set of VOD ids deleted on Twitch, played: watchedVods,
 // deleteWatched, keepDays, rules: channelRules, limit: bytes, 0 for none }.
 import { mb } from '../../../common/format.js';
+import { decimals, t, tn } from '../../../common/translate.js';
 import { DELETE_WATCHED_MS, playedSeconds, watchedWhole } from '../../../common/watched-ranges.js';
 
 /** Close to the storage limit from this share of it. */
 const NEARLY_FULL = 0.85;
 
+/** "1.35", "1.3", "5": at most two decimals. */
+const gigabytes = (n) =>
+  decimals(
+    n,
+    [0, 1, 2].find((d) => Number(n.toFixed(d)) === Number(n.toFixed(2))),
+  );
 /** Bytes as "3.4 MB", or "1.35 GB" from a gigabyte. */
-export const size = (bytes) => (bytes >= 1e9 ? `${Number((bytes / 1e9).toFixed(2))} GB` : mb(bytes));
+export const size = (bytes) => (bytes >= 1e9 ? t('{n} GB', { n: gigabytes(bytes / 1e9) }) : mb(bytes));
 /** The bytes of these VODs, added up. */
 export const bytesOf = (vods) => vods.reduce((n, v) => n + (v.bytes || 0), 0);
 /** "3 VODs, 27 MB". */
-export const amount = (vods) => `${vods.length} VOD${vods.length === 1 ? '' : 's'}, ${size(bytesOf(vods))}`;
+export const amount = (vods) => `${tn(vods.length, '{n} VOD', '{n} VODs')}, ${size(bytesOf(vods))}`;
 
 /**
  * How much of a VOD's muted sound is saved: { total, saved, left (Twitch
@@ -24,13 +31,16 @@ export function coverage(v) {
   const total = Math.max(v.muted || 0, saved);
   const lost = Math.min(total - saved, Math.max(0, (v.muted || 0) - (v.restorable || 0)));
   const left = total - saved - lost;
-  const parts = (n) => `${n} part${n === 1 ? '' : 's'}`;
   const text =
     saved === total
       ? v.muted
-        ? `All ${parts(total)} saved`
-        : `${parts(saved)} saved`
-      : [`${saved} of ${parts(total)} saved`, left && `${left} not saved yet`, lost && `${lost} deleted by Twitch`]
+        ? tn(total, 'All {n} part saved', 'All {n} parts saved')
+        : tn(saved, '{n} part saved', '{n} parts saved')
+      : [
+          tn(total, '{saved} of {n} part saved', '{saved} of {n} parts saved', { saved }),
+          left && tn(left, '{n} not saved yet', '{n} not saved yet'),
+          lost && tn(lost, '{n} deleted by Twitch', '{n} deleted by Twitch'),
+        ]
           .filter(Boolean)
           .join(' · ');
   return { total, saved, left, lost, text };
@@ -106,7 +116,7 @@ export function pickVods(vods, view, about) {
 export function byChannel(vods) {
   const groups = new Map();
   for (const v of vods) {
-    const channel = v.channel || 'Unknown channel';
+    const channel = v.channel || t('Unknown channel');
     if (!groups.has(channel)) groups.set(channel, []);
     groups.get(channel).push(v);
   }

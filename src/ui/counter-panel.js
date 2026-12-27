@@ -16,6 +16,7 @@ import {
 } from './explanations.js';
 import { clock, mb, span } from '../common/format.js';
 import { h } from '../common/dom.js';
+import { t, tn } from '../common/translate.js';
 import { speakerIcon } from './speaker-icon.js';
 
 /** Moves the player to `sec`; the next few seconds of position reports are ignored. */
@@ -32,12 +33,12 @@ export function seekToTime(sec) {
 function stepRange(delta) {
   const ranges = ui.state && ui.state.ranges;
   if (!Array.isArray(ranges) || !ranges.length) return;
-  const t = ui.currentTime || 0;
+  const at = ui.currentTime || 0;
   let target = null;
-  if (delta > 0) target = ranges.find((r) => r.start > t + 1) || ranges[0];
+  if (delta > 0) target = ranges.find((r) => r.start > at + 1) || ranges[0];
   else {
     for (let i = ranges.length - 1; i >= 0; i--) {
-      if (ranges[i].start < t - 2) {
+      if (ranges[i].start < at - 2) {
         target = ranges[i];
         break;
       }
@@ -50,11 +51,11 @@ function stepRange(delta) {
 /** Marks the panel's row of the part being played. */
 export function highlightCurrentRange() {
   if (!ui.badge || !ui.badge.querySelectorAll) return;
-  const t = ui.currentTime;
+  const at = ui.currentTime;
   for (const row of ui.badge.querySelectorAll('.vu-row')) {
     const start = Number(row.getAttribute && row.getAttribute('data-start'));
     const end = Number(row.getAttribute && row.getAttribute('data-end'));
-    const active = Number.isFinite(start) && Number.isFinite(end) && t >= start && t < end;
+    const active = Number.isFinite(start) && Number.isFinite(end) && at >= start && at < end;
     if (row.classList) row.classList.toggle('vu-row-current', active);
   }
 }
@@ -123,15 +124,20 @@ export function renderBadge() {
           'aria-expanded': String(ui.pinned),
           onclick: toggle,
           'aria-label': playerResponding
-            ? 'VOD Unmuter reached this player but found no muted playlist segments'
-            : 'VOD Unmuter is not active on this player',
+            ? t('VOD Unmuter reached this player but found no muted playlist segments')
+            : t('VOD Unmuter is not active on this player'),
         },
         h('span', { class: 'vu-part-c' }, '⚠'),
-        h('span', null, playerResponding ? 'Check playlist' : 'Not active'),
+        h('span', null, playerResponding ? t('Check playlist') : t('Not active')),
       ),
       h(
         'div',
-        { class: 'vu-panel', role: 'region', 'aria-label': 'VOD Unmuter details', onclick: (e) => e.stopPropagation() },
+        {
+          class: 'vu-panel',
+          role: 'region',
+          'aria-label': t('VOD Unmuter details'),
+          onclick: (e) => e.stopPropagation(),
+        },
         h(
           'div',
           { class: 'vu-panel-inner' },
@@ -141,10 +147,14 @@ export function renderBadge() {
             { style: 'display:flex;gap:14px;margin-top:8px' },
             playerResponding
               ? null
-              : h('button', { class: 'vu-link', onclick: () => location.reload() }, 'Reload the page'),
+              : h('button', { class: 'vu-link', onclick: () => location.reload() }, t('Reload the page')),
             diagButton(),
             settingsButton(),
-            h('a', { class: 'vu-link', href: REPO + '/issues', target: '_blank', rel: 'noopener' }, 'Open an issue ↗'),
+            h(
+              'a',
+              { class: 'vu-link', href: REPO + '/issues', target: '_blank', rel: 'noopener' },
+              t('Open an issue ↗'),
+            ),
           ),
         ),
       ),
@@ -155,11 +165,11 @@ export function renderBadge() {
   if (state.type === 'restricted') {
     const open = () => {
       const v = document.querySelector('video');
-      const t = v && v.currentTime > 1 ? Math.floor(v.currentTime) : 0;
-      const at = t ? `?t=${Math.floor(t / 3600)}h${Math.floor((t % 3600) / 60)}m${t % 60}s` : '';
+      const s = v && v.currentTime > 1 ? Math.floor(v.currentTime) : 0;
+      const at = s ? `?t=${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s` : '';
       window.open(`https://www.twitch.tv/videos/${ui.vodId}${at}`, '_blank', 'noopener');
     };
-    const where = /\/\/m\./.test(state.origin || '') ? 'the mobile site' : 'embedded players';
+    const mobile = /\/\/m\./.test(state.origin || '');
     ui.badge.replaceChildren(
       h(
         'button',
@@ -168,25 +178,38 @@ export function renderBadge() {
           'aria-haspopup': 'true',
           'aria-expanded': String(ui.pinned),
           onclick: toggle,
-          'aria-label': `${state.muted} muted segments: open on twitch.tv to unmute them`,
+          'aria-label': tn(
+            state.muted,
+            '{n} muted segment: open on twitch.tv to unmute it',
+            '{n} muted segments: open on twitch.tv to unmute them',
+          ),
         },
         h('span', { class: 'vu-part-c' }, speakerIcon(false)),
-        h('span', null, `${state.muted} muted`),
+        h('span', null, tn(state.muted, '{n} muted', '{n} muted')),
       ),
       h(
         'div',
-        { class: 'vu-panel', role: 'region', 'aria-label': 'VOD Unmuter details', onclick: (e) => e.stopPropagation() },
+        {
+          class: 'vu-panel',
+          role: 'region',
+          'aria-label': t('VOD Unmuter details'),
+          onclick: (e) => e.stopPropagation(),
+        },
         h(
           'div',
           { class: 'vu-panel-inner' },
           h(
             'div',
             { class: 'vu-note', style: 'margin-top:0' },
-            `Twitch only gives the original sound of muted parts to www.twitch.tv, not to ${where}. ` +
-              'Open this VOD on twitch.tv (same moment) to hear them.' +
-              (where === 'the mobile site' ? ' On a phone, use "Request desktop site".' : ''),
+            mobile
+              ? t(
+                  'Twitch only gives the original sound of muted parts to www.twitch.tv, not to the mobile site. Open this VOD on twitch.tv (same moment) to hear them. On a phone, use "Request desktop site".',
+                )
+              : t(
+                  'Twitch only gives the original sound of muted parts to www.twitch.tv, not to embedded players. Open this VOD on twitch.tv (same moment) to hear them.',
+                ),
           ),
-          h('button', { class: 'vu-link', onclick: open }, 'Open on twitch.tv ↗'),
+          h('button', { class: 'vu-link', onclick: open }, t('Open on twitch.tv ↗')),
         ),
       ),
     );
@@ -234,7 +257,7 @@ export function renderBadge() {
         class: 'vu-btn',
         'aria-haspopup': 'true',
         'aria-expanded': String(ui.pinned),
-        'aria-label': `Unmuted ${restored} of ${muted} muted segments`,
+        'aria-label': t('Unmuted {restored} of {muted} muted segments', { restored, muted }),
         onclick: toggle,
       },
       h('span', { class: cls }, speakerIcon(restored > 0)),
@@ -273,33 +296,37 @@ export function renderBadge() {
     h(
       'div',
       { class: 'vu-stats' },
-      state.quality ? [h('span', null, 'Quality'), h('span', null, state.quality)] : null,
-      h('span', null, 'Muted segments'),
+      state.quality ? [h('span', null, t('Quality')), h('span', null, state.quality)] : null,
+      h('span', null, t('Muted segments')),
       h('span', null, muted),
-      h('span', null, 'Unmuted'),
+      h('span', null, t('Unmuted')),
       h('span', { class: 'vu-ok-c' }, restored),
-      state.fromOther ? [h('span', null, '…using other qualities'), h('span', null, state.fromOther)] : null,
-      state.fromSaved ? [h('span', null, '…using your saved copy'), h('span', null, state.fromSaved)] : null,
-      checking ? [h('span', null, 'Checked so far'), h('span', null, `${state.done || 0} / ${muted}`)] : null,
-      h('span', null, checking ? 'Muted so far' : 'Still muted'),
+      state.fromOther ? [h('span', null, t('…using other qualities')), h('span', null, state.fromOther)] : null,
+      state.fromSaved ? [h('span', null, t('…using your saved copy')), h('span', null, state.fromSaved)] : null,
+      checking ? [h('span', null, t('Checked so far')), h('span', null, `${state.done || 0} / ${muted}`)] : null,
+      h('span', null, checking ? t('Muted so far') : t('Still muted')),
       h(
         'span',
         { class: muted - restored ? 'vu-no-c' : '' },
         checking ? (state.done || 0) - restored : muted - restored,
       ),
       state.unknown
-        ? [h('span', null, '…not checked yet (network problem, retrying)'), h('span', null, state.unknown)]
+        ? [h('span', null, t('…not checked yet (network problem, retrying)')), h('span', null, state.unknown)]
         : null,
-      h('span', null, 'Audio restored'),
+      h('span', null, t('Audio restored')),
       h('span', null, `${span(state.restoredSeconds)} / ${span(state.mutedSeconds)}`),
     ),
-    h('div', { class: 'vu-meter', title: `${pct}% of the muted time restored` }, h('div', { style: `width:${pct}%` })),
+    h(
+      'div',
+      { class: 'vu-meter', title: t('{percent}% of the muted time restored', { percent: pct }) },
+      h('div', { style: `width:${pct}%` }),
+    ),
     savedSection(),
     state.ranges.length > 1
       ? h(
           'div',
           { class: 'vu-list-head' },
-          h('div', { class: 'vu-list-title' }, 'Muted parts of this VOD'),
+          h('div', { class: 'vu-list-title' }, t('Muted parts of this VOD')),
           h(
             'span',
             { class: 'vu-step-btns' },
@@ -307,31 +334,31 @@ export function renderBadge() {
               'button',
               {
                 class: 'vu-link',
-                title: 'Jump to previous muted part',
+                title: t('Jump to previous muted part'),
                 onclick: (e) => {
                   e.stopPropagation();
                   stepRange(-1);
                 },
               },
-              '‹ Prev',
+              t('‹ Prev'),
             ),
             h(
               'button',
               {
                 class: 'vu-link',
-                title: 'Jump to next muted part',
+                title: t('Jump to next muted part'),
                 onclick: (e) => {
                   e.stopPropagation();
                   stepRange(1);
                 },
               },
-              'Next ›',
+              t('Next ›'),
             ),
           ),
         )
-      : h('div', { class: 'vu-list-title' }, 'Muted parts of this VOD'),
+      : h('div', { class: 'vu-list-title' }, t('Muted parts of this VOD')),
     state.ranges.map((r) => {
-      const label = r.restored ? span(r.end - r.start) : REASON_SHORT[mainReason(r)] || 'still muted';
+      const label = r.restored ? span(r.end - r.start) : REASON_SHORT[mainReason(r)] || t('still muted');
       const active = ui.currentTime >= r.start && ui.currentTime < r.end;
       return h(
         'div',
@@ -341,8 +368,15 @@ export function renderBadge() {
           tabindex: '0',
           'data-start': String(r.start),
           'data-end': String(r.end),
-          title: `Jump to ${clock(r.start)}${isSaved(r) ? ' · saved on this computer' : ''}`,
-          'aria-label': `Jump to ${clock(r.start)} – ${clock(r.end)}, ${r.restored ? (isSaved(r) ? 'unmuted and saved, ' : 'unmuted, ') + label : label}`,
+          title:
+            t('Jump to {time}', { time: clock(r.start) }) + (isSaved(r) ? ' · ' + t('saved on this computer') : ''),
+          'aria-label': [
+            t('Jump to {time}', { time: `${clock(r.start)} – ${clock(r.end)}` }),
+            r.restored && (isSaved(r) ? t('unmuted and saved') : t('unmuted')),
+            label,
+          ]
+            .filter(Boolean)
+            .join(', '),
           onclick: () => seekToTime(r.start),
           onkeydown: (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -360,7 +394,7 @@ export function renderBadge() {
       ? h(
           'div',
           { class: 'vu-sub', style: 'margin-top:8px' },
-          'Hover a red part of the seek bar to see why it is still muted.',
+          t('Hover a red part of the seek bar to see why it is still muted.'),
         )
       : null,
     h('div', { style: 'display:flex;gap:14px;margin-top:8px' }, diagButton(), settingsButton()),
@@ -371,7 +405,12 @@ export function renderBadge() {
   } else {
     const panel = h(
       'div',
-      { class: 'vu-panel', role: 'region', 'aria-label': 'VOD Unmuter details', onclick: (e) => e.stopPropagation() },
+      {
+        class: 'vu-panel',
+        role: 'region',
+        'aria-label': t('VOD Unmuter details'),
+        onclick: (e) => e.stopPropagation(),
+      },
       inner,
     );
     ui.badge.replaceChildren(button, panel);
@@ -385,13 +424,13 @@ function settingsButton() {
     'button',
     {
       class: 'vu-link',
-      title: "Open VOD Unmuter's settings",
+      title: t("Open VOD Unmuter's settings"),
       onclick: (e) => {
         e.stopPropagation();
         postToBridge(window, PAGE_OPEN_MENU, { tab: 'settings' });
       },
     },
-    '⚙ Settings',
+    '⚙ ' + t('Settings'),
   );
 }
 
@@ -414,21 +453,38 @@ function savedSection() {
       h(
         'div',
         { class: 'vu-sub' },
-        'Saving is off. Turn on "Save audio for later" in the extension menu to keep VODs unmuted after Twitch deletes the originals (from minutes to several weeks after the stream, depending on the channel).',
+        t(
+          'Saving is off. Turn on "Save audio for later" in the extension menu to keep VODs unmuted after Twitch deletes the originals (from minutes to several weeks after the stream, depending on the channel).',
+        ),
       ),
     ];
     if (sv.saved)
-      body.push(h('div', { class: 'vu-sub' }, `Still saved from before: ${sv.saved} segments · ${mb(sv.bytes)}`));
-    if (sv.savable > sv.saved) body.push(link('Save this VOD', 'saveNow', { forceWhole: true }));
+      body.push(
+        h(
+          'div',
+          { class: 'vu-sub' },
+          tn(
+            sv.saved,
+            'Still saved from before: {n} segment · {size}',
+            'Still saved from before: {n} segments · {size}',
+            { size: mb(sv.bytes) },
+          ),
+        ),
+      );
+    if (sv.savable > sv.saved) body.push(link(t('Save this VOD'), 'saveNow', { forceWhole: true }));
   } else if (sv.paused && !sv.saved) {
     body = [
-      h('div', { class: 'vu-sub' }, 'Deleted. Nothing is saved for this VOD.'),
-      sv.savable ? link('Save it again', 'saveNow') : null,
+      h('div', { class: 'vu-sub' }, t('Deleted. Nothing is saved for this VOD.')),
+      sv.savable ? link(t('Save it again'), 'saveNow') : null,
     ];
   } else if (sv.active) {
     const p = sv.savable ? Math.round((sv.saved / sv.savable) * 100) : 0;
     body = [
-      h('div', null, `Saving… ${sv.saved} / ${sv.savable} segments`),
+      h(
+        'div',
+        null,
+        tn(sv.savable, 'Saving… {saved} / {n} segment', 'Saving… {saved} / {n} segments', { saved: sv.saved }),
+      ),
       h('div', { class: 'vu-meter vu-meter-save' }, h('div', { style: `width:${p}%` })),
     ];
   } else if (sv.limitReached && sv.saved < sv.savable) {
@@ -436,20 +492,24 @@ function savedSection() {
       h(
         'div',
         null,
-        `${sv.saved} / ${sv.savable} segments saved`,
+        tn(sv.savable, '{saved} / {n} segment saved', '{saved} / {n} segments saved', { saved: sv.saved }),
         sv.bytes ? h('span', { class: 'vu-sub' }, ` · ${mb(sv.bytes)}`) : null,
       ),
       h(
         'div',
         { class: 'vu-no-c', style: 'font-size:12px' },
         sv.storageFull
-          ? "Your browser's storage for twitch.tv is full (the disk is nearly full, or the browser's own limit). Free some disk space or delete saved VODs in the extension menu."
-          : `Storage limit reached (${sv.maxMB >= 1000 ? sv.maxMB / 1000 + ' GB' : sv.maxMB + ' MB'}). Raise it or pick a smaller saved quality in the extension menu.`,
+          ? t(
+              "Your browser's storage for twitch.tv is full (the disk is nearly full, or the browser's own limit). Free some disk space or delete saved VODs in the extension menu.",
+            )
+          : t('Storage limit reached ({limit}). Raise it or pick a smaller saved quality in the extension menu.', {
+              limit: sv.maxMB >= 1000 ? t('{n} GB', { n: sv.maxMB / 1000 }) : t('{n} MB', { n: sv.maxMB }),
+            }),
       ),
-      sv.saved ? link('Delete saved audio for this VOD', 'deleteSaved') : null,
+      sv.saved ? link(t('Delete saved audio for this VOD'), 'deleteSaved') : null,
     ];
   } else if (!sv.saved && !sv.savable) {
-    body = [h('div', { class: 'vu-sub' }, 'Nothing to save: Twitch already deleted the originals.')];
+    body = [h('div', { class: 'vu-sub' }, t('Nothing to save: Twitch already deleted the originals.'))];
   } else {
     const all = sv.saved >= sv.savable;
     const aheadOnly = sv.mode !== 'whole' && !sv.forced;
@@ -461,7 +521,7 @@ function savedSection() {
           'span',
           null,
           h('span', { class: all ? 'vu-save-c' : '' }, `${sv.saved} / ${sv.savable}`),
-          ' segments saved',
+          ' ' + tn(sv.savable, 'segment saved', 'segments saved'),
           sv.bytes ? h('span', { class: 'vu-sub' }, ` · ${mb(sv.bytes)}`) : null,
         ),
         sv.saved
@@ -469,22 +529,24 @@ function savedSection() {
               'button',
               {
                 class: 'vu-link',
-                style: 'margin-top:0',
-                title: sv.pinned ? 'Unpin: allow automatic deletion again' : 'Pin: never delete this VOD automatically',
+                style: 'margin-top:0;white-space:nowrap',
+                title: sv.pinned
+                  ? t('Unpin: allow automatic deletion again')
+                  : t('Pin: never delete this VOD automatically'),
                 'aria-pressed': String(!!sv.pinned),
                 onclick: send('pinSaved', { pinned: !sv.pinned }),
               },
-              sv.pinned ? '📌 Pinned' : '📍 Pin',
+              sv.pinned ? '📌 ' + t('Pinned') : '📍 ' + t('Pin'),
             )
           : null,
       ),
       sv.compressing
-        ? h('div', { class: 'vu-sub' }, `Compressing… ${sv.compressing.done} / ${sv.compressing.total}`)
+        ? h('div', { class: 'vu-sub' }, t('Compressing… {done} / {total}', sv.compressing))
         : h(
             'div',
             { class: 'vu-sub' },
             sv.aac === false && sv.quality !== 'original'
-              ? "Saved in original quality (lossless): this browser can't compress audio"
+              ? t("Saved in original quality (lossless): this browser can't compress audio")
               : QUALITY_LABEL[sv.quality] || '',
           ),
       h(
@@ -492,18 +554,20 @@ function savedSection() {
         { class: 'vu-sub' },
         all
           ? sv.pinned
-            ? 'Pinned: kept on this computer forever.'
-            : 'This VOD stays unmuted after Twitch deletes the originals.'
+            ? t('Pinned: kept on this computer forever.')
+            : t('This VOD stays unmuted after Twitch deletes the originals.')
           : aheadOnly
-            ? 'Only parts ahead of where you are are kept (after 20 s of playback there). Rewinding to an earlier part plays muted once Twitch deletes the original.'
-            : 'The rest will be saved while you watch.',
+            ? t(
+                'Only parts ahead of where you are are kept (after 20 s of playback there). Rewinding to an earlier part plays muted once Twitch deletes the original.',
+              )
+            : t('The rest will be saved while you watch.'),
       ),
-      !all && aheadOnly && sv.savable > sv.saved ? link('Save whole VOD', 'saveNow', { forceWhole: true }) : null,
+      !all && aheadOnly && sv.savable > sv.saved ? link(t('Save whole VOD'), 'saveNow', { forceWhole: true }) : null,
       sv.saved
         ? h(
             'div',
             { class: 'vu-save-actions' },
-            link('Delete saved audio for this VOD', 'deleteSaved'),
+            link(t('Delete saved audio for this VOD'), 'deleteSaved'),
             h(
               'button',
               {
@@ -517,13 +581,13 @@ function savedSection() {
                   );
                 },
               },
-              'Export to a file',
+              t('Export to a file'),
             ),
           )
         : null,
     ];
   }
-  return h('div', { class: 'vu-save' }, h('div', { class: 'vu-list-title' }, 'Saved on this computer'), body);
+  return h('div', { class: 'vu-save' }, h('div', { class: 'vu-list-title' }, t('Saved on this computer')), body);
 }
 
 /**

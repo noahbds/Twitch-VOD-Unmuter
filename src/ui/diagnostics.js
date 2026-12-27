@@ -5,6 +5,7 @@ import { settings, ui } from './ui-state.js';
 import { unreachableMessage } from './explanations.js';
 import { CHANNEL } from '../common/messages.js';
 import { agoText } from '../common/format.js';
+import { inEnglish, t } from '../common/translate.js';
 import { h } from '../common/dom.js';
 
 /** "Firefox 140 (macOS)": the browser, its major version and the system. */
@@ -43,7 +44,7 @@ function collectReplies(timeoutMs) {
   });
 }
 
-/** The report: { text, … }, with the problems the self-check finds first. */
+/** The report, in English: { text, problems, notes }, with the problems the self-check finds first. */
 export async function buildDiag() {
   const replies = await collectReplies(700);
   const player = replies.filter((r) => r.where === 'player');
@@ -54,7 +55,8 @@ export async function buildDiag() {
   if (all.some((i) => i.idb === false))
     problems.push('browser storage (IndexedDB) is blocked here, e.g. a private window: nothing can be saved');
   if (all.some((i) => i.storageFull)) problems.push('browser storage for twitch.tv is full: saving stopped');
-  if (ui.state && ui.state.type === 'unreachable') problems.push(unreachableMessage(player.length > 0));
+  if (ui.state && ui.state.type === 'unreachable')
+    problems.push(inEnglish(() => unreachableMessage(player.length > 0)));
   if (ui.vodId && !player.length && !(ui.state && ui.state.type === 'restricted'))
     problems.push("the extension isn't running inside Twitch's player on this page");
   if (all.some((i) => i.restricted))
@@ -77,7 +79,7 @@ export async function buildDiag() {
       `counter ${settings.badge ? 'on' : 'off'}, green bar ${settings.recolor ? 'on' : 'off'}, skip muted ${settings.skipMuted ? 'on' : 'off'}, debug ${settings.debug ? 'on' : 'off'}, ${(settings.autoChannels || []).length} auto-save channel(s)${settings.autoFollowed ? ` + ${(settings.followedLogins || []).length} followed` : ''}`,
     st.type === 'result'
       ? `- Result: ${st.quality} · ${st.restored}/${st.muted} unmuted · ${reasons}` +
-        (st.endedAt ? ` · stream ended ${agoText(Date.now() - st.endedAt)}` : '') +
+        (st.endedAt ? ` · stream ended ${inEnglish(() => agoText(Date.now() - st.endedAt))}` : '') +
         ` · saved ${sv.saved || 0}/${sv.savable || 0}` +
         (sv.limitReached ? ' (limit reached)' : '')
       : `- State: ${st.type || 'nothing from the player yet'}`,
@@ -133,17 +135,18 @@ export function diagButton() {
       class: 'vu-link',
       onclick: async (e) => {
         e.stopPropagation();
-        b.textContent = 'Preparing…';
+        b.textContent = t('Preparing…');
         const { text } = await buildDiag();
-        b.textContent = (await copyText(text)) ? 'Copied ✓ paste it in a GitHub issue' : "Couldn't copy (see console)";
-        if (b.textContent.startsWith('Couldn'))
+        const copied = await copyText(text);
+        b.textContent = copied ? t('Copied ✓ paste it in a GitHub issue') : t("Couldn't copy (see console)");
+        if (!copied)
           console.log(
             '[VOD Unmuter] · page: the browser refused to copy the diagnostic report to the clipboard; here it is, to copy by hand:\n\n' +
               text,
           );
       },
     },
-    'Copy diagnostic report',
+    t('Copy diagnostic report'),
   );
   return b;
 }
