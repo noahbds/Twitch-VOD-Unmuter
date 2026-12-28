@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.3.0 (in progress: not released yet)
+## 3.3.0 (2026-12-28)
 
 - **New: in French, Russian and Spanish**, besides English. The menu, the
   counter and its panel, the seek bar's tooltips, the backup page and the
