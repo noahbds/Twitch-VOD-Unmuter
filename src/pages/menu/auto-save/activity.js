@@ -1,18 +1,24 @@
 // Menu, Auto-save tab: "Recent activity" (background/activity.js).
 import { h as el } from '../../../common/dom.js';
 import { mb, timeAgo } from '../../../common/format.js';
+import { shownError } from '../../../common/stored-errors.js';
+import { t, tn } from '../../../common/translate.js';
 
 /** How many entries are shown. */
 const SHOWN = 30;
 
 /** What an entry says: { text, tone }. Sound Twitch already deleted is no error: nothing can be done. */
 function entryText(x) {
-  if (x.error) return { text: `Not saved: ${x.error}`, tone: /subscriber-only/i.test(x.error) ? '' : 'bad' };
+  if (x.error)
+    return {
+      text: t('Not saved: {why}', { why: shownError(x.error) }),
+      tone: /subscriber-only/i.test(x.error) ? '' : 'bad',
+    };
   const gone = x.muted - x.restorable;
   const text = [
-    x.saved ? `${x.saved} part${x.saved === 1 ? '' : 's'} saved, ${mb(x.bytes)}` : 'Nothing saved',
-    gone > 0 && `${gone} already deleted by Twitch`,
-    x.limitReached && 'stopped: storage full',
+    x.saved ? `${tn(x.saved, '{n} part saved', '{n} parts saved')}, ${mb(x.bytes)}` : t('Nothing saved'),
+    gone > 0 && tn(gone, '{n} already deleted by Twitch', '{n} already deleted by Twitch'),
+    x.limitReached && t('stopped: storage full'),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -49,7 +55,7 @@ export const activityRow = (x) =>
         },
         x.title || `VOD ${x.vodId}`,
       ),
-      el('small', null, `${x.who || 'Unknown channel'} · ${x.when}`),
+      el('small', null, `${x.who || t('Unknown channel')} · ${x.when}`),
       el('small', { class: x.tone ? `status-${x.tone}` : null }, x.text),
     ),
   );

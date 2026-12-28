@@ -1,0 +1,6 @@
+{
+  "description": {
+    "message": "Restores the sound in muted parts of Twitch VODs, and saves it so they stay unmuted after Twitch deletes the originals.",
+    "description": "Shown in the browser and the stores. At most 132 characters."
+  }
+}

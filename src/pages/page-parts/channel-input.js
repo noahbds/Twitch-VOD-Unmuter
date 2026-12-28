@@ -2,6 +2,7 @@
 // channel inputs ("name", "@name", twitch.tv links, or comma/newline lists),
 // and checks them in one batched GQL request.
 import { gqlJson, isTwitchLogin } from '../../common/twitch-names.js';
+import { t } from '../../common/translate.js';
 import { VU_AUTO_CHECK_NOW } from '../../common/messages.js';
 
 /**
@@ -82,7 +83,7 @@ export function bindChannelForm({ api, form, input, error, onAdded }) {
     error.hidden = true;
     const { valid, invalid } = parseChannelLogins(input.value);
     if (!valid.length) {
-      error.textContent = "That doesn't look like a Twitch channel name.";
+      error.textContent = t("That doesn't look like a Twitch channel name.");
       error.hidden = false;
       return;
     }
@@ -97,7 +98,9 @@ export function bindChannelForm({ api, form, input, error, onAdded }) {
     if (missing.length || invalid.length) {
       const bad = missing.concat(invalid);
       error.textContent =
-        bad.length === 1 ? `No Twitch channel called "${bad[0]}".` : `Not found on Twitch: ${bad.join(', ')}.`;
+        bad.length === 1
+          ? t('No Twitch channel called "{name}".', { name: bad[0] })
+          : t('Not found on Twitch: {names}.', { names: bad.join(', ') });
       error.hidden = false;
       if (found.length) input.value = bad.join(', ');
       return;

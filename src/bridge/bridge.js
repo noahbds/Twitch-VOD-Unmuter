@@ -7,6 +7,7 @@ import { autoSaveOn, cleanSettings, DEFAULTS, followedTaken } from '../common/se
 import { keepSettingsCopy } from '../common/settings-copy.js';
 import { consoleLine } from '../common/log-style.js';
 import { isTwitchLogin } from '../common/twitch-names.js';
+import { viewerLanguages } from '../common/translate.js';
 import {
   ACTION_AUTOCOMPRESS,
   ACTION_AUTOSAVE,
@@ -22,6 +23,7 @@ import {
   PAGE_OPEN_MENU,
   PAGE_SAVED_LIST,
   PAGE_STORAGE_REPLY,
+  PAGE_VOD_LEFT,
   PAGE_WATCHED,
   postToPage,
   VU_AUTO_CHECK_NOW,
@@ -39,8 +41,12 @@ import {
 /** The extension API (browser in Firefox, chrome in Chrome). */
 const api = globalThis.browser || globalThis.chrome;
 
-/** Something needs to know what you watch (auto-save, "Delete after I've watched it"). */
-let noteWatching = false;
+/**
+ * `noteWatching`: something needs to know what you watch (auto-save, "Delete
+ * saved audio: once I reach the end"). `noteClosing`: or when you close a VOD.
+ */
+let noteClosing = false,
+  noteWatching = false;
 /** The last update of twitch.tv's copy of the settings: the next one waits for it. */
 let copying = Promise.resolve();
 /** Updates it (common/settings-copy.js), where saved audio lives only. */
@@ -50,7 +56,8 @@ function keepCopy(settings) {
 }
 /**
  * Sends the settings to the page (the defaults if storage can't be read),
- * with, for "Auto-save channels I follow", the list the background read last,
+ * and the viewer's languages. With the settings: for "Auto-save channels I
+ * follow", the list the background read last,
  * and the WebAssembly AAC encoder's address (store-worker/aac/aac-wasm.js):
  * the page can't know the extension's.
  */
@@ -60,7 +67,8 @@ async function sendSettings() {
     settings = await api.storage.sync.get(DEFAULTS);
     keepCopy(settings);
   } catch (e) {}
-  noteWatching = autoSaveOn(settings) || !!settings.deleteWatched;
+  noteWatching = autoSaveOn(settings) || settings.deleteHeard === 'end';
+  noteClosing = settings.deleteHeard !== 'never';
   let followedLogins = [];
   try {
     if (settings.autoFollowed)
@@ -77,7 +85,10 @@ async function sendSettings() {
   try {
     aacEncoderUrl = api.runtime.getURL('aac-encoder.js');
   } catch (e) {}
-  postToPage(window, { settings: Object.assign({}, settings, { version, followedLogins, aacEncoderUrl }) });
+  postToPage(window, {
+    languages: viewerLanguages(),
+    settings: Object.assign({}, settings, { version, followedLogins, aacEncoderUrl }),
+  });
 }
 
 /**
@@ -129,11 +140,22 @@ const vodNews = (news) => {
     api.runtime.sendMessage(Object.assign({ vu: VU_VOD_NEWS }, news)).catch(() => {});
 };
 
+/** A VOD was closed: what you heard of it may be deleted now (background/delete-heard.js). */
+const vodClosed = (vodId) => {
+  if (noteClosing && window === window.top) vodNews({ vodId, closed: true });
+};
+// Its tab closed, reloaded or gone to another site. On Twitch itself, the page says so (PAGE_VOD_LEFT).
+window.addEventListener('pagehide', () => {
+  const vod = /^\/videos?\/v?(\d+)/.exec(location.pathname);
+  if (vod) vodClosed(vod[1]);
+});
+
 window.addEventListener('message', (ev) => {
   if (!fromPage(ev, window)) return;
   const d = ev.data;
   if (d.type === PAGE_WATCHED && noteWatching)
     vodNews({ vodId: d.vodId, played: [Number(d.from), Number(d.to)], length: Number(d.length) || 0 });
+  if (d.type === PAGE_VOD_LEFT) vodClosed(d.vodId);
   if (d.type === PAGE_DELETED) vodNews(d.undo ? { vodId: d.vodId, wanted: true } : { vodId: d.vodId, deleted: true });
   if (d.type === PAGE_GET_SETTINGS) sendSettings();
   if (d.type === PAGE_ADD_AUTO_CHANNEL && typeof d.login === 'string') addAutoChannel(d.login.toLowerCase());
@@ -273,7 +295,7 @@ function onExtensionMessage(msg, sender, sendResponse) {
 
   if (msg.vu === VU_STORAGE) {
     askPage(
-      { action: msg.action, vodKeys: msg.vodKeys, pinned: msg.pinned, quality: msg.quality },
+      { action: msg.action, vodKeys: msg.vodKeys, pinned: msg.pinned, quality: msg.quality, drop: msg.drop },
       storageTimeout(msg.action),
     ).then((reply) => {
       cacheSavedList(reply);

@@ -15,6 +15,8 @@ export const CHANGES = new Set([
   'deleteSavedSegments',
   'deleteSavedVods',
   'updateVodInfo',
+  'noteHeard',
+  'dropHeard',
   'expireSaved',
   'makeRoom',
   'saveRecord',

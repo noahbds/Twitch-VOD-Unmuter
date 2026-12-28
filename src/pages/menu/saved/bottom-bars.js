@@ -1,6 +1,7 @@
 // Menu, Saved tab: the bars at the bottom, for the ticked VODs and to undo a
 // deletion.
 import { h as el } from '../../../common/dom.js';
+import { t, tn } from '../../../common/translate.js';
 import { size, bytesOf } from './saved-model.js';
 
 /**
@@ -14,23 +15,23 @@ export function selectionBar(vods, on, { listed, smaller }) {
     el(
       'span',
       { class: 'line' },
-      el('b', null, `${vods.length} selected · ${size(bytesOf(vods))}`),
-      vods.length < listed ? button(`Select all ${listed}`, () => on.tickAll(), 'link') : null,
-      button('Clear', () => on.clear(), 'link'),
+      el('b', null, `${tn(vods.length, '{n} selected', '{n} selected')} · ${size(bytesOf(vods))}`),
+      vods.length < listed ? button(tn(listed, 'Select all {n}', 'Select all {n}'), () => on.tickAll(), 'link') : null,
+      button(t('Clear'), () => on.clear(), 'link'),
     ),
     el(
       'span',
       { class: 'buttons' },
-      button(allPinned ? 'Unpin' : 'Pin', () => on.pin(vods, !allPinned)),
-      button('Export…', () => on.exportVods(vods)),
-      smaller ? button('Make smaller', () => on.compress(vods)) : null,
-      button('Delete', () => on.remove(vods), 'danger'),
+      button(allPinned ? t('Unpin') : t('Pin'), () => on.pin(vods, !allPinned)),
+      button(t('Export…'), () => on.exportVods(vods)),
+      smaller ? button(t('Make smaller'), () => on.compress(vods)) : null,
+      button(t('Delete'), () => on.remove(vods), 'danger'),
     ),
   ];
 }
 
 /** "2 VODs deleted", with Undo. `last`: the latest deletion waiting (background/delete-later.js). */
 export const undoBar = (last, undo) => [
-  el('span', null, `${last.vodKeys.length === 1 ? 'Audio' : `Audio of ${last.vodKeys.length} VODs`} deleted.`),
-  el('button', { type: 'button', onclick: () => undo(last.id) }, 'Undo'),
+  el('span', null, tn(last.vodKeys.length, 'Audio deleted.', 'Audio of {n} VODs deleted.')),
+  el('button', { type: 'button', onclick: () => undo(last.id) }, t('Undo')),
 ];

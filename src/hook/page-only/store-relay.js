@@ -64,7 +64,7 @@ function startSavedListCopy() {
       await st.persist();
     } catch (e) {}
   }
-  /** - storage unavailable here */
+  /** Sends the list now (nothing when saved audio can't be read here). */
   async function sendList() {
     timer = null;
     firstChange = 0;

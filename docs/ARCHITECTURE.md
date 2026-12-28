@@ -77,8 +77,9 @@ background/            background.js registers every listener; auto-save:
                        badge (run-results), streams that just ended
                        (stream-end-watch), followed channels, VODs left alone,
                        the menu's requests: saved audio (menu-requests),
-                       deletions with undo (delete-later), VODs asked for
-                       (save-asked), recent activity (activity)
+                       deletions with undo (delete-later), and of what you
+                       heard (delete-heard), VODs asked for (save-asked),
+                       recent activity (activity)
 bridge/                bridge.js: settings to the page, the menu's requests and
                        auto-saves to the page, backup settings back
 hook/                  hook-core.js (page and worker), hook-page.js, hook-worker.js
@@ -108,7 +109,9 @@ pages/                 the extension's own pages
   page-parts/          shared: lists that redraw only what changed, action
                        menus, filters, dialogs, requests
 common/                library, any bundle: settings defaults, messages, Twitch
-                       names, files and API, formats, timing, saved-audio format
+                       names, files and API, formats, timing, saved-audio
+                       format, the viewer's language (translate.js)
+_locales/              the manifest's description in each language
 media/                 library, the hook and the storage worker: MPEG-TS, ADTS,
                        fragmented MP4, deflate (pure: no state, no browser APIs)
 ```
@@ -152,12 +155,20 @@ The extension's pages can't read twitch.tv's storage. The menu asks a Twitch
 tab, through the background and `bridge.js`. With no Twitch tab open, the
 background opens its own (`background/work-tab.js`) and closes it after.
 
+*Delete saved audio* goes by what was heard. The hook notes each part played
+with its sound back in the VOD's saved record
+(`hook/recovery/heard-parts.js`), and `common/heard-parts.js` says what the
+settings delete and when. The background does it (`delete-heard.js`), a moment
+after a VOD is closed and every 20 minutes. A part's note outlives its audio,
+so it isn't saved again.
+
 The extension's own storage holds the rest:
 
 - `storage.sync`: the settings (`common/settings-defaults.js`) and the
   auto-save channels, with each one's own options (`channelRules`);
 - `storage.local`: auto-save's state, results, recent activity and followed
-  channels, and the deletions that can still be undone;
+  channels, a copy of the saved list, what you watched, and the deletions that
+  can still be undone;
 - `storage.session` (`storage.local` where a browser has none): short-lived
   state of the background and the menu's caches.
 
@@ -202,6 +213,7 @@ only, no zips).
 | `config.mjs` | what is built: the bundles, copied files, third-party files, browsers |
 | `bundler.mjs` | esbuild, one context per bundle kept between rebuilds |
 | `checks.mjs` | the checks below |
+| `texts.mjs` | finds every text shown, and checks its translations |
 | `output.mjs` | writes `dist/<browser>/` (only the files that changed) and the source zip |
 | `zip.mjs` | zips with Node's zlib, the same zip for the same files |
 | `report.mjs` | the sizes printed after a build |
@@ -221,9 +233,30 @@ The build stops when:
 - a file under `src/` is in no bundle;
 - a source isn't strict UTF-8 (Chrome won't load it), or the manifest's
   description is too long for the Chrome Web Store;
+- a text shown has no translation in one of the languages, a translation has
+  other `{values}` than its text, or its text is no longer used;
 - the bundles don't boot in a fake page and worker (`tools/verify-bundles.mjs`).
 
 Each bundle is wrapped in a guard, so it runs once per page or worker.
+
+## Languages
+
+The code holds the English text, and `t('Still muted')` or, with a count,
+`tn(n, '{n} part', '{n} parts')` shows it in the viewer's language
+(`common/translate.js`). The translations are in the `-texts.js` files, by
+English text. Each entry imports its own first, which starts the language: the
+browser's own (`chrome.i18n.getUILanguage`), then those it gives to sites.
+
+- The text is written out in the call, not in a variable: the build looks for it.
+- The menu's and the welcome page's HTML is translated when the page opens
+  (`pages/page-parts/translate-page.js`); `translate="no"` leaves a part out.
+- Logs and the diagnostic report stay English. Errors are stored
+  and compared in English too, and translated when shown
+  (`common/stored-errors.js`).
+- The page's code (`ui/`) has no `chrome.i18n`: `bridge.js` sends it the
+  language with the settings (`ui/ui-language.js`), after the modules loaded.
+  So `ui/` calls `t()` when it draws, never in a constant. `_locales/` is only
+  for the manifest.
 
 ## Rules for the code
 

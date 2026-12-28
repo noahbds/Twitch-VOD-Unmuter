@@ -15,6 +15,7 @@ import { scheduleResult, sendResult } from './ui-updates.js';
 import { noteVodTotals, recheckSaved } from './check-order.js';
 import { mp4Frames, packAdts, packLossless } from './part-packing.js';
 import { endsStretch, fetchNeighbor, startsStretch } from './neighbour-frames.js';
+import { isHeardOut, storeHeard } from './heard-parts.js';
 import { compressJob } from './compress-requests.js';
 import { fileLabel, jobName, partName, partStretches } from '../base/log-names.js';
 import { isBehind, notAhead, POSITION_WAIT_MS } from './player-position.js';
@@ -79,7 +80,8 @@ export async function dropBehind(job, watched) {
  * - Keep every quality of this VOD in sync.
  * - The VOD's record was just created by this save, after its check had
  *   finished (when nothing was saved yet, the check had no record to put its
- *   totals in): add them now, so the menu says "182 / 204 parts".
+ *   totals in): add them now, so the menu says "182 / 204 parts". And what
+ *   was heard before it.
  */
 export function noteSaved(job, info) {
   if (!info) return;
@@ -88,6 +90,7 @@ export function noteSaved(job, info) {
     j.savedBytes = info.bytes;
     j.savedAt = info.savedAt;
   }
+  storeHeard(job);
   if (job.finished && info.muted === undefined) noteVodTotals(job);
   if (job.finished) scheduleResult(job);
 }
@@ -195,7 +198,7 @@ function takeFromCheck(url, response) {
   const num = +m[2];
   const seg = segOf(job, num);
   const handing = job.handing || (job.handing = new Map());
-  if (!seg || job.saved.has(num) || handing.has(num)) return false;
+  if (!seg || job.saved.has(num) || handing.has(num) || isHeardOut(job, seg)) return false;
   const ahead = saveMode() === 'unplayed' && !job.forceSave;
   if (ahead && ((!job.auto && job.position === undefined) || seg.played || notAhead(job, seg))) return false;
   const sfx = m[3] ? '-unmuted.ts' : '.ts';
@@ -256,7 +259,8 @@ handOff.take = takeFromCheck;
 
 /**
  * Save every muted part that can still be unmuted, in the background
- * ("unplayed" mode: except the parts already watched).
+ * ("unplayed" mode: except the parts already watched; "Delete saved audio:
+ * each part I've heard": except those).
  * - "Ahead of me" in the player: wait for its position first, so nothing behind
  *   it is ever downloaded (auto-save has no player: no wait).
  * - Parts being saved from the check's own download: wait for them, so they
@@ -307,7 +311,7 @@ export async function maybeSaveAll(job) {
         .join(', ')})`,
     );
   }
-  const skip = (s) => ahead && (s.played || notAhead(job, s));
+  const skip = (s) => isHeardOut(job, s) || (ahead && (s.played || notAhead(job, s)));
   const todo = job.segs.filter((s) => s.source && s.source !== 'saved' && !job.saved.has(s.num) && !skip(s));
   if (ahead && job.position !== undefined) todo.sort((a, b) => a.start - b.start);
   if (!todo.length) {

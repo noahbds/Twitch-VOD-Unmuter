@@ -4,6 +4,8 @@ import { api, EMPTY_STATE, log, session, updateState } from './background-state.
 import { activeList, getFollowed } from './followed-channels.js';
 import { noteActivity } from './activity.js';
 import { isLagging, MUTE_LATE_HOURS, MUTE_SLACK_SECONDS, noteLasting } from './channel-vods.js';
+import { shownError } from '../common/stored-errors.js';
+import { t, tn } from '../common/translate.js';
 
 /**
  * Nothing muted yet, in the MUTE_LATE_HOURS after the stream: the tab
@@ -44,9 +46,9 @@ export async function refreshBadge() {
     await api.action.setBadgeBackgroundColor({ color: problem ? '#dc2626' : '#9146ff' });
     await api.action.setTitle({
       title: problem
-        ? 'VOD Unmuter: auto-save needs attention (open the menu)'
+        ? 'VOD Unmuter: ' + t('auto-save needs attention (open the menu)')
         : running
-          ? 'VOD Unmuter: auto-saving…'
+          ? 'VOD Unmuter: ' + t('auto-saving…')
           : 'VOD Unmuter',
     });
   } catch (e) {}
@@ -59,20 +61,26 @@ export async function refreshBadge() {
 async function notify(rec, result, before) {
   const { notify: on } = await api.storage.sync.get({ notify: false });
   if (!on || !api.notifications) return;
-  const who = rec.channel || 'a channel';
+  const who = rec.channel || t('a channel');
+  const gone = result.muted - result.restorable;
   let title, message;
   if (!result.ok) {
-    title = `Auto-save failed for ${who}`;
-    message = result.error || 'Unknown error. Open the extension menu for details.';
+    title = t('Auto-save failed for {channel}', { channel: who });
+    message = result.error ? shownError(result.error) : t('Unknown error. Open the extension menu for details.');
   } else if (result.limitReached) {
-    title = `Storage limit reached (${who})`;
-    message = `${result.saved} of ${result.restorable} muted parts saved. Raise the limit in the extension menu.`;
+    title = t('Storage limit reached ({channel})', { channel: who });
+    message = tn(
+      result.restorable,
+      '{saved} of {n} muted part saved. Raise the limit in the extension menu.',
+      '{saved} of {n} muted parts saved. Raise the limit in the extension menu.',
+      { saved: result.saved },
+    );
   } else if ((result.saved || 0) > (before || 0)) {
-    title = `Saved ${who}'s VOD`;
+    title = t("Saved {channel}'s VOD", { channel: who });
     message =
-      `${result.saved} muted part${result.saved > 1 ? 's' : ''} saved` +
-      (result.muted > result.restorable ? ` (${result.muted - result.restorable} already deleted by Twitch)` : '') +
-      (result.tooBig ? ` (${result.tooBig} only in big files)` : '') +
+      tn(result.saved, '{n} muted part saved', '{n} muted parts saved') +
+      (gone > 0 ? ` (${tn(gone, '{n} already deleted by Twitch', '{n} already deleted by Twitch')})` : '') +
+      (result.tooBig ? ` (${tn(result.tooBig, '{n} only in big files', '{n} only in big files')})` : '') +
       '.';
   } else return;
   try {

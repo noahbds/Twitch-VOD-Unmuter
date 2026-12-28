@@ -45,7 +45,7 @@ function rememberLine(where, level, text) {
   if (logLines.length > LOG_KEEP) logLines.shift();
 }
 
-/** - no console */
+/** Writes a line to the console. */
 export function log(level, ...args) {
   const where = typeof args[0] === 'string' && args[0].startsWith('@') ? args.shift().slice(1) : WHERE;
   if (level === 'debug' && !(typeof settings !== 'undefined' && settings.debug)) return;

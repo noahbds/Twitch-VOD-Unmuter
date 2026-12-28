@@ -26,10 +26,15 @@ export function exportSaved(vodKeys, extra) {
 /**
  * exportSaved, once compressing is over. A few parts at a time, each batch
  * its own Blob: the browser can keep those on disk, so a big VOD's sound is
- * never all in memory. A part deleted meanwhile is left out.
+ * never all in memory. A part deleted meanwhile is left out. What was heard
+ * stays out of the file.
  */
 async function exportSavedUnlocked(vodKeys, extra) {
   const vods = (await listSaved()).filter((v) => !vodKeys || vodKeys.includes(v.vod));
+  for (const v of vods) {
+    delete v.heard;
+    delete v.heardGone;
+  }
   const header = { format: BACKUP_FORMAT, app: 'Twitch VOD Unmuter', exported: Date.now(), vods, audio: [] };
   if (extra && extra.settings && typeof extra.settings === 'object') header.settings = extra.settings;
   if (extra && Array.isArray(extra.autoChannels)) header.autoChannels = extra.autoChannels;

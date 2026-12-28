@@ -1,6 +1,7 @@
 // Background script (service worker in Chrome, event page in Firefox): every
 // event listener is registered here, when the worker starts. How auto-save
 // works, and which module does what, is written above the first listener.
+import './background-texts.js';
 import { api, log, updateState } from './background-state.js';
 import { ALARM, catchUp, schedule } from './auto-save-schedule.js';
 import { check, compressed, finished, isRunning, stillBusy } from './auto-save-run.js';
@@ -10,7 +11,7 @@ import { recordResult, refreshBadge } from './run-results.js';
 import { askTwitchTab } from './menu-requests.js';
 import { openMenu } from './open-menu.js';
 import { noteDeleted, notePlayed, noteWanted } from './leave-alone.js';
-import { deleteWatched } from './delete-watched.js';
+import { deleteHeard, deleteOnceClosed, takeOldSwitch } from './delete-heard.js';
 import { DELETE_ALARM, deleteDue, deleteLater, undoDelete } from './delete-later.js';
 import { saveVods } from './save-asked.js';
 import { isPaused } from '../common/settings-defaults.js';
@@ -62,6 +63,8 @@ api.runtime.onStartup.addListener(schedule);
 // Deletions still waiting when the browser closed, or the extension was updated.
 api.runtime.onStartup.addListener(deleteDue);
 api.runtime.onInstalled.addListener(deleteDue);
+// An update from a version with "Delete after I've watched it".
+api.runtime.onInstalled.addListener(() => takeOldSwitch().catch(() => {}));
 /** A run for channels whose stream just ended. */
 const checkEnded = (channels) => check(false, 'end-watch', channels);
 api.alarms.onAlarm.addListener((alarm) => {
@@ -69,7 +72,7 @@ api.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === DELETE_ALARM) deleteDue();
   if (alarm.name === ALARM) {
     check(false, 'alarm');
-    deleteWatched().catch((e) => log('warn', `deleting watched VODs' audio failed: ${(e && e.message) || e}`));
+    deleteHeard();
   }
   if (alarm.name === WATCH_ALARM)
     endWatchTick(checkEnded)
@@ -173,7 +176,8 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg.vu === VU_VOD_NEWS) {
-    if (msg.deleted) noteDeleted([msg.vodId]);
+    if (msg.closed) deleteOnceClosed();
+    else if (msg.deleted) noteDeleted([msg.vodId]);
     else if (msg.wanted) noteWanted(msg.vodId);
     else if (msg.played) notePlayed(String(msg.vodId), msg.played[0], msg.played[1], msg.length);
     return undefined;

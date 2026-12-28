@@ -62,7 +62,7 @@ export async function runsThisBuild(tab) {
   return false;
 }
 
-/** The last pick or stray close: the next one waits for it. */
+/** The last tab picked, or stray closed: the next one waits for it (queued). */
 let picking = Promise.resolve();
 /**
  * A Twitch tab to work in: { tab, opened } (`opened`: it's our own), or

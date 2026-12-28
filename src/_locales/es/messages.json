@@ -1,0 +1,5 @@
+{
+  "description": {
+    "message": "Recupera el sonido de las partes silenciadas de los VOD de Twitch y lo guarda para cuando Twitch borre los originales."
+  }
+}

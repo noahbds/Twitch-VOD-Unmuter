@@ -5,9 +5,10 @@ import { dismissSkipToast, maybeSkipMuted } from './skip-muted.js';
 import { applyUiSettings, settings, ui, UNREACHABLE_AFTER_MS } from './ui-state.js';
 import { explainSource, reasonText, savedCopyLine } from './explanations.js';
 import { highlightCurrentRange, placeBadge, renderBadge, setPanelPinned } from './counter-panel.js';
-import { CHANNEL } from '../common/messages.js';
+import { CHANNEL, PAGE_VOD_LEFT, postToBridge } from '../common/messages.js';
 import { clock, span } from '../common/format.js';
 import { h } from '../common/dom.js';
+import { t, tn } from '../common/translate.js';
 import { UI_CSS } from './ui-styles.js';
 import { cleanVodTitle, currentVodId, findPlayer } from './twitch-page.js';
 
@@ -102,6 +103,7 @@ function observePlayer(player) {
 function syncVodId() {
   const id = currentVodId();
   if (id === ui.vodId) return false;
+  if (ui.vodId) postToBridge(window, PAGE_VOD_LEFT, { vodId: String(ui.vodId) });
   ui.vodId = id;
   ui.state = null;
   ui.version++;
@@ -186,12 +188,6 @@ export function startUiLoop() {
   const style = h('style', { id: 'vod-unmuter-style' }, UI_CSS);
   (document.head || document.documentElement).append(style);
   ui.badge = h('div', { class: 'vu-ctrl' });
-  /** A closed panel isn't kept up to date (counter-panel.js): bring it up to date as it opens. */
-  const openPanel = () => {
-    if (ui.panelStale) renderBadge();
-  };
-  ui.badge.addEventListener('mouseenter', openPanel);
-  ui.badge.addEventListener('focusin', openPanel);
   ui.bars = h('div', { class: 'vu-bars' });
   ui.tip = h('div', { class: 'vu-tip' });
 
@@ -233,12 +229,12 @@ export function startUiLoop() {
       const br = bar.getBoundingClientRect();
       let frac = (e.clientX - br.left) / br.width;
       if (getComputedStyle(bar).direction === 'rtl') frac = 1 - frac;
-      const t = frac * state.total;
+      const at = frac * state.total;
       const tolerance = (4 / br.width) * state.total;
       let hit = null,
         best = Infinity;
       for (const r of state.ranges) {
-        const d = t < r.start ? r.start - t : t > r.end ? t - r.end : 0;
+        const d = at < r.start ? r.start - at : at > r.end ? at - r.end : 0;
         if (d <= tolerance && d < best) {
           best = d;
           hit = r;
@@ -249,7 +245,7 @@ export function startUiLoop() {
         return;
       }
 
-      const segsText = (n) => `${n} segment${n > 1 ? 's' : ''}`;
+      const segsText = (n) => tn(n, '{n} segment', '{n} segments');
       const sources = hit.sources || [];
       ui.tip.replaceChildren(
         ...[
@@ -261,12 +257,12 @@ export function startUiLoop() {
                 (hit.restored ? 'vu-ok-c' : hit.kind === 'pending' || hit.kind === 'wait' ? 'vu-part-c' : 'vu-no-c'),
             },
             hit.restored
-              ? '✓ Audio unmuted'
+              ? t('✓ Audio unmuted')
               : hit.kind === 'pending'
-                ? '… Not checked yet'
+                ? t('… Not checked yet')
                 : hit.kind === 'wait'
-                  ? '… Checked again soon'
-                  : '✕ Still muted',
+                  ? t('… Checked again soon')
+                  : t('✕ Still muted'),
           ),
           h(
             'div',
@@ -275,7 +271,7 @@ export function startUiLoop() {
           ),
           hit.restored
             ? [
-                h('div', { class: 'vu-tip-title' }, 'Where the sound comes from'),
+                h('div', { class: 'vu-tip-title' }, t('Where the sound comes from')),
                 sources.map((src, i) => {
                   const d = explainSource(src, state);
                   if (sources.slice(0, i).some((o) => explainSource(o, state).why === d.why)) d.why = null;
@@ -401,11 +397,11 @@ export function startUiLoop() {
       return;
     }
     maybeSkipMuted(v);
-    const t = v.currentTime;
-    if (lastWatched !== null && t > lastWatched && t - lastWatched <= 5) {
-      channel.postMessage({ type: 'played', tab: window.__vodUnmuterTab, from: lastWatched, to: t });
+    const at = v.currentTime;
+    if (lastWatched !== null && at > lastWatched && at - lastWatched <= 5) {
+      channel.postMessage({ type: 'played', tab: window.__vodUnmuterTab, from: lastWatched, to: at });
     }
-    lastWatched = t;
+    lastWatched = at;
   }, 1000);
 
   for (const type of ['timeupdate', 'seeked']) {
