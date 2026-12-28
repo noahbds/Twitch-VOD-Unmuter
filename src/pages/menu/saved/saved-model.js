@@ -1,10 +1,11 @@
 // Menu, Saved tab. Pure: from the saved VODs to what the list shows (which
 // ones, in which order, what each says). `about` is what is known besides
 // the list: { gone: Set of VOD ids deleted on Twitch, played: watchedVods,
-// deleteWatched, keepDays, rules: channelRules, limit: bytes, 0 for none }.
+// deleteHeard, deleteHeardAfter, keepDays, rules: channelRules, limit: bytes, 0 for none }.
 import { mb } from '../../../common/format.js';
 import { decimals, t, tn } from '../../../common/translate.js';
-import { DELETE_WATCHED_MS, playedSeconds, watchedWhole } from '../../../common/watched-ranges.js';
+import { heardAll, heardDeletion } from '../../../common/heard-parts.js';
+import { playedSeconds, reachedEnd, watchedWhole } from '../../../common/watched-ranges.js';
 
 /** Close to the storage limit from this share of it. */
 const NEARLY_FULL = 0.85;
@@ -24,13 +25,15 @@ export const amount = (vods) => `${tn(vods.length, '{n} VOD', '{n} VODs')}, ${si
 
 /**
  * How much of a VOD's muted sound is saved: { total, saved, left (Twitch
- * still had it at the last check, not saved), lost (deleted by Twitch), text }.
+ * still had it at the last check, not saved), lost (deleted by Twitch), heard
+ * (you heard it, so its copy was deleted or never made), text }.
  */
 export function coverage(v) {
   const saved = v.segments || 0;
   const total = Math.max(v.muted || 0, saved);
   const lost = Math.min(total - saved, Math.max(0, (v.muted || 0) - (v.restorable || 0)));
-  const left = total - saved - lost;
+  const heard = Math.min(total - saved - lost, v.heardGone || 0);
+  const left = total - saved - lost - heard;
   const text =
     saved === total
       ? v.muted
@@ -38,12 +41,13 @@ export function coverage(v) {
         : tn(saved, '{n} part saved', '{n} parts saved')
       : [
           tn(total, '{saved} of {n} part saved', '{saved} of {n} parts saved', { saved }),
+          heard && tn(heard, '{n} heard, no longer saved', '{n} heard, no longer saved'),
           left && tn(left, '{n} not saved yet', '{n} not saved yet'),
           lost && tn(lost, '{n} deleted by Twitch', '{n} deleted by Twitch'),
         ]
           .filter(Boolean)
           .join(' · ');
-  return { total, saved, left, lost, text };
+  return { total, saved, left, lost, heard, text };
 }
 
 /** Whether Twitch deleted the VOD. */
@@ -53,15 +57,29 @@ export function watchedPercent(v, about) {
   const w = v.vodId && about.played[v.vodId];
   return w && w.length > 0 ? Math.min(100, Math.round((playedSeconds(w.played, w.length) / w.length) * 100)) : null;
 }
-/** Whether the VOD counts as watched. */
+/** Whether the VOD counts as watched, or all that is saved of it was heard. */
 const isWatched = (v, about) => {
   const w = v.vodId && about.played[v.vodId];
-  return !!w && watchedWhole(w.played, w.length);
+  return heardAll(v) || (!!w && watchedWhole(w.played, w.length));
+};
+/** Whether the VOD's end was reached. */
+export const isEndReached = (v, about) => {
+  const w = v.vodId && about.played[v.vodId];
+  return !!w && reachedEnd(w.played, w.length);
 };
 
-/** When "Delete after I've watched it" deletes a VOD's audio, or null: off, pinned or not watched. */
-export const watchedDeletedOn = (v, about) =>
-  about.deleteWatched && !v.pinned && isWatched(v, about) ? about.played[v.vodId].at + DELETE_WATCHED_MS : null;
+/** What "Delete saved audio" deletes of a VOD and when (common/heard-parts.js), or null. */
+const heardRule = (v, about) => heardDeletion(v, about, v.vodId && about.played[v.vodId]);
+/** When it deletes all of a VOD's audio, or null. */
+export const watchedDeletedOn = (v, about) => {
+  const d = heardRule(v, about);
+  return d && d.whole ? d.at : null;
+};
+/** When it deletes the first of the parts you heard, or null. */
+export const heardDeletedOn = (v, about) => {
+  const d = heardRule(v, about);
+  return d && !d.whole ? d.at : null;
+};
 
 /** When a VOD's audio is deleted automatically, or null: pinned, or kept always. */
 export function deletedOn(v, about) {
@@ -80,7 +98,7 @@ function keptUntil(v, about) {
 export const FILTERS = {
   all: () => true,
   pinned: (v) => !!v.pinned,
-  incomplete: (v) => coverage(v).saved < coverage(v).total,
+  incomplete: (v) => coverage(v).left + coverage(v).lost > 0,
   watched: isWatched,
   gone: isGone,
 };

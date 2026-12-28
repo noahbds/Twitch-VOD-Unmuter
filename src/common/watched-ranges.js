@@ -11,8 +11,8 @@ const FAIR_SHARE = 0.5;
 /** "The end": the last 5%, at most 10 minutes (most people leave during the goodbyes). */
 const END_SHARE = 0.05,
   END_SECONDS = 600;
-/** "Delete after I've watched it": how long after it was last played, as you may come back. */
-export const DELETE_WATCHED_MS = 24 * 36e5;
+/** "When I reach the end": this much of the end must play, so a click there by mistake doesn't count. */
+const END_PLAYED_SECONDS = 60;
 /** Two stretches this close are one. */
 const JOIN_SECONDS = 2;
 
@@ -29,10 +29,22 @@ export function addPlayed(stretches, from, to) {
 /** How many seconds were played, counting only those before `length`. */
 export const playedSeconds = (stretches, length = Infinity) =>
   (stretches || []).reduce((n, [a, b]) => n + Math.max(0, Math.min(b, length) - a), 0);
-/** Whether a VOD `length` seconds long counts as watched. */
+/** Where the end of a VOD `length` seconds long starts. */
+const endOf = (length) => length - Math.min(length * END_SHARE, END_SECONDS);
+/** Whether a VOD `length` seconds long counts as watched: auto-save then leaves it alone. */
 export function watchedWhole(stretches, length) {
   if (!(length > 0)) return false;
   const share = playedSeconds(stretches, length) / length;
-  const end = length - Math.min(length * END_SHARE, END_SECONDS);
-  return share >= NEARLY_ALL || (share >= FAIR_SHARE && stretches.some(([, to]) => to >= end));
+  return share >= NEARLY_ALL || (share >= FAIR_SHARE && stretches.some(([, to]) => to >= endOf(length)));
+}
+/**
+ * Whether its end was reached, whatever was skipped before ("Delete saved
+ * audio: when I reach the end"): a minute of the end played (half of it, when
+ * shorter), or nearly all of the VOD.
+ */
+export function reachedEnd(stretches, length) {
+  if (!(length > 0)) return false;
+  const end = endOf(length);
+  const atEnd = playedSeconds(stretches, length) - playedSeconds(stretches, end);
+  return atEnd >= Math.min(END_PLAYED_SECONDS, (length - end) / 2) || watchedWhole(stretches, length);
 }

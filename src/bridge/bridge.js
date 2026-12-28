@@ -27,6 +27,7 @@ import {
   PAGE_OPEN_MENU,
   PAGE_SAVED_LIST,
   PAGE_STORAGE_REPLY,
+  PAGE_VOD_LEFT,
   PAGE_WATCHED,
   postToPage,
   VU_AUTO_CHECK_NOW,
@@ -44,8 +45,12 @@ import {
 /** The extension API (browser in Firefox, chrome in Chrome). */
 const api = globalThis.browser || globalThis.chrome;
 
-/** `noteWatching`: something needs to know what you watch (auto-save, "Delete after I've watched it"). */
+/**
+ * `noteWatching`: something needs to know what you watch (auto-save, "Delete
+ * saved audio: when I reach the end"). `noteClosing`: or when you close a VOD.
+ */
 let isDev = false,
+  noteClosing = false,
   noteWatching = false;
 /** The last update of twitch.tv's copy of the settings: the next one waits for it. */
 let copying = Promise.resolve();
@@ -68,7 +73,8 @@ async function sendSettings() {
     settings = await api.storage.sync.get(DEFAULTS);
     keepCopy(settings);
   } catch (e) {}
-  noteWatching = autoSaveOn(settings) || !!settings.deleteWatched;
+  noteWatching = autoSaveOn(settings) || settings.deleteHeard === 'end';
+  noteClosing = settings.deleteHeard !== 'never';
   let followedLogins = [];
   try {
     if (settings.autoFollowed)
@@ -175,11 +181,22 @@ const vodNews = (news) => {
     api.runtime.sendMessage(Object.assign({ vu: VU_VOD_NEWS }, news)).catch(() => {});
 };
 
+/** A VOD was closed: what you heard of it may be deleted now (background/delete-heard.js). */
+const vodClosed = (vodId) => {
+  if (noteClosing && window === window.top) vodNews({ vodId, closed: true });
+};
+// Its tab closed, reloaded or gone to another site. On Twitch itself, the page says so (PAGE_VOD_LEFT).
+window.addEventListener('pagehide', () => {
+  const vod = /^\/videos?\/v?(\d+)/.exec(location.pathname);
+  if (vod) vodClosed(vod[1]);
+});
+
 window.addEventListener('message', (ev) => {
   if (!fromPage(ev, window)) return;
   const d = ev.data;
   if (d.type === PAGE_WATCHED && noteWatching)
     vodNews({ vodId: d.vodId, played: [Number(d.from), Number(d.to)], length: Number(d.length) || 0 });
+  if (d.type === PAGE_VOD_LEFT) vodClosed(d.vodId);
   if (d.type === PAGE_DELETED) vodNews(d.undo ? { vodId: d.vodId, wanted: true } : { vodId: d.vodId, deleted: true });
   if (d.type === PAGE_GET_SETTINGS) sendSettings();
   if (d.type === PAGE_ADD_AUTO_CHANNEL && typeof d.login === 'string') addAutoChannel(d.login.toLowerCase());
@@ -337,6 +354,7 @@ function onExtensionMessage(msg, sender, sendResponse) {
         vodKeys: msg.vodKeys,
         pinned: msg.pinned,
         quality: msg.quality,
+        drop: msg.drop,
         filter: msg.filter,
         limit: msg.limit,
         since: msg.since,

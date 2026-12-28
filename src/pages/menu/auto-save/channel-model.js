@@ -44,7 +44,7 @@ function savedText(rec) {
 export function vodStatus(rec) {
   if (rec.running) return { text: t('Saving…'), tone: 'run' };
   if (rec.skip === 'deleted') return { text: t('You deleted its audio: left alone'), tone: '' };
-  if (rec.skip === 'watched') return { text: t('You watched it whole: left alone'), tone: '' };
+  if (rec.skip === 'watched') return { text: t('You watched it: left alone'), tone: '' };
   if (rec.error)
     return SUB_ONLY.test(rec.error)
       ? { text: subOnlyText(rec.error), tone: '' }

@@ -3,9 +3,19 @@ import { h as el } from '../../../common/dom.js';
 import { avatar } from '../../page-parts/avatar.js';
 import { menuButton } from '../../page-parts/row-menu.js';
 import { faceOf } from './channel-faces.js';
-import { dateLocale, t } from '../../../common/translate.js';
+import { dateLocale, t, tn } from '../../../common/translate.js';
 import { devLines } from './dev-lines.js';
-import { coverage, deletedOn, isGone, size, watchedDeletedOn, watchedPercent } from './saved-model.js';
+import {
+  coverage,
+  deletedOn,
+  heardDeletedOn,
+  isEndReached,
+  isGone,
+  size,
+  watchedDeletedOn,
+  watchedPercent,
+} from './saved-model.js';
+import { heardCount } from '../../../common/heard-parts.js';
 
 /** "Dec 12", with the year when it isn't this one. */
 const day = (time) =>
@@ -22,6 +32,16 @@ const urlOf = (v, about) =>
 /** "Watched, deleted Dec 12", or "… soon" when that is past: it waits, e.g. while the VOD is open in a tab. */
 const watchedText = (time) =>
   time > Date.now() ? t('Watched, deleted {date}', { date: day(time) }) : t('Watched, deleted soon');
+/** "12 of 54 parts heard", and when they are deleted if they are. Or null: none heard, or nothing is deleted for it. */
+function heardText(v, about) {
+  const n = heardCount(v);
+  if (!n || v.pinned || !['parts', 'all'].includes(about.deleteHeard)) return null;
+  const time = heardDeletedOn(v, about);
+  if (!time) return tn(v.segments, '{heard} of {n} part heard', '{heard} of {n} parts heard', { heard: n });
+  return time > Date.now()
+    ? tn(n, '{n} part heard, deleted {date}', '{n} parts heard, deleted from {date}', { date: day(time) })
+    : tn(n, '{n} part heard, deleted soon', '{n} parts heard, deleted soon');
+}
 /** What a VOD is called. */
 const nameOf = (v) => v.title || `${v.channel || t('Unknown channel')}, ${day(v.streamedAt)}`;
 
@@ -47,7 +67,7 @@ export function vodItem(v, about, { ticked, grouped }) {
       size(v.bytes),
       whole && (v.muted ? t('All saved') : c.text),
       v.pinned && t('Pinned'),
-      watched && watchedText(watched),
+      watched ? watchedText(watched) : heardText(v, about),
       isGone(v, about) && t('Deleted on Twitch'),
     ]
       .filter(Boolean)
@@ -137,6 +157,7 @@ export const groupRow = (item, on) =>
 export function vodDetails(v, about, on) {
   const c = coverage(v);
   const watched = watchedPercent(v, about);
+  const heard = heardCount(v);
   const gone = deletedOn(v, about),
     seen = watchedDeletedOn(v, about);
   const facts = [
@@ -156,7 +177,19 @@ export function vodDetails(v, about, on) {
             ? t('On {date}, or when storage is full', { date: day(gone) })
             : t('Only when storage is full'),
     ],
-    watched === null ? null : [t('Watched'), `${watched}%`],
+    heard || ['parts', 'all'].includes(about.deleteHeard)
+      ? [
+          t('Heard'),
+          heardText(v, about) || tn(v.segments, '{heard} of {n} part heard', '{heard} of {n} parts heard', { heard }),
+        ]
+      : null,
+    watched === null
+      ? null
+      : [
+          t('Watched'),
+          `${watched}%` +
+            (about.deleteHeard === 'end' && !isEndReached(v, about) ? `, ${t('end not reached yet')}` : ''),
+        ],
     isGone(v, about) ? [t('On Twitch'), t('Deleted')] : null,
   ].filter(Boolean);
   return [

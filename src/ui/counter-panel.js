@@ -2,10 +2,12 @@
 // dropdown panel, click-to-seek and keyboard access.
 
 import { ui } from './ui-state.js';
+import { keepControlsShown } from './keep-controls.js';
 import { PAGE_DELETED, PAGE_OPEN_MENU, postToBridge } from '../common/messages.js';
 import { diagButton } from './diagnostics.js';
 import {
   checkingText,
+  deletionText,
   mainReason,
   qualityLabel,
   reasonShort,
@@ -60,11 +62,19 @@ export function highlightCurrentRange() {
   }
 }
 
-/** Keeps the panel open (or closes it, giving focus back to the button if `returnFocus`). */
+/**
+ * Opens the panel, brought up to date, or closes it (giving focus back to the
+ * button if `returnFocus`). While open, the player's controls stay shown.
+ */
 export function setPanelPinned(open, returnFocus) {
   ui.pinned = !!open;
   if (!ui.badge) return;
   ui.badge.classList.toggle('vu-open', ui.pinned);
+  keepControlsShown(ui.pinned);
+  if (ui.pinned && ui.panelStale) {
+    ui.badgeVersion = -1;
+    renderBadge();
+  }
   const btn = ui.badge.querySelector('.vu-btn');
   if (btn) {
     btn.setAttribute('aria-expanded', String(ui.pinned));
@@ -94,10 +104,9 @@ export function dotColor(r) {
 /**
  * Draws the counter button and its panel, when the state changed. The
  * existing button and .vu-spin stay mounted in the DOM so the CSS rotation
- * never resets every 250 ms as progress ticks. When the panel is closed (not
- * hovered, focused or pinned), its contents (one row per muted part) aren't
- * rebuilt on every progress tick: it's marked stale and rebuilt when it opens
- * (seekbar.js: mouseenter / focusin).
+ * never resets every 250 ms as progress ticks. When the panel is closed,
+ * its contents (one row per muted part) aren't rebuilt on every progress tick:
+ * it's marked stale and rebuilt when it opens (setPanelPinned).
  */
 export function renderBadge() {
   if (ui.badgeVersion === ui.version || !ui.badge) return;
@@ -257,7 +266,7 @@ export function renderBadge() {
         class: 'vu-btn',
         'aria-haspopup': 'true',
         'aria-expanded': String(ui.pinned),
-        'aria-label': t('Unmuted {restored} of {muted} muted segments', { restored, muted }),
+        title: t('Unmuted {restored} of {muted} muted segments', { restored, muted }),
         onclick: toggle,
       },
       h('span', { class: cls }, speakerIcon(restored > 0)),
@@ -269,12 +278,7 @@ export function renderBadge() {
     return;
   }
   const prevPanel = ui.badge.querySelector && ui.badge.querySelector('.vu-panel');
-  const open =
-    ui.pinned ||
-    typeof ui.badge.matches !== 'function' ||
-    ui.badge.matches(':hover') ||
-    (typeof document !== 'undefined' && ui.badge.contains && ui.badge.contains(document.activeElement));
-  ui.panelStale = button === prevBtn && !!prevPanel && !open;
+  ui.panelStale = button === prevBtn && !!prevPanel && !ui.pinned;
   if (ui.panelStale) return;
 
   const inner = h(
@@ -513,6 +517,7 @@ function savedSection() {
   } else {
     const all = sv.saved >= sv.savable;
     const aheadOnly = sv.mode !== 'whole' && !sv.forced;
+    const deletion = deletionText(sv);
     body = [
       h(
         'div',
@@ -555,13 +560,14 @@ function savedSection() {
         all
           ? sv.pinned
             ? t('Pinned: kept on this computer forever.')
-            : t('This VOD stays unmuted after Twitch deletes the originals.')
+            : deletion || t('This VOD stays unmuted after Twitch deletes the originals.')
           : aheadOnly
             ? t(
                 'Only parts ahead of where you are are kept (after 20 s of playback there). Rewinding to an earlier part plays muted once Twitch deletes the original.',
               )
             : t('The rest will be saved while you watch.'),
       ),
+      deletion && !all ? h('div', { class: 'vu-sub' }, deletion) : null,
       !all && aheadOnly && sv.savable > sv.saved ? link(t('Save whole VOD'), 'saveNow', { forceWhole: true }) : null,
       sv.saved
         ? h(

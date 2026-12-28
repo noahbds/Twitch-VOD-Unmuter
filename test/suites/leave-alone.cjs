@@ -65,6 +65,6 @@ module.exports = {
         );
     }, id);
     await t.sleep(2500);
-    t.ok(/you watched it whole/.test(await why()), `watched whole: ${await why()}`);
+    t.ok(/you watched it/.test(await why()), `watched whole: ${await why()}`);
   },
 };

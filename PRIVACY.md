@@ -16,8 +16,9 @@ analytics, ads or tracking.**
 | **Saved audio** of muted parts | So a VOD stays unmuted after Twitch deletes the originals (from minutes to several weeks after the stream, depending on the channel) | Stored only in your browser, in twitch.tv's local storage (IndexedDB). Never uploaded. Kept if the extension is removed (so a reinstall finds it); deleted with twitch.tv's site data |
 | **List of deleted Twitch files** (VOD folder name and the numbers of segments Twitch no longer has) | So opening the same VOD again doesn't re-check files that can't come back | Stored only in your browser, in twitch.tv's local storage (IndexedDB). Never uploaded. Removed after 90 days |
 | **Where you are in a VOD** (furthest position reached), only with *Parts ahead of me* | So parts behind it aren't saved again | Stored only in your browser, with that VOD's saved audio (IndexedDB). Never uploaded. Deleted with it |
-| **Which stretches of recent VODs you played** (VOD number, its length and times), only with auto-save or *Delete after I've watched it* on | So auto-save doesn't save a VOD you already watched, and, if you choose so, its saved audio is deleted | Your browser's extension storage, on this device only. Never uploaded. Removed 61 days after you last played that VOD, or with the extension |
-| **VODs whose saved audio you deleted** (VOD numbers) | So auto-save doesn't save them again | Your browser's extension storage, on this device only. Never uploaded. Removed after 61 days, or with the extension |
+| **Which stretches of recent VODs you played** (VOD number, its length and times), only with auto-save or *Delete saved audio: once I reach the end* on | So auto-save doesn't save a VOD you already watched, and, if you choose so, its saved audio is deleted | Your browser's extension storage, on this device only. Never uploaded. Removed 61 days after you last played that VOD, or with the extension |
+| **Which saved parts you heard** (their numbers and when) | So *Delete saved audio* can delete them, and they aren't saved again | Stored only in your browser, with that VOD's saved audio (IndexedDB). A count and the times are in the extension's copy of the list of saved VODs. Never uploaded. Deleted when you delete that VOD's audio, or after your *Keep for* time (with *Always*, they stay) |
+| **VODs whose saved audio you deleted**, or that *Delete saved audio* deleted (VOD numbers) | So auto-save doesn't save them again | Your browser's extension storage, on this device only. Never uploaded. Removed after 61 days, or with the extension |
 | **Backup files** of saved audio | Only when you click *Download backup*, to keep a copy or move it to another browser | Saved by your browser to your downloads folder. The extension never uploads them; importing reads the file you pick, locally |
 | **Your Twitch login token** (the `auth-token` cookie Twitch sets when you log in) | Only for auto-save: to ask Twitch for access to a subscriber-only VOD, exactly as the Twitch player does, and, if you turn on *Channels I follow*, to read the list of channels you follow | Read inside the twitch.tv page and sent only to Twitch (`gql.twitch.tv`). Never stored or sent anywhere else |
 | **Your settings**, **auto-save channel list**, **channels left out of it**, and each channel's own options (paused, how long its audio is kept) | To remember your choices | Your browser's extension storage. If you use your browser's sync feature, your browser syncs them to your own account |
@@ -53,7 +54,7 @@ The extension only contacts Twitch:
   them is live and for 3 to 12 hours after), to get access to a VOD, and, if
   you turn them on, to read the channels you follow (*Channels I follow*), and
   to ask whether the stream of a VOD you watched is over and how long it was
-  (*Delete after I've watched it*).
+  (*Delete saved audio*).
 - `static-cdn.jtvnw.net`: Twitch's images, to show the profile pictures of your
   auto-save channels, and of those you have saved VODs of, in the extension's
   menu.

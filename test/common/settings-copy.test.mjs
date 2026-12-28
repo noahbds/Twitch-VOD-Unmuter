@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanCopy, COPY_KEY, hadAutoSave, keepSettingsCopy } from '../../src/common/settings-copy.js';
-import { DEFAULTS } from '../../src/common/settings-defaults.js';
+import { cleanSettings, DEFAULTS } from '../../src/common/settings-defaults.js';
 
 /** An install of the extension: its own storage.local, empty at first. */
 function install() {
@@ -75,18 +75,25 @@ test('a copy a script of the page changed keeps only what the menu could have se
 });
 
 test('channels left out and the new choices survive a copy or a backup, checked', async () => {
-  const { cleanSettings, defaultSettings, followedTaken } = await import('../../src/common/settings-defaults.js');
+  const { defaultSettings, followedTaken } = await import('../../src/common/settings-defaults.js');
   assert.deepEqual(
     cleanSettings({
       leftOut: ['Zed', 'abc', 'abc', 'Bad Name!'],
       autoDownloads: 'small',
       maxStorageMB: 20000,
-      deleteWatched: true,
+      deleteHeard: 'parts',
+      deleteHeardAfter: 2,
     }),
-    { maxStorageMB: 20000, autoDownloads: 'small', deleteWatched: true, leftOut: ['abc', 'zed'] },
+    { maxStorageMB: 20000, autoDownloads: 'small', deleteHeard: 'parts', leftOut: ['abc', 'zed'] },
   );
   assert.deepEqual(cleanSettings({ autoDownloads: 'none', maxStorageMB: 30000, leftOut: 'abc' }), {});
   assert.notEqual(defaultSettings().leftOut, defaultSettings().leftOut, 'never shared');
   assert.deepEqual(followedTaken({ leftOut: ['b'] }, ['a', 'b', 'c']), ['a', 'c']);
   assert.deepEqual(followedTaken({}, undefined), []);
+});
+
+test('"Delete after I\'ve watched it" in an older backup or copy becomes the closest choice', () => {
+  assert.deepEqual(cleanSettings({ deleteWatched: true }), { deleteHeard: 'all' });
+  assert.deepEqual(cleanSettings({ deleteWatched: false }), {});
+  assert.deepEqual(cleanSettings({ deleteWatched: true, deleteHeard: 'parts' }), { deleteHeard: 'parts' });
 });

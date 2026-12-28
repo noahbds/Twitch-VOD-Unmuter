@@ -5,7 +5,7 @@ import { t } from '../../common/translate.js';
 import { $, api, askBackground } from '../page-parts/background-request.js';
 import { reloadSaved } from './saved-audio-tab.js';
 
-const NUMBERS = ['keepDays', 'maxStorageMB'];
+const NUMBERS = ['keepDays', 'maxStorageMB', 'deleteHeardAfter'];
 const QUALITY_HELP = {
   original: t('Lossless, 1.1–2.4 MB per muted minute'),
   high: t('96 kbps, ≈ 0.75 MB per muted minute'),
@@ -13,11 +13,17 @@ const QUALITY_HELP = {
 };
 const MODE_HELP = {
   whole: t('Every muted part, in the background'),
-  unplayed: t('Parts behind where you are are removed: rewinding may be muted'),
+  unplayed: t('Parts behind you are deleted at once, even those you skipped: rewinding may be muted'),
 };
 const DOWNLOADS_HELP = {
   all: t('Every part Twitch still has, up to 10 MB each'),
   small: t('Uses much less data, but misses sound that only big video files still have: often nearly half'),
+};
+const HEARD_HELP = {
+  never: t('Only the time and storage limits above delete it'),
+  parts: t('Parts you skipped stay'),
+  all: t("All of a VOD's audio, once you've played 90% of its saved parts"),
+  end: t("All of a VOD's audio, even the parts you skipped"),
 };
 
 let settingsReady;
@@ -87,6 +93,8 @@ function refreshDependents() {
     x.hidden = !on;
   });
   $('autoDownloadsHelp').textContent = DOWNLOADS_HELP[$('autoDownloads').value];
+  $('deleteHeardHelp').textContent = HEARD_HELP[$('deleteHeard').value];
+  $('deleteHeardWait').hidden = $('deleteHeard').value === 'never';
   $('saveModeHelp').textContent = MODE_HELP[$('saveMode').value];
   $('saveQualityHelp').textContent = !aac
     ? t("Lossless (this browser can't compress), 1.1–2.4 MB per muted minute")

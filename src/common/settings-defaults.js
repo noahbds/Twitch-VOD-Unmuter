@@ -17,7 +17,8 @@ export const DEFAULTS = Object.freeze({
   notify: false,
   skipMuted: false,
   autoDownloads: 'all',
-  deleteWatched: false,
+  deleteHeard: 'never',
+  deleteHeardAfter: 1,
   autoChannels: [],
   leftOut: [],
   channelRules: {},
@@ -58,6 +59,8 @@ const CHOICES = {
   keepDays: [0, 7, 30, 60, 180],
   maxStorageMB: [0, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000],
   autoDownloads: ['all', 'small'],
+  deleteHeard: ['never', 'parts', 'all', 'end'],
+  deleteHeardAfter: [0, 1, 3, 7],
 };
 
 /** Channel rules from outside the menu, or after a change: only valid ones that say something, sorted. */
@@ -76,6 +79,9 @@ export function cleanRules(rules) {
 /** Whether auto-save is paused for a channel. */
 export const isPaused = (s, login) => !!((s.channelRules || {})[login] || {}).paused;
 
+/** What "Delete after I've watched it" (3.1.1 to 3.2.0, on or off) became. */
+export const FROM_DELETE_WATCHED = 'all';
+
 /**
  * Settings from outside the menu (a backup file, through the page): known
  * keys only, of the right type, with values the menu could have set.
@@ -91,6 +97,7 @@ export function cleanSettings(incoming) {
       if (CHOICES[k].includes(value)) out[k] = value;
     } else if (typeof v === typeof DEFAULTS[k]) out[k] = v;
   }
+  if (incoming.deleteWatched === true && !('deleteHeard' in incoming)) out.deleteHeard = FROM_DELETE_WATCHED;
   if (Array.isArray(incoming.leftOut)) out.leftOut = cleanLogins(incoming.leftOut);
   if (incoming.channelRules && typeof incoming.channelRules === 'object')
     out.channelRules = cleanRules(incoming.channelRules);

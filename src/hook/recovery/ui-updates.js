@@ -3,6 +3,7 @@
 
 import { INSTANCE, post, settings } from '../base/hook-state.js';
 import { aacSupported } from '../base/aac-support.js';
+import { heardTimes, isHeardOut, plannedDeletion } from './heard-parts.js';
 import { isCurrent, PLAYING_MS } from './recovery-state.js';
 import { parseVodKey, prettyQuality } from '../../common/twitch-files.js';
 import { checkedDirs } from './quality-order.js';
@@ -56,7 +57,10 @@ export const countReasons = (segs) =>
     return m;
   }, {});
 
-/** - Ranges split where the color changes: restored / waiting / muted. */
+/**
+ * - Ranges split where the color changes: restored / waiting / muted.
+ * - `heard`: when its saved parts were heard (heard-parts.js).
+ */
 export function buildRanges(segs) {
   const ranges = [];
   let cur = null;
@@ -76,11 +80,13 @@ export function buildRanges(segs) {
         reasons: {},
         saved: 0,
         removedWatched: 0,
+        parts: [],
       };
       ranges.push(cur);
     }
     cur.end = s.start + s.duration;
     cur.segments++;
+    cur.parts.push(s);
     if (!restored) cur.reasons[reason] = (cur.reasons[reason] || 0) + 1;
     if (s.job.saved.has(s.num)) cur.saved++;
     if (s.removedAfterWatch === 'behind') cur.removedBehind = (cur.removedBehind || 0) + 1;
@@ -93,6 +99,7 @@ export function buildRanges(segs) {
     }
   }
   return ranges.map((r) => ({
+    heard: heardTimes(r.parts[0].job, r.parts),
     start: r.start,
     end: r.end,
     segments: r.segments,
@@ -108,7 +115,8 @@ export function buildRanges(segs) {
 
 /**
  * `checking`: sent while the check runs, with what is known so far (the
- * seek bar and the panel fill in live).
+ * seek bar and the panel fill in live). Parts heard and not to save again
+ * (heard-parts.js) don't count as savable.
  */
 export function sendResult(job, checking) {
   let restored = 0,
@@ -117,6 +125,7 @@ export function sendResult(job, checking) {
     mutedSeconds = 0,
     restoredSeconds = 0,
     saved = 0,
+    heardOut = 0,
     unknown = 0;
   for (const s of job.segs) {
     mutedSeconds += s.duration;
@@ -125,6 +134,7 @@ export function sendResult(job, checking) {
     if (!s.source) continue;
     restored++;
     restoredSeconds += s.duration;
+    if (!job.saved.has(s.num) && isHeardOut(job, s)) heardOut++;
     if (s.source === 'saved') fromSaved++;
     else if (s.source.includes('/')) fromOther++;
   }
@@ -166,7 +176,7 @@ export function sendResult(job, checking) {
         forced: !!job.forceSave,
         pinned: !!job.pinned,
         saved,
-        savable: Math.max(restored, saved),
+        savable: Math.max(restored - heardOut, saved),
         active: job.saving,
         bytes: job.savedBytes,
         savedAt: job.savedAt,
@@ -175,6 +185,10 @@ export function sendResult(job, checking) {
         aac: aacSupported,
         limitReached: !!job.limitReached,
         storageFull: !!job.storageFull,
+        heard: heardTimes(job, job.segs).length,
+        heardFirst: heardTimes(job, job.segs)[0] || null,
+        deleteHeard: settings.deleteHeard,
+        deleted: plannedDeletion(job),
         maxMB: Number(settings.maxStorageMB) || 0,
         compressing: job.compressing ? { done: job.compressDone, total: job.compressTotal } : null,
       },

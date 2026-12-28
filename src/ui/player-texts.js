@@ -513,6 +513,61 @@ export const TEXTS = {
     fr: 'supprimée (vous avez dépassé cette partie)',
     ru: 'удалено (вы уже прошли эту часть)',
   },
+  "You've heard this VOD: its saved audio is deleted on {date}, unless you play it again.": {
+    es: 'Ya escuchaste este VOD: su audio guardado se elimina el {date}, salvo que lo vuelvas a reproducir.',
+    fr: 'Vous avez écouté cette VOD\u00a0: son audio sauvegardé sera supprimé le {date}, sauf si vous la relisez.',
+    ru: 'Вы прослушали эту запись: её сохранённый звук удалится {date}, если не включить её снова.',
+  },
+  "You've heard this VOD: its saved audio is deleted once you close it.": {
+    es: 'Ya escuchaste este VOD: su audio guardado se elimina cuando lo cierres.',
+    fr: 'Vous avez écouté cette VOD\u00a0: son audio sauvegardé sera supprimé quand vous la fermerez.',
+    ru: 'Вы прослушали эту запись: её сохранённый звук удалится, когда вы её закроете.',
+  },
+  '{n} of {total} segments heard: deleted from {date}, unless you play them again.': {
+    es: [
+      '{n} de {total} segmentos escuchado: se elimina el {date}, salvo que lo vuelvas a reproducir.',
+      '{n} de {total} segmentos escuchados: se eliminan desde el {date}, salvo que los vuelvas a reproducir.',
+    ],
+    fr: [
+      '{n} segment sur {total} écouté\u00a0: supprimé le {date}, sauf si vous le relisez.',
+      '{n} segments sur {total} écoutés\u00a0: supprimés à partir du {date}, sauf si vous les relisez.',
+    ],
+    ru: [
+      'Прослушан {n} из {total} фрагментов: удаление с {date}, если не включить снова.',
+      'Прослушано {n} из {total} фрагментов: удаление с {date}, если не включить снова.',
+      'Прослушано {n} из {total} фрагментов: удаление с {date}, если не включить снова.',
+    ],
+  },
+  '{n} of {total} segments heard: deleted once you close this VOD.': {
+    es: [
+      '{n} de {total} segmentos escuchado: se elimina cuando cierres este VOD.',
+      '{n} de {total} segmentos escuchados: se eliminan cuando cierres este VOD.',
+    ],
+    fr: [
+      '{n} segment sur {total} écouté\u00a0: supprimé quand vous fermerez cette VOD.',
+      '{n} segments sur {total} écoutés\u00a0: supprimés quand vous fermerez cette VOD.',
+    ],
+    ru: [
+      'Прослушан {n} из {total} фрагментов: удалится, когда вы закроете эту запись.',
+      'Прослушано {n} из {total} фрагментов: удалятся, когда вы закроете эту запись.',
+      'Прослушано {n} из {total} фрагментов: удалятся, когда вы закроете эту запись.',
+    ],
+  },
+  "{n} of {total} saved segments heard: all are deleted once you've heard 90% of them.": {
+    es: [
+      '{n} de {total} segmentos guardados escuchado: se eliminan todos cuando hayas escuchado el 90\u00a0%.',
+      '{n} de {total} segmentos guardados escuchados: se eliminan todos cuando hayas escuchado el 90\u00a0%.',
+    ],
+    fr: [
+      '{n} segment sauvegardé sur {total} écouté\u00a0: tous seront supprimés une fois 90\u00a0% écoutés.',
+      '{n} segments sauvegardés sur {total} écoutés\u00a0: tous seront supprimés une fois 90\u00a0% écoutés.',
+    ],
+    ru: [
+      'Прослушано {n} из {total} сохранённых фрагментов: все удалятся, когда вы прослушаете 90\u00a0%.',
+      'Прослушано {n} из {total} сохранённых фрагментов: все удалятся, когда вы прослушаете 90\u00a0%.',
+      'Прослушано {n} из {total} сохранённых фрагментов: все удалятся, когда вы прослушаете 90\u00a0%.',
+    ],
+  },
   'removed after you watched it': {
     es: 'eliminada después de verla',
     fr: "supprimée après que vous l'avez regardée",

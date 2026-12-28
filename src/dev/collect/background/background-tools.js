@@ -390,7 +390,7 @@ async function clearEverything() {
 // "Allow again": a VOD auto-save leaves alone.
 api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.vu !== 'devWanted' || !isDevMode()) return undefined;
-  noteWanted(msg.vodId, true).then(
+  noteWanted(msg.vodId).then(
     () => sendResponse({ ok: true }),
     (e) => sendResponse({ error: String((e && e.message) || e) }),
   );

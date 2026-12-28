@@ -208,6 +208,9 @@ select {
   border-radius: 6px;
   padding: 4px 6px;
 }
+#deleteHeard {
+  max-width: 172px;
+}
 input:focus-visible,
 select:focus-visible,
 button:focus-visible,

@@ -46,10 +46,10 @@ export const UI_CSS = `
   }
   @keyframes vu-spin { to { transform: rotate(360deg); } }
 
-  /* 24px bottom padding keeps the card above the seek bar while preserving the hover bridge. */
+  /* 24px bottom padding keeps the card above the seek bar. */
   .vu-panel { display: none; position: absolute; bottom: 100%; right: 0; padding-bottom: 24px; z-index: 2000; }
   .vu-floating .vu-panel { bottom: auto; top: 100%; right: auto; left: 0; padding: 6px 0 0; }
-  .vu-ctrl:hover .vu-panel, .vu-ctrl.vu-open .vu-panel { display: block; }
+  .vu-ctrl.vu-open .vu-panel { display: block; }
   .vu-panel-inner {
     box-sizing: border-box; font-weight: 500; line-height: 1.4; cursor: default;
     width: 320px; max-width: calc(100vw - 24px); max-height: var(--vu-max-panel-h, 340px); overflow-y: auto;

@@ -31,7 +31,7 @@ Twitch VOD Unmuter возвращает звук в заглушённые ча�
 
 • Автоматически: откройте запись, и заглушённые части воспроизводятся со звуком. Ничего нажимать не нужно.
 • Любое качество как запасное: Twitch хранит отдельную копию для каждого качества и удаляет их по отдельности. Если в вашем качестве звук части уже удалён, он берётся из другого, а картинка остаётся в вашем.
-• Счётчик в плеере, рядом с кнопкой настроек: скольким заглушённым частям возвращён звук. Наведите на него курсор, чтобы увидеть подробности и список всех заглушённых частей.
+• Счётчик в плеере, рядом с кнопкой настроек: скольким заглушённым частям возвращён звук. Нажмите на него, чтобы увидеть подробности и список всех заглушённых частей.
 • Зелёная полоса перемотки: части с возвращённым звуком зелёные, всё ещё заглушённые красные. Наведите курсор на часть, чтобы узнать её время, откуда взят звук, сохранена ли она и почему она всё ещё без звука.
 • Понятные объяснения: панель счётчика сообщает, почему звук возвращён не везде (например, Twitch удалил оригинальный звук, потому что стрим закончился 3 дня назад), и предлагает автоматически сохранять следующие записи этого канала.
 • Быстро: оценка за несколько секунд, затем проверяется каждая заглушённая часть. Записи, звук которых Twitch давно удалил, распознаются за секунды, а повторное открытие записи происходит почти мгновенно.
@@ -106,9 +106,10 @@ Twitch отдаёт оригинальный звук только сайту ww
 ```
 Новое:
 • Расширение теперь доступно и на русском, испанском и французском языках. Язык выбирается по языку вашего браузера.
+• Выбирайте, когда удалять сохранённый звук: каждую прослушанную часть, всю запись, когда вы прослушали всё, или когда дошли до конца. И сколько ждать перед удалением: от «Сразу» до 7 дней. Это заменяет функцию «Удалять после просмотра», которая часто ничего не удаляла. Закреплённые записи всегда остаются.
 
 Исправлено:
-• Функция «Удалять после просмотра» часто ничего не удаляла. Теперь запись считается просмотренной, когда вы дошли до конца и воспроизвели не меньше половины. Её сохранённый звук удаляется через день, даже если ни одна вкладка Twitch не открыта. Когда именно, показано на вкладке «Сохранено».
+• Панель счётчика открывается по нажатию и больше не закрывается, пока вы её читаете.
 
 Изменено:
 • Меню больше не открывается на отдельной странице.
@@ -129,7 +130,7 @@ FUNCIONES
 
 • Automático: abre un VOD y las partes silenciadas se reproducen con sonido. No hay que pulsar nada.
 • Todas las calidades como respaldo: Twitch conserva una copia por calidad y las elimina por separado. Si la calidad que ves ha perdido una parte, el sonido se toma de otra y la imagen sigue en la tuya.
-• Contador en el reproductor, junto al botón de ajustes: cuántas partes silenciadas han recuperado el sonido. Pasa el cursor por encima para ver los detalles y la lista de todas las partes silenciadas.
+• Contador en el reproductor, junto al botón de ajustes: cuántas partes silenciadas han recuperado el sonido. Haz clic en él para ver los detalles y la lista de todas las partes silenciadas.
 • Barra de progreso verde: las partes recuperadas en verde y las que siguen silenciadas en rojo. Pasa el cursor sobre una para ver su tiempo, de dónde viene el sonido, si está guardada y, si sigue silenciada, por qué.
 • Explicaciones claras: el panel del contador dice por qué un VOD no se ha recuperado del todo (por ejemplo, que Twitch eliminó el sonido original porque el directo terminó hace 3 días) y ofrece autoguardar los próximos VOD de ese canal.
 • Rápido: una estimación en segundos y después se comprueba cada parte silenciada. Los VOD cuyo sonido Twitch eliminó hace tiempo se reconocen en segundos, y volver a abrir un VOD es casi instantáneo.
@@ -204,9 +205,10 @@ Recupera el sonido de las partes silenciadas de los VOD de Twitch mientras exist
 ```
 Novedades:
 • La extensión ahora también está en español, francés y ruso. Usa el idioma de tu navegador.
+• Elige cuándo se elimina el audio guardado: cada parte que escuches, un VOD cuando lo hayas escuchado todo o cuando llegues al final. Y cuánto esperar antes: desde nada hasta 7 días. Sustituye a «Eliminar después de verlo», que a menudo no eliminaba nada. Los VOD fijados siempre se conservan.
 
 Corregido:
-• «Eliminar después de verlo» a menudo no eliminaba nada. Ahora un VOD cuenta como visto cuando llegas al final y has reproducido al menos la mitad, y su audio guardado se elimina un día después, aunque no haya ninguna pestaña de Twitch abierta. La pestaña «Guardado» indica cuándo.
+• El panel del contador se abre al hacer clic y ya no se cierra mientras lo lees.
 
 Cambios:
 • El menú ya no se abre a página completa.
@@ -227,7 +229,7 @@ FONCTIONNALITÉS
 
 • Automatique : ouvrez une VOD et les parties muettes sont lues avec le son. Aucun clic nécessaire.
 • Toutes les qualités en secours : Twitch garde une copie par qualité et les supprime séparément. Si la qualité que vous regardez a perdu une partie, le son est pris dans une autre et l'image reste dans la vôtre.
-• Compteur dans le lecteur, à côté du bouton des paramètres : combien de parties muettes ont retrouvé leur son. Survolez-le pour voir les détails et la liste de toutes les parties muettes.
+• Compteur dans le lecteur, à côté du bouton des paramètres : combien de parties muettes ont retrouvé leur son. Cliquez dessus pour voir les détails et la liste de toutes les parties muettes.
 • Barre de lecture verte : les parties rétablies en vert, celles qui restent muettes en rouge. Survolez une partie pour voir son moment, d'où vient le son, si elle est sauvegardée et, si elle est encore muette, pourquoi.
 • Explications claires : le panneau du compteur dit pourquoi une VOD n'est pas entièrement rétablie (par exemple, Twitch a supprimé le son d'origine car le stream s'est terminé il y a 3 jours) et propose de sauvegarder automatiquement les prochaines VOD de la chaîne.
 • Rapide : une estimation en quelques secondes, puis chaque partie muette est vérifiée. Les VOD dont Twitch a supprimé le son depuis longtemps sont reconnues en quelques secondes, et rouvrir une VOD est presque instantané.
@@ -302,9 +304,10 @@ Rétablit le son des parties muettes des VOD Twitch tant que l'audio d'origine e
 ```
 Nouveautés :
 • L'extension est maintenant aussi en français, en espagnol et en russe. Elle suit la langue de votre navigateur.
+• Choisissez quand l'audio sauvegardé est supprimé : chaque partie écoutée, une VOD une fois tout écouté, ou une fois la fin atteinte. Et combien de temps attendre avant : de « Sans attendre » à 7 jours. Cela remplace « Supprimer après l'avoir regardée », qui ne supprimait souvent rien. Les VOD épinglées sont toujours gardées.
 
 Corrigé :
-• « Supprimer après l'avoir regardée » ne supprimait souvent rien. Une VOD compte maintenant comme regardée quand vous arrivez à la fin en ayant lu au moins la moitié, et son audio sauvegardé est supprimé un jour plus tard, même sans onglet Twitch ouvert. L'onglet « Sauvegardé » indique quand.
+• Le panneau du compteur s'ouvre d'un clic et ne se ferme plus pendant que vous le lisez.
 
 Changé :
 • Le menu ne s'ouvre plus en pleine page.

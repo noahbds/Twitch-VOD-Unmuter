@@ -22,7 +22,7 @@ FEATURES
 
 • Automatic: open a VOD and the muted parts play with sound. Nothing to click.
 • Every quality as a backup: Twitch keeps a separate copy per quality and deletes them separately. If the quality you watch lost a part, the sound is taken from another quality, and the picture stays in yours.
-• Counter in the player, next to the settings button: how many muted parts were unmuted. Hover it for details and the list of every muted part.
+• Counter in the player, next to the settings button: how many muted parts were unmuted. Click it for details and the list of every muted part.
 • Green seek bar: unmuted parts in green, still-muted parts in red. Hover one to see its time, where its sound comes from, whether it's saved, and why it's still muted if it is.
 • Clear explanations: the counter's panel says why a VOD isn't fully unmuted (e.g. "Twitch deleted the original sound: the stream ended 3 days ago") and offers to auto-save that channel's next VODs.
 • Fast: an estimate within seconds, then every muted part is checked. VODs whose sound Twitch deleted long ago are recognized in seconds, and opening a VOD again is almost instant.
@@ -104,7 +104,7 @@ Runs the auto-save check every 20 minutes, only when the user has added channels
 ### Justification de l'autorisation d'accès à l'hôte
 
 ```
-www.twitch.tv, m.twitch.tv and player.twitch.tv: the content scripts run on Twitch's VOD player to replace muted video segments with the original audio, to show the unmute counter and seek bar colors, and to store saved audio in twitch.tv's local browser storage (and export or import it on a twitch.tv page, since that's where it is stored). gql.twitch.tv: the background script asks Twitch's API for the recent VODs of the channels the user added to auto-save, for whether the stream of a VOD the user watched is over (only with "Delete after I've watched it" on), and for the names and pictures of the channels shown in the menu. The extension runs on no other website and contacts no server other than Twitch.
+www.twitch.tv, m.twitch.tv and player.twitch.tv: the content scripts run on Twitch's VOD player to replace muted video segments with the original audio, to show the unmute counter and seek bar colors, and to store saved audio in twitch.tv's local browser storage (and export or import it on a twitch.tv page, since that's where it is stored). gql.twitch.tv: the background script asks Twitch's API for the recent VODs of the channels the user added to auto-save, for whether the stream of a VOD the user watched is over (only with "Delete saved audio" on), and for the names and pictures of the channels shown in the menu. The extension runs on no other website and contacts no server other than Twitch.
 ```
 
 ### Consommation des données (what to tick)
@@ -209,9 +209,10 @@ In Russian, Spanish and French: STORE_LISTING_TRANSLATED.md.
 ```
 New:
 • The extension is now also in French, Russian and Spanish. It follows your browser's language.
+• Choose when saved audio is deleted: each part you've heard, a VOD once you've heard it all, or once you reach its end. And how long to wait first: from right away to 7 days. This replaces "Delete after I've watched it", which often deleted nothing. Pinned VODs are always kept.
 
 Fixed:
-• "Delete after I've watched it" often deleted nothing. A VOD now counts as watched once you reach its end with at least half of it played, and its saved audio is deleted a day later, even with no Twitch tab open. The Saved tab says when.
+• The counter's panel opens when you click it, and no longer closes while you read it.
 
 Changed:
 • The menu no longer opens as a full page.

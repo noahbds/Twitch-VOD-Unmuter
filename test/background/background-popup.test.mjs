@@ -1592,23 +1592,35 @@ test('"Small files": a VOD is done without its big-file parts, and looked at aga
   assert.deepEqual(autosaved(sent), [['1'], ['1']]);
 });
 
-// "Delete after I've watched it": VODs 1-9, `twitch` says what Twitch answers
+// "Delete saved audio: at the end": VODs 1-9, `twitch` says what Twitch answers
 // about them (default: over, 1 h long). Gives what was deleted, and the rest.
-async function watchedRun({ sync = {}, twitch = {}, tabs, open = [], oldTabs, now: tabList, errors } = {}) {
+async function watchedRun({
+  sync = {},
+  twitch = {},
+  tabs,
+  open = [],
+  oldTabs,
+  now: tabList,
+  errors,
+  list: given,
+  closed,
+  noWindow,
+} = {}) {
   const H = 36e5,
     now = Date.now();
   const saved = (id, extra) => Object.assign({ vod: 'k' + id, vodId: id, segments: 5 }, extra);
   const seen = (hoursAgo, played = [[0, 3500]], length = 3600) => ({ at: now - hoursAgo * H, played, length });
-  const list = [
+  const list = given || [
     saved('1'),
     saved('2', { pinned: true }),
     ...['3', '4', '5', '6', '7', '8', '9'].map((id) => saved(id)),
   ];
   const deleted = [],
+    drops = [],
     asked = [],
     created = [];
   const bg = await runBackground({
-    sync: Object.assign({ saveAudio: true, deleteWatched: true }, sync),
+    sync: Object.assign({ saveAudio: true, deleteHeard: 'end' }, sync),
     local: {
       savedCache: { at: now, vods: list },
       watchedVods: {
@@ -1630,17 +1642,32 @@ async function watchedRun({ sync = {}, twitch = {}, tabs, open = [], oldTabs, no
     oldTabs,
     tabs: {
       query: async ({ url }) =>
-        String(url).includes('robots.txt')
-          ? []
-          : [...(tabs || [{ id: 7, url: 'https://www.twitch.tv/' }]), ...open.map((u, i) => ({ id: 20 + i, url: u }))],
+        !url
+          ? noWindow
+            ? []
+            : [{ id: 1 }]
+          : String(url).includes('robots.txt')
+            ? []
+            : [
+                ...(tabs || [{ id: 7, url: 'https://www.twitch.tv/' }]),
+                ...open.map((u, i) => ({ id: 20 + i, url: u })),
+              ],
       create: async (t) => {
         created.push(t.url);
         return { id: 99, url: t.url, status: 'complete' };
       },
       get: async (id) => ({ id, url: 'https://www.twitch.tv/robots.txt#vod-unmuter', status: 'complete' }),
       sendMessage: async (id, msg) => {
-        if (msg.action === 'delete') deleted.push(...msg.vodKeys.map((k) => `${id}:${k}`));
-        return msg.action === 'list' || msg.action === 'delete' ? { vods: tabList || list } : null;
+        if (msg.action !== 'dropHeard') return null;
+        const dropped = {};
+        for (const { vod, before, whole } of msg.drop) {
+          const v = (tabList || list).find((x) => x.vod === vod);
+          dropped[vod] = !v || v.pinned ? 0 : 5;
+          if (!dropped[vod]) continue;
+          deleted.push(`${id}:${vod}`);
+          drops.push({ vod, wait: Math.max(0, Math.round((now - before) / H)), whole });
+        }
+        return { vods: tabList || list, dropped };
       },
     },
     fetch: async (_url, init) => {
@@ -1652,44 +1679,49 @@ async function watchedRun({ sync = {}, twitch = {}, tabs, open = [], oldTabs, no
       return new Response(JSON.stringify(errors ? { data, errors } : { data }));
     },
   });
-  bg.alarm('vu-autosave');
+  if (closed) {
+    bg.message({ vu: 'vodNews', vodId: closed, closed: true });
+    await pause();
+    assert.deepEqual(deleted, [], 'not at once: its tab may still be there');
+    await new Promise((ok) => setTimeout(ok, 2200));
+  } else bg.alarm('vu-autosave');
   await pause();
-  return { deleted, asked, created, alarms: bg.alarms };
+  return { deleted, drops, asked, created, alarms: bg.alarms, local: bg.stores.local, sync: bg.stores.sync };
 }
 
-test('"Delete after I\'ve watched it": the watched, finished, unpinned VODs, a day after, not open in a tab', async () => {
+test('"Delete saved audio: at the end": the watched, finished, unpinned VODs, a day after, not open in a tab', async () => {
   const r = await watchedRun();
-  assert.deepEqual(r.deleted, ['7:k1', '7:k5', '7:k7', '7:k8']);
-  assert.deepEqual(r.asked, ['1', '5', '7', '8'], 'only those that may be due are asked about');
+  assert.deepEqual(r.deleted, ['7:k1', '7:k5', '7:k7', '7:k8', '7:k9']);
+  assert.deepEqual(r.asked, ['1', '5', '7', '8', '9'], 'only those that may be due are asked about');
   assert.deepEqual(r.created, [], 'a Twitch tab was open');
-  const off = await watchedRun({ sync: { deleteWatched: false } });
+  const off = await watchedRun({ sync: { deleteHeard: 'never' } });
   assert.deepEqual([off.deleted, off.asked], [[], []], 'off by default: nothing');
   assert.deepEqual(
     (await watchedRun({ open: ['https://www.twitch.tv/videos/1?t=1h'] })).deleted,
-    ['7:k5', '7:k7', '7:k8'],
+    ['7:k5', '7:k7', '7:k8', '7:k9'],
     'open in a tab: kept',
   );
 });
 
-test('"Delete after I\'ve watched it": Twitch says whether the stream is over, and how long it was', async () => {
+test('"Delete saved audio: at the end": Twitch says whether the stream is over, and how long it was', async () => {
   const live = { status: 'RECORDING', lengthSeconds: 3600 },
     longer = { status: 'RECORDED', lengthSeconds: 9000 };
-  assert.deepEqual((await watchedRun({ twitch: { 1: live, 5: longer } })).deleted, ['7:k7', '7:k8']);
+  assert.deepEqual((await watchedRun({ twitch: { 1: live, 5: longer } })).deleted, ['7:k7', '7:k8', '7:k9']);
   assert.deepEqual(
     (await watchedRun({ twitch: { 1: null, 5: null, 7: null } })).deleted,
-    ['7:k1', '7:k5', '7:k8'],
+    ['7:k1', '7:k5', '7:k8', '7:k9'],
     'deleted on Twitch: by the length known here, and kept without one',
   );
   assert.deepEqual(
     (await watchedRun({ twitch: { 1: null }, errors: [{ message: 'service error' }] })).deleted,
-    ['7:k5', '7:k7', '7:k8'],
+    ['7:k5', '7:k7', '7:k8', '7:k9'],
     'no clear answer: kept for now',
   );
 });
 
-test('"Delete after I\'ve watched it": with no usable Twitch tab, in our own', async () => {
+test('"Delete saved audio: at the end": with no usable Twitch tab, in our own', async () => {
   const none = await watchedRun({ tabs: [] });
-  assert.deepEqual(none.deleted, ['99:k1', '99:k5', '99:k7', '99:k8']);
+  assert.deepEqual(none.deleted, ['99:k1', '99:k5', '99:k7', '99:k8', '99:k9']);
   assert.equal(none.created.length, 1);
   assert.ok(none.alarms.includes('vu-own-tab-close'), 'and it closes by itself');
   const old = await watchedRun({ oldTabs: [7] });
@@ -1706,12 +1738,67 @@ test('"Delete after I\'ve watched it": with no usable Twitch tab, in our own', a
   assert.deepEqual([waits.deleted, waits.created], [[], []], '"Open a Twitch tab if needed" is off: it waits');
 });
 
-test('"Delete after I\'ve watched it": a VOD pinned meanwhile is kept', async () => {
+test('"Delete saved audio: at the end": a VOD pinned meanwhile is kept', async () => {
   const now = [
     { vod: 'k1', vodId: '1', pinned: true },
     { vod: 'k8', vodId: '8' },
   ];
   assert.deepEqual((await watchedRun({ now })).deleted, ['7:k8']);
+});
+
+/** Saved VODs of 10 parts each, for the two choices that go by what was heard: [hours ago, parts]. */
+const heardList = () => {
+  const ago = (...groups) => groups.map(([h, n]) => [Date.now() - h * 36e5, n]);
+  return [
+    { vod: 'k1', vodId: '1', segments: 10, heard: ago([30, 4], [2, 1]) },
+    { vod: 'k2', vodId: '2', segments: 10, heard: ago([30, 9]) },
+    { vod: 'k3', vodId: '3', segments: 10, heard: ago([30, 9], [2, 1]) },
+    { vod: 'k4', vodId: '4', segments: 10, heard: ago([30, 10]), pinned: true },
+    { vod: 'k5', vodId: '5', segments: 10 },
+  ];
+};
+
+test('"Delete saved audio: each part I\'ve heard": those heard before the wait, without asking Twitch', async () => {
+  const r = await watchedRun({ list: heardList(), sync: { deleteHeard: 'parts' } });
+  assert.deepEqual(
+    r.drops,
+    ['k1', 'k2', 'k3'].map((vod) => ({ vod, wait: 24, whole: false })),
+  );
+  assert.deepEqual(r.asked, []);
+  assert.ok(!(r.local.autoState.finished || {})[1], 'auto-save may still save its other parts');
+  const now = await watchedRun({ list: heardList(), sync: { deleteHeard: 'parts', deleteHeardAfter: 0 } });
+  assert.equal(now.drops[0].wait, 0, 'right away');
+  const later = await watchedRun({ list: heardList(), sync: { deleteHeard: 'parts', deleteHeardAfter: 3 } });
+  assert.deepEqual(later.drops, [], 'after 3 days: not yet');
+});
+
+test('"Delete saved audio: once I\'ve heard it all": 90% heard, the stream over, and auto-save leaves it alone', async () => {
+  const r = await watchedRun({ list: heardList(), sync: { deleteHeard: 'all' } });
+  assert.deepEqual(r.drops, [{ vod: 'k2', wait: 24, whole: true }], 'k1: too few, k3: heard 2 h ago, k4: pinned');
+  assert.ok(r.local.autoState.finished[2]);
+  const live = { status: 'RECORDING', lengthSeconds: 3600 };
+  const on = await watchedRun({ list: heardList(), sync: { deleteHeard: 'all' }, twitch: { 2: live } });
+  assert.deepEqual(on.drops, [], 'its stream goes on');
+});
+
+test('a VOD closed: what is due is deleted a moment later; not if it was only reloaded, nor with no window left', async () => {
+  const now = () => [{ vod: 'k1', vodId: '1', segments: 10, heard: [[Date.now() - 5000, 3]] }];
+  const sync = { deleteHeard: 'parts', deleteHeardAfter: 0 };
+  const [shut, reloaded, noWindow] = await Promise.all([
+    watchedRun({ list: now(), sync, closed: '1' }),
+    watchedRun({ list: now(), sync, closed: '1', open: ['https://www.twitch.tv/videos/1'] }),
+    watchedRun({ list: now(), sync, closed: '1', tabs: [], noWindow: true }),
+  ]);
+  assert.deepEqual(shut.deleted, ['7:k1']);
+  assert.deepEqual(reloaded.deleted, []);
+  assert.deepEqual([noWindow.deleted, noWindow.created], [[], []]);
+});
+
+test('"Delete after I\'ve watched it" (3.1.1 to 3.2.0) becomes "Once I\'ve heard it all"', async () => {
+  const on = await watchedRun({ sync: { deleteHeard: undefined, deleteWatched: true } });
+  assert.deepEqual([on.sync.deleteHeard, 'deleteWatched' in on.sync], ['all', false]);
+  const off = await watchedRun({ sync: { deleteHeard: undefined, deleteWatched: false } });
+  assert.deepEqual([off.sync.deleteHeard, 'deleteWatched' in off.sync, off.deleted.length], [undefined, false, 0]);
 });
 
 // A stream that just ended (stream-end-watch.js): `chans` maps a channel to

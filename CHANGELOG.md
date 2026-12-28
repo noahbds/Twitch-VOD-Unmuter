@@ -6,17 +6,30 @@
   counter and its panel, the seek bar's tooltips, the backup page and the
   notifications follow your browser's own language. The diagnostic report stays
   in English.
-- **Fixed: *Delete after I've watched it* often deleted nothing.**
-  - A VOD now counts as watched once you reach its end with at least half of it
-    played. Before, 90% of it had to be played, so skipping around was enough
-    to keep it for ever.
-  - A VOD could be taken for still live long after its stream, and kept: Twitch
-    is now asked.
+- **New: choose when saved audio is deleted.** *Delete saved audio* replaces
+  *Delete after I've watched it*, which often deleted nothing:
+  - *Each part I've heard*: only the parts you played; those you skipped stay.
+  - *Once I've heard it all*: all of a VOD's audio, once you've played 90% of its
+    saved parts.
+  - *Once I reach the end*: all of it, even the parts you skipped, once you've
+    played a minute of the VOD's end (its last 5%, at most 10 minutes).
+  - *Never*: as before, the default.
+- **New: *Wait before deleting*:** right away, 24 hours, 3 days or 7 days.
+  Playing it again restarts the wait. Pinned VODs, and VODs open in a tab, are
+  kept.
+  - Auto-save doesn't save again what was deleted this way.
+  - The Saved tab, the counter's panel and the seek bar's tooltips say what you
+    heard, and when it is deleted.
   - It no longer waits for you to open a Twitch tab: the extension opens its
     own for a moment (not with *Open a Twitch tab if needed* off).
-  - The Saved tab says when the audio of a watched VOD is deleted.
-- **Auto-save skips the VODs you watched by the same rule:** the end reached
-  with at least half played, or 90% played.
+  - If *Delete after I've watched it* was on, it becomes *Once I've heard it
+    all*, after 24 hours. What you played before this version isn't counted.
+- **The counter's panel opens when you click it**, no longer when the mouse
+  passes over it. It stays until you click the counter again, click elsewhere or
+  press Esc. Before, it closed after 5 seconds while you were reading it, as
+  Twitch hides the player's controls.
+- **Auto-save skips the VODs you watched** once you reach their end with at
+  least half played, or 90% played. Before, only 90% counted.
 - **Removed: the menu as a full page.** The menu does the same in less space.
 - Small wording fixes, such as "1 hour ago" instead of "1 hours ago".
 

@@ -12,6 +12,7 @@ import {
   explainSource,
   mainReason,
   reasonText,
+  deletionText,
   savedCopyText,
   unreachableMessage,
   verdictLines,
@@ -303,4 +304,26 @@ test("a part's dot turns purple once all of it is saved, even while it plays fro
   assert.equal(dotColor({ ...r, saved: 18 }), '#a970ff');
   assert.equal(dotColor({ ...r, sources: [{ kind: 'saved', segments: 18 }] }), '#a970ff', 'plays from the saved copy');
   assert.equal(dotColor({ ...r, kind: 'no', restored: false, sources: [] }), '#e84848');
+});
+
+test('deletionText: when "Delete saved audio" deletes what was heard', () => {
+  const now = new Date(2026, 11, 28, 14, 30).getTime(),
+    D = 864e5;
+  const parts = { saved: 54, heard: 12, heardFirst: now, deleteHeard: 'parts', deleted: { at: now + D, whole: false } };
+  assert.match(deletionText(parts, null, now), /^12 of 54 segments heard: deleted from Dec 29, 2:30\sPM, unless/);
+  const range = { segments: 36, saved: 36, heard: [now + 60 * 6e4, now + 61 * 6e4] };
+  assert.match(
+    deletionText(parts, range, now),
+    /^2 of 36 segments heard: deleted from Dec 29, 3:30\sPM/,
+    'its own time',
+  );
+  assert.equal(deletionText(parts, { segments: 36, saved: 36, heard: [] }, now), null, 'not heard yet');
+  assert.match(deletionText(parts, null, now + D), /once you close this VOD/);
+  const whole = { saved: 54, heard: 50, deleteHeard: 'all', deleted: { at: now + D, whole: true } };
+  assert.match(deletionText(whole, null, now), /^You've heard this VOD: its saved audio is deleted on Dec 29/);
+  assert.equal(deletionText(whole, { segments: 3, saved: 0, heard: [] }, now), null, 'nothing saved there');
+  const some = { saved: 54, heard: 12, deleteHeard: 'all', deleted: null };
+  assert.match(deletionText(some, null, now), /^12 of 54 saved segments heard: all are deleted once/);
+  assert.equal(deletionText({ ...some, deleteHeard: 'never' }, null, now), null);
+  assert.equal(deletionText(null, null, now), null);
 });

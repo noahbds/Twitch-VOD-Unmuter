@@ -33,6 +33,7 @@ import { currentJob, isCurrent, jobs } from '../recovery/recovery-state.js';
 import { countReasons, scheduleResult, sendResult, sendState } from '../recovery/ui-updates.js';
 import { noteVodTotals, recheckSaved } from '../recovery/check-order.js';
 import { dropBehind, maybeSaveAll } from '../recovery/save-parts.js';
+import { forgetHeard, hearParts, notePlayed, plannedDeletion } from '../recovery/heard-parts.js';
 import { compressJob } from '../recovery/compress-requests.js';
 import { AHEAD_MIN_PLAY } from '../recovery/player-position.js';
 import { jobName } from '../base/log-names.js';
@@ -109,6 +110,7 @@ async function onDeleteSaved(m) {
     job.forceSave = false;
     job.pinned = false;
     job.saved.clear();
+    forgetHeard(job);
     job.savedBytes = 0;
     job.savedAt = null;
   }
@@ -161,11 +163,14 @@ function onPosition(m) {
  * played: the player went from m.from to m.to (seconds of the VOD). A part
  * watched (almost) entirely counts as played. "Ahead of me": after 20 s of
  * continuous playback, everything before the position (minus those 20 s) is
- * behind you, watched or skipped.
+ * behind you, watched or skipped. What was heard is noted (heard-parts.js).
  */
 async function onPlayed(m) {
   const job = currentJob;
   if (!job || job.auto) return;
+  const planned = !!plannedDeletion(job);
+  notePlayed(job, m.from, m.to);
+  if (hearParts(job, m.from, m.to) || planned !== !!plannedDeletion(job)) scheduleResult(job);
   const done = [];
   for (const s of job.segs) {
     const overlap = Math.min(m.to, s.start + s.duration) - Math.max(m.from, s.start);
@@ -226,7 +231,10 @@ async function onDiagRequest(m) {
   });
 }
 
-/** savedChanged: audio was imported from a backup: used for parts still muted. */
+/**
+ * savedChanged: audio was imported from a backup: used for parts still muted.
+ * Or parts were deleted ("Delete saved audio"): Twitch is asked about them.
+ */
 async function onSavedChanged(m) {
   invalidateSavedTotal();
   for (const job of jobs) {
@@ -234,6 +242,7 @@ async function onSavedChanged(m) {
     job.saved = await loadSavedNums(job.vodKey);
     job.savedAll = false;
     for (const s of job.segs) if (!s.source && job.saved.has(s.num)) setResult(s, 'saved');
+    recheckSaved(job, job.segs);
     if (job.finished) scheduleResult(job);
   }
 }
@@ -244,6 +253,7 @@ function onSaveNow(m) {
     if (job.vodKey !== m.vodKey) continue;
     job.noSave = false;
     if (m.forceWhole) job.forceSave = true;
+    forgetHeard(job);
     job.savedAll = false;
   }
   for (const job of jobs) {

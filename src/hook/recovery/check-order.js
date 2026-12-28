@@ -6,11 +6,12 @@ import { log, logGroup, trace, tracing } from '../base/hook-log.js';
 import { ranges } from '../../dev/collect/hook/trace-info.js';
 import { vodInfo } from '../../common/saved-format.js';
 import { flushGone, loadGone } from '../saved-audio/deleted-files.js';
-import { listSaved, loadSavedNums, noteVodCheck, updateVodInfo } from '../saved-audio/saved-parts.js';
+import { listSaved, loadHeard, loadSavedNums, noteVodCheck, updateVodInfo } from '../saved-audio/saved-parts.js';
 import { describeChecks, resolveSegment, setResult, tryAudioFirst } from './sound-sources.js';
 import { allDirs, donorDirs, saveDirs } from './quality-order.js';
 import { isCurrent, jobs } from './recovery-state.js';
 import { soundSourceOf, sendResult, sendState, throttledProgress } from './ui-updates.js';
+import { isHeardOut } from './heard-parts.js';
 import { dropBehind, maybeSaveAll } from './save-parts.js';
 import { scheduleCompress } from './compress-requests.js';
 import { describeRequests, requestSnapshot } from '../../dev/collect/hook/request-stats.js';
@@ -246,6 +247,7 @@ export async function checkMore(job, segs) {
 /**
  * - Furthest position reached in this VOD before ("Parts ahead of me"), and the
  *   size/date of audio already saved on disk for it.
+ * - What was heard of it before (heard-parts.js).
  * - Parts saved on this computer can be unmuted whatever Twitch still has:
  *   count them at once and don't ask Twitch about them. (Playing one still
  *   tries Twitch's original file first, see segments.js.)
@@ -257,6 +259,8 @@ export async function checkMore(job, segs) {
 export async function checkAll(job) {
   const started = Date.now();
   job.saved = await loadSavedNums(job.vodKey);
+  for (const [num, at] of await loadHeard(job.vodKey)) if (!job.heard.has(num)) job.heard.set(num, at);
+  for (const s of job.segs) if (!job.saved.has(s.num) && isHeardOut(job, s)) s.removedAfterWatch = 'watched';
   job.cachedGone = await loadGone(job);
   try {
     const info = (await listSaved(true)).find((v) => v.vod === job.vodKey);

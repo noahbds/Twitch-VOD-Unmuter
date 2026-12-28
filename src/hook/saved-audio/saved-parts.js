@@ -13,6 +13,17 @@ export async function loadSavedNums(vod) {
   return (await callStore('loadSavedNums', [vod])) || new Set();
 }
 
+/** When each part of a VOD was last heard: Map number -> time. */
+export async function loadHeard(vod) {
+  const heard = await callStore('loadHeard', [vod]).catch(() => null);
+  return new Map(Object.entries(heard || {}).map(([num, at]) => [Number(num), at]));
+}
+/** Notes when parts were heard (Map number -> time, null: forget it all). False when the VOD has nothing saved yet. */
+export const noteHeard = (vod, heard) =>
+  callStore('noteHeard', [vod, heard && Object.fromEntries(heard)]).catch(() => false);
+/** Removes the parts heard before `before`, or all of them (store-worker/saved-db.js). */
+export const dropHeard = (vod, before, whole) => callStore('dropHeard', [vod, before, !!whole]);
+
 /** What spliceAudio needs, from a saved record. */
 export async function recordToAudio(rec) {
   if (!rec) return null;

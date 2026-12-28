@@ -135,7 +135,7 @@ still be found.
 | 🔊 `150 / 182` (yellow) | Some parts can't be unmuted any more |
 | 🔇 `0 / 182` (red) | Twitch deleted the sound of every muted part |
 
-While checking, hovering the counter shows the progress, an **early
+While checking, clicking the counter shows the progress, an **early
 estimate** (from 24 segments spread over the VOD, ready in a few seconds) and,
 for streams that ended more than 32 hours ago, a reminder that Twitch has
 usually deleted the originals by then.
@@ -150,7 +150,7 @@ VODs we measured that old had any original left. It takes a few seconds
 instead of a minute or more (205 muted segments: 24.5 s → 7.9 s), and the
 panel says so. Any part you play is still checked at that moment.
 
-Hover the counter (or click it to keep it open) for:
+Click the counter for the following (click it again, elsewhere, or press Esc to close it):
 - a **verdict** when something is still muted, e.g. "Twitch deleted the
   original sound of 205 parts: the stream ended 12 days ago…", with a
   **Why?** link and a button to auto-save that channel's next VODs;
@@ -192,7 +192,8 @@ Click the extension's icon in the toolbar.
 | **Saved quality** | High | *Original*: lossless. *High*: 96 kbps. *Small*: 64 kbps. See [compression](#compression) |
 | **Storage limit** | 5 GB | 250 MB to 50 GB, or no limit. When full, the oldest saved VODs are deleted first |
 | **Delete saved audio after** | 60 days | 7 days, 30 days, 60 days, 6 months or never. Twitch keeps VODs at most 60 days |
-| **Delete after I've watched it** | Off | Deletes a VOD's saved audio a day after you last played it, once you've reached its end and played at least half of it. Pinned VODs are kept |
+| **Delete saved audio** | Never | *Each part I've heard*: only the parts you played. *Once I've heard it all*: a VOD's audio, once you've played 90% of its saved parts. *Once I reach the end*: a VOD's audio, even the parts you skipped. Pinned VODs are kept. See [below](#saved-audio) |
+| **Wait before deleting** | 24 hours | How long after you last played it: right away, 24 hours, 3 days or 7 days |
 | **Auto-save channels** | none | Channels whose new VODs are saved without playing them. See [below](#auto-save-channels) |
 | **Channels I follow** | Off | Also auto-saves every channel you follow on Twitch. See [below](#auto-save-channels) |
 | **Downloads** | Everything | What auto-save may download. *Small files* uses much less data, but misses the sound that only big video files still have. See [below](#auto-save-channels) |
@@ -295,7 +296,7 @@ on this computer only.
   a Twitch page.
 
 **Managing it:**
-- In the **player**: hover the counter → *Saved on this computer* → *Delete
+- In the **player**: click the counter → *Saved on this computer* → *Delete
   saved audio for this VOD*. *Save it again* undoes that.
 - In the **menu**, *Saved* tab: every saved VOD, with how much of it is saved
   and why the rest isn't (e.g. "94 of 108 parts saved · 14 deleted by Twitch"). Search it, sort it (by channel, newest, biggest, expiring
@@ -313,14 +314,21 @@ on this computer only.
 - Saves older than your **Delete saved audio after** setting are removed
   automatically. A channel can have its own time (*Auto-save* tab, **⋯** →
   *Details*).
-- With **Delete after I've watched it**, so are VODs you watched, a
-  day after you last played them: you reached the end (its last 5%, at most 10
-  minutes) with at least half of it played, or played 90% of it. Only what you
-  play in this browser counts, and not a stream watched live. The *Saved* tab
-  says when each one goes. With no usable Twitch tab open, the extension's own
-  opens for a moment (not with **Open a Twitch tab if needed** off). Kept:
-  pinned VODs, VODs open in a tab, and VODs whose stream went on after you
-  watched.
+- With **Delete saved audio**, so is what you heard, once the **Wait before
+  deleting** is over; playing it again restarts the wait. Only what you play in
+  this browser counts, while its sound is back, and not a stream watched live:
+  - *Each part I've heard*: those parts only. They aren't saved again, by
+    auto-save or when you open the VOD; *Save it again* or *Try again* does.
+  - *Once I've heard it all*: all of a VOD's audio, once 90% of its saved parts
+    were heard and its stream is over.
+  - *Once I reach the end*: all of it, once you've played a minute of the last 5%
+    of the VOD (at most 10 minutes), or 90% of it, and its stream is over.
+
+  With *Right away*, it goes a few seconds after you close the VOD (reloading it
+  isn't closing it); a longer wait is looked at every 20 minutes. The *Saved* tab
+  says what you heard and when it goes. With no usable Twitch tab open, the
+  extension's own opens for a moment (not with **Open a Twitch tab if needed**
+  off). Pinned VODs, and VODs open in a tab, are kept.
 
 ### Backup and moving to another browser
 
@@ -359,7 +367,7 @@ playing them.
 
 - **VODs it leaves alone:** one whose saved audio you deleted, and one you
   already watched (its end reached and at least half of it played, or 90% of
-  it, in one go or several; jumping to the end doesn't count). Even for "Check now", and
+  it, in one go or several; jumping to the end doesn't count), or whose audio *Delete saved audio* deleted. Even for "Check now", and
   whatever Twitch mutes later. *Save it again* on a deleted VOD's page brings
   it back. Opening such a VOD yourself still saves it as usual.
 
@@ -623,7 +631,7 @@ doesn't delete it. Use **Back up…** in the popup to keep a copy in a file.
 
 **Checking takes a long time**
 The first visit checks every muted segment in every quality: about a minute
-for 1,000 muted segments. Hover the counter: after a few seconds it already
+for 1,000 muted segments. Click the counter: after a few seconds it already
 gives an estimate. The next visit to the same VOD is nearly instant.
 
 **On an embedded player or m.twitch.tv the counter says "N muted"**

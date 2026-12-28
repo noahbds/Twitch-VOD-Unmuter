@@ -114,17 +114,29 @@
           <option value="0">Always</option>
         </select>
       </div>
-      <label
+      <div class="row sub" data-needs="saveAudio">
+        <label for="deleteHeard"><strong>Delete saved audio</strong><small id="deleteHeardHelp"></small></label>
+        <select id="deleteHeard">
+          <option value="never">Never</option>
+          <option value="parts">Each part I've heard</option>
+          <option value="all">Once I've heard it all</option>
+          <option value="end">Once I reach the end</option>
+        </select>
+      </div>
+      <div
         class="row sub"
+        id="deleteHeardWait"
         data-needs="saveAudio"
-        title="You reached its end and played at least half of it, in this browser. Pinned VODs, and VODs open in a tab, are kept"
+        title="Playing it again restarts the wait. Pinned VODs, and VODs open in a tab, are kept"
       >
-        <span
-          ><strong>Delete after I've watched it</strong
-          ><small>A day after you last played a VOD you watched to the end</small></span
-        >
-        <input type="checkbox" id="deleteWatched" />
-      </label>
+        <label for="deleteHeardAfter"><strong>Wait before deleting</strong></label>
+        <select id="deleteHeardAfter">
+          <option value="0">Right away</option>
+          <option value="1">24 hours</option>
+          <option value="3">3 days</option>
+          <option value="7">7 days</option>
+        </select>
+      </div>
       <p class="note" id="note" hidden>Reload the VOD for this to take effect.</p>
     </section>
 

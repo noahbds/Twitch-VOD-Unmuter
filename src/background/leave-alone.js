@@ -1,6 +1,6 @@
 // Background: the VODs auto-save leaves alone, because you don't need their
-// sound (any more): you deleted what was saved, or you watched it whole
-// (leaveAlone).
+// sound (any more): you deleted what was saved, you watched it whole, or
+// "Delete saved audio" was done with it (leaveAlone).
 import { api, log, updateState } from './background-state.js';
 import { addPlayed, watchedWhole } from '../common/watched-ranges.js';
 
@@ -36,22 +36,32 @@ export async function noteDeleted(vodIds) {
   );
 }
 
+/** "Delete saved audio" deleted all of these VODs' audio: auto-save leaves them alone. */
+export const noteFinished = (vodIds) =>
+  updateState((state) => {
+    state.finished = Object.assign({}, state.finished);
+    dropOld(state.finished, DELETED_DAYS, (at) => at);
+    for (const id of vodIds.filter(isVodId)) {
+      state.finished[id] = Date.now();
+      if (state.vods[id]) Object.assign(state.vods[id], { done: true, skip: 'watched', error: null, retryAfter: 0 });
+    }
+  });
+
 /**
- * "Save it again", on the VOD's page. `watched`: forget what was played of it
- * too (the dev version's "Allow again").
+ * "Save it again", on the VOD's page, or asked for in the menu. What was
+ * played of it is forgotten too, or it would be deleted again at once.
  */
-export async function noteWanted(vodId, watched = false) {
+export async function noteWanted(vodId) {
   const id = String(vodId);
-  const { autoState } = await api.storage.local.get({ autoState: {} });
-  if (watched)
-    await changePlayed((all) => {
-      delete all[id];
-    });
-  else if (!((autoState && autoState.deleted) || {})[id]) return;
+  await changePlayed((all) => {
+    delete all[id];
+  });
   await updateState((state) => {
-    state.deleted = Object.assign({}, state.deleted);
-    delete state.deleted[id];
-    if (state.vods[id])
+    for (const list of ['deleted', 'finished']) {
+      state[list] = Object.assign({}, state[list]);
+      delete state[list][id];
+    }
+    if (state.vods[id] && state.vods[id].skip)
       Object.assign(state.vods[id], { done: false, skip: null, lastRun: 0, checkedMutedSeconds: null });
   });
 }
@@ -93,11 +103,13 @@ export const waitLeaveAloneIdle = () => writes.then(() => {});
  *   undoes it.
  * - watched: you watched it whole (common/watched-ranges.js). What was played
  *   is kept in storage.local "watchedVods": vodId -> { at, played: [[from,
- *   to], …], length }.
+ *   to], …], length }. Or "Delete saved audio" deleted all of it, once you
+ *   were done with it: autoState.finished, vodId -> when.
  * (Saves removed by the storage limit or the "delete after" setting are not
  * in here: those VODs just stay done.)
  */
-export function leaveAlone(id, { deleted, watched, live, length }) {
+export function leaveAlone(id, { deleted, finished, watched, live, length }) {
   if (deleted && deleted[id]) return 'deleted';
+  if (finished && finished[id]) return 'watched';
   return !live && watched && watched[id] && watchedWhole(watched[id].played, length) ? 'watched' : '';
 }

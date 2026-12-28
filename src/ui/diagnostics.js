@@ -75,7 +75,7 @@ export async function buildDiag() {
     '### VOD Unmuter diagnostic report',
     `- Version: ${settings.version || '?'} · ${browserName()} · ${new Date().toISOString()}`,
     `- Page: ${host}${ui.vodId ? ' · VOD ' + ui.vodId : ''}`,
-    `- Settings: restore ${settings.enabled ? 'on' : 'off'}, saving ${settings.saveAudio ? 'on' : 'off'} (${settings.saveMode}, ${settings.saveQuality}, ${settings.maxStorageMB ? `limit ${settings.maxStorageMB} MB` : 'no storage limit'}, ${settings.keepDays ? `keep ${settings.keepDays} days` : 'keep forever'}${settings.deleteWatched ? ', deleted once watched' : ''}), ` +
+    `- Settings: restore ${settings.enabled ? 'on' : 'off'}, saving ${settings.saveAudio ? 'on' : 'off'} (${settings.saveMode}, ${settings.saveQuality}, ${settings.maxStorageMB ? `limit ${settings.maxStorageMB} MB` : 'no storage limit'}, ${settings.keepDays ? `keep ${settings.keepDays} days` : 'keep forever'}${settings.deleteHeard && settings.deleteHeard !== 'never' ? `, delete heard: ${settings.deleteHeard} after ${settings.deleteHeardAfter} day(s)` : ''}), ` +
       `counter ${settings.badge ? 'on' : 'off'}, green bar ${settings.recolor ? 'on' : 'off'}, skip muted ${settings.skipMuted ? 'on' : 'off'}, debug ${settings.debug ? 'on' : 'off'}, ${(settings.autoChannels || []).length} auto-save channel(s)${settings.autoFollowed ? ` + ${(settings.followedLogins || []).length} followed` : ''}`,
     st.type === 'result'
       ? `- Result: ${st.quality} · ${st.restored}/${st.muted} unmuted · ${reasons}` +

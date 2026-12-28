@@ -321,10 +321,66 @@ export function savedCopyText(r, st) {
   return text;
 }
 
-/** The panel's "Saved copy:" line for a range (savedCopyText), or null. */
+/** "Dec 29, 2:30 PM". */
+const dayAndTime = (time) =>
+  new Date(time).toLocaleString(dateLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/**
+ * What "Delete saved audio" does with a VOD's saved audio (`sv`: the state's
+ * `save`), or with that of one muted part (`r`), once you heard it, or null.
+ * It waits for the VOD to be closed.
+ */
+export function deletionText(sv, r, now = Date.now()) {
+  const planned = sv && sv.deleted;
+  if (planned && planned.whole) {
+    if (r && !r.saved) return null;
+    return planned.at > now
+      ? t("You've heard this VOD: its saved audio is deleted on {date}, unless you play it again.", {
+          date: dayAndTime(planned.at),
+        })
+      : t("You've heard this VOD: its saved audio is deleted once you close it.");
+  }
+  const heard = r ? (r.heard || []).length : (sv && sv.heard) || 0;
+  const total = r ? r.segments : (sv && sv.saved) || 0;
+  if (!heard) return null;
+  if (planned) {
+    const at = r ? planned.at + r.heard[0] - sv.heardFirst : planned.at;
+    return at > now
+      ? tn(
+          heard,
+          '{n} of {total} segments heard: deleted from {date}, unless you play it again.',
+          '{n} of {total} segments heard: deleted from {date}, unless you play them again.',
+          { total, date: dayAndTime(at) },
+        )
+      : tn(
+          heard,
+          '{n} of {total} segments heard: deleted once you close this VOD.',
+          '{n} of {total} segments heard: deleted once you close this VOD.',
+          { total },
+        );
+  }
+  return !r && sv.deleteHeard === 'all' && !sv.pinned
+    ? tn(
+        heard,
+        "{n} of {total} saved segments heard: all are deleted once you've heard 90% of them.",
+        "{n} of {total} saved segments heard: all are deleted once you've heard 90% of them.",
+        { total },
+      )
+    : null;
+}
+
+/** The "Saved copy:" line for a range (savedCopyText), and when it is deleted; or null. */
 export function savedCopyLine(r, st) {
   const text = savedCopyText(r, st);
-  return text ? h('div', { class: 'vu-src-why vu-saved-line' }, h('b', null, t('Saved copy:') + ' '), text) : null;
+  if (!text) return null;
+  const deletion = deletionText((st || ui.state || {}).save, r);
+  return h(
+    'div',
+    { class: 'vu-src-why vu-saved-line' },
+    h('b', null, t('Saved copy:') + ' '),
+    text,
+    deletion ? h('div', null, deletion) : null,
+  );
 }
 
 /** "· via 720p60" when part of a range's sound comes from another quality. */

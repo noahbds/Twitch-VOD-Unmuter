@@ -135,10 +135,10 @@ export const TEXTS = {
     fr: 'Vous avez supprimé son audio\u00a0: laissée de côté',
     ru: 'Вы удалили её звук: больше не сохраняем',
   },
-  'You watched it whole: left alone': {
-    es: 'Lo viste entero: se deja así',
-    fr: "Vous l'avez regardée en entier\u00a0: laissée de côté",
-    ru: 'Вы посмотрели её целиком: больше не сохраняем',
+  'You watched it: left alone': {
+    es: 'Ya lo viste: se deja así',
+    fr: "Vous l'avez regardée\u00a0: laissée de côté",
+    ru: 'Вы её посмотрели: больше не сохраняем',
   },
   'Nothing muted so far': {
     es: 'Nada silenciado por ahora',
@@ -409,22 +409,60 @@ export const TEXTS = {
   '30 days': { es: '30 días', fr: '30 jours', ru: '30 дней' },
   '60 days': { es: '60 días', fr: '60 jours', ru: '60 дней' },
   '6 months': { es: '6 meses', fr: '6 mois', ru: '6 месяцев' },
-  'You reached its end and played at least half of it, in this browser. Pinned VODs, and VODs open in a tab, are kept':
-    {
-      es: 'Llegaste al final y reprodujiste al menos la mitad en este navegador. Se conservan los VOD fijados y los abiertos en una pestaña',
-      fr: 'Vous êtes arrivé à la fin et en avez lu au moins la moitié, dans ce navigateur. Les VOD épinglées, ou ouvertes dans un onglet, sont gardées',
-      ru: 'Вы дошли до конца и посмотрели не меньше половины в этом браузере. Закреплённые и открытые во вкладке записи остаются',
-    },
-  "Delete after I've watched it": {
-    es: 'Eliminar después de verlo',
-    fr: "Supprimer après l'avoir regardée",
-    ru: 'Удалять после просмотра',
+  'Delete saved audio': {
+    es: 'Eliminar audio guardado',
+    fr: "Supprimer l'audio sauvegardé",
+    ru: 'Удалять сохранённый звук',
   },
-  'A day after you last played a VOD you watched to the end': {
-    es: 'Un día después de la última reproducción de un VOD que viste hasta el final',
-    fr: "Un jour après la dernière lecture d'une VOD regardée jusqu'à la fin",
-    ru: 'Через день после последнего просмотра записи, досмотренной до конца',
+  Never: { es: 'Nunca', fr: 'Jamais', ru: 'Никогда' },
+  "Each part I've heard": {
+    es: 'Cada parte que escuche',
+    fr: 'Chaque partie écoutée',
+    ru: 'Каждую прослушанную часть',
   },
+  "Once I've heard it all": {
+    es: 'Cuando lo escuche todo',
+    fr: 'Une fois tout écouté',
+    ru: 'Когда прослушаю всё',
+  },
+  'Once I reach the end': {
+    es: 'Cuando llegue al final',
+    fr: 'Une fois la fin atteinte',
+    ru: 'Когда дойду до конца',
+  },
+  'Only the time and storage limits above delete it': {
+    es: 'Solo lo eliminan los límites de tiempo y espacio de arriba',
+    fr: 'Seules les limites de durée et de stockage ci-dessus le suppriment',
+    ru: 'Удаляется только по срокам и лимиту хранилища выше',
+  },
+  'Parts you skipped stay': {
+    es: 'Las partes que te saltaste se conservan',
+    fr: 'Les parties que vous avez sautées restent',
+    ru: 'Пропущенные части остаются',
+  },
+  "All of a VOD's audio, once you've played 90% of its saved parts": {
+    es: 'Todo el audio de un VOD, cuando hayas reproducido el 90\u00a0% de sus partes guardadas',
+    fr: "Tout l'audio d'une VOD, une fois 90\u00a0% de ses parties sauvegardées lues",
+    ru: 'Весь звук записи, когда вы прослушали 90\u00a0% её сохранённых частей',
+  },
+  "All of a VOD's audio, even the parts you skipped": {
+    es: 'Todo el audio de un VOD, incluso las partes que te saltaste',
+    fr: "Tout l'audio d'une VOD, même les parties que vous avez sautées",
+    ru: 'Весь звук записи, даже пропущенные части',
+  },
+  'Playing it again restarts the wait. Pinned VODs, and VODs open in a tab, are kept': {
+    es: 'Si lo vuelves a reproducir, la espera empieza de nuevo. Se conservan los VOD fijados y los abiertos en una pestaña',
+    fr: "La relire relance l'attente. Les VOD épinglées, ou ouvertes dans un onglet, sont gardées",
+    ru: 'Повторное воспроизведение начинает отсчёт заново. Закреплённые и открытые во вкладке записи остаются',
+  },
+  'Wait before deleting': {
+    es: 'Esperar antes de eliminar',
+    fr: 'Attendre avant de supprimer',
+    ru: 'Ждать перед удалением',
+  },
+  'Right away': { es: 'Sin esperar', fr: 'Sans attendre', ru: 'Сразу' },
+  '24 hours': { es: '24 horas', fr: '24 heures', ru: '24 часа' },
+  '3 days': { es: '3 días', fr: '3 jours', ru: '3 дня' },
   'Reload the VOD for this to take effect.': {
     es: 'Recarga el VOD para aplicar el cambio.',
     fr: 'Rechargez la VOD pour appliquer ce changement.',
@@ -593,6 +631,40 @@ export const TEXTS = {
     fr: 'Regardée, bientôt supprimée',
     ru: 'Просмотрено, скоро удалится',
   },
+  '{heard} of {n} parts heard': {
+    es: ['{heard} de {n} parte escuchada', '{heard} de {n} partes escuchadas'],
+    fr: ['{heard} partie sur {n} écoutée', '{heard} parties sur {n} écoutées'],
+    ru: ['Прослушано {heard} из {n} части', 'Прослушано {heard} из {n} частей', 'Прослушано {heard} из {n} частей'],
+  },
+  '{n} parts heard, deleted from {date}': {
+    es: ['{n} parte escuchada, se elimina el {date}', '{n} partes escuchadas, se eliminan desde el {date}'],
+    fr: ['{n} partie écoutée, supprimée le {date}', '{n} parties écoutées, supprimées à partir du {date}'],
+    ru: [
+      'Прослушана {n} часть, удалится {date}',
+      'Прослушано {n} части, удаление с {date}',
+      'Прослушано {n} частей, удаление с {date}',
+    ],
+  },
+  '{n} parts heard, deleted soon': {
+    es: ['{n} parte escuchada, se elimina pronto', '{n} partes escuchadas, se eliminan pronto'],
+    fr: ['{n} partie écoutée, bientôt supprimée', '{n} parties écoutées, bientôt supprimées'],
+    ru: [
+      'Прослушана {n} часть, скоро удалится',
+      'Прослушано {n} части, скоро удалятся',
+      'Прослушано {n} частей, скоро удалятся',
+    ],
+  },
+  '{n} heard, no longer saved': {
+    es: ['{n} escuchada, ya no guardada', '{n} escuchadas, ya no guardadas'],
+    fr: ["{n} écoutée, n'est plus sauvegardée", '{n} écoutées, ne sont plus sauvegardées'],
+    ru: [
+      '{n} прослушана и больше не хранится',
+      '{n} прослушаны и больше не хранятся',
+      '{n} прослушано и больше не хранится',
+    ],
+  },
+  Heard: { es: 'Escuchado', fr: 'Écouté', ru: 'Прослушано' },
+  'end not reached yet': { es: 'aún sin llegar al final', fr: 'fin pas encore atteinte', ru: 'конец ещё не достигнут' },
   'All saved': { es: 'Todo guardado', fr: 'Tout sauvegardé', ru: 'Сохранено всё' },
   'Deleted on Twitch': { es: 'Eliminado en Twitch', fr: 'Supprimée sur Twitch', ru: 'Удалено на Twitch' },
   'Save the rest': { es: 'Guardar el resto', fr: 'Sauvegarder le reste', ru: 'Сохранить остальное' },
@@ -729,10 +801,10 @@ export const TEXTS = {
     fr: 'Toutes les parties muettes, en arrière-plan',
     ru: 'Все заглушённые части, в фоне',
   },
-  'Parts behind where you are are removed: rewinding may be muted': {
-    es: 'Las partes que ya pasaste se eliminan: al retroceder puede no haber sonido',
-    fr: 'Les parties derrière vous sont supprimées\u00a0: revenir en arrière peut être muet',
-    ru: 'Пройденные части удаляются: при перемотке назад звука может не быть',
+  'Parts behind you are deleted at once, even those you skipped: rewinding may be muted': {
+    es: 'Las partes que quedan atrás se eliminan al instante, incluso las que te saltaste: al retroceder puede no haber sonido',
+    fr: 'Les parties derrière vous sont supprimées aussitôt, même celles que vous avez sautées\u00a0: revenir en arrière peut être muet',
+    ru: 'Части позади вас удаляются сразу, даже пропущенные: при перемотке назад звука может не быть',
   },
   'Every part Twitch still has, up to 10 MB each': {
     es: 'Todas las partes que Twitch aún tiene, hasta 10 MB cada una',

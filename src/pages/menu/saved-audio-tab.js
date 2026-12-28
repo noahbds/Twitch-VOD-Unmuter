@@ -31,7 +31,8 @@ const SETTINGS = {
   maxStorageMB: 5000,
   saveQuality: 'high',
   saveAudio: true,
-  deleteWatched: false,
+  deleteHeard: 'never',
+  deleteHeardAfter: 1,
   channelRules: {},
 };
 const STORED = { savedCache: null, watchedVods: {}, pendingDelete: [], devInstall: false };
@@ -63,7 +64,8 @@ const about = () => ({
   faces,
   dev: !!stored.devInstall,
   played: stored.watchedVods,
-  deleteWatched: !!settings.deleteWatched,
+  deleteHeard: settings.deleteHeard,
+  deleteHeardAfter: settings.deleteHeardAfter,
   keepDays: Number(settings.keepDays) || 0,
   rules: settings.channelRules,
 });

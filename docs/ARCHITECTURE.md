@@ -80,7 +80,8 @@ background/            background.js registers every listener; auto-save:
                        badge (run-results), streams that just ended
                        (stream-end-watch), followed channels, VODs left alone,
                        the menu's requests: saved audio (menu-requests),
-                       deletions with undo (delete-later), VODs asked for
+                       deletions with undo (delete-later) and of what you
+                       heard (delete-heard), VODs asked for
                        (save-asked), recent activity (activity)
 bridge/                bridge.js: settings to the page, the menu's requests and
                        auto-saves to the page, backup settings back

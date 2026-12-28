@@ -1,7 +1,7 @@
 // src/ui/watch-log.js and src/common/watched-ranges.js: what was really played.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addPlayed, playedSeconds, watchedWhole } from '../../src/common/watched-ranges.js';
+import { addPlayed, playedSeconds, reachedEnd, watchedWhole } from '../../src/common/watched-ranges.js';
 
 test('played stretches: joined, in order, and what counts as watched', () => {
   let p = [];
@@ -105,4 +105,14 @@ test('the player: playing on counts, jumping does not', async () => {
     told.filter(([id]) => id === '456'),
     [['456', 10, 20]],
   );
+});
+
+test('the end reached: a minute of it, whatever was skipped', () => {
+  const H = 3600;
+  assert.equal(reachedEnd([[3 * H - 180, 3 * H]], 3 * H), true, 'only the last 3 minutes');
+  assert.equal(reachedEnd([[3 * H - 30, 3 * H]], 3 * H), false, 'half a minute');
+  assert.equal(reachedEnd([[0, 2 * H]], 3 * H), false, 'stopped before it');
+  assert.equal(reachedEnd([[0, 2.75 * H]], 3 * H), true, 'nearly all of it');
+  assert.equal(reachedEnd([[570, 590]], 600), true, 'a short VOD: half of its end');
+  assert.equal(reachedEnd([[0, 100]], 0), false, 'length not known');
 });

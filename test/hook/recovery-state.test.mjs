@@ -41,6 +41,7 @@ function makeJob(dir = 'chunked', extra = {}) {
       dir,
       segs: [],
       saved: new Set(),
+      heard: new Map(),
       live: false,
     },
     extra,

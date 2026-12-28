@@ -63,7 +63,7 @@ test('filters, search and orders of saved VODs', () => {
   );
 });
 
-test('watched VODs: deleted a day after they were last played, when the option is on', () => {
+test('"Once I reach the end": deleted a day after it was last played', () => {
   const v = vod('1', { savedAt: now - 5 * D });
   const played = {
     1: {
@@ -75,12 +75,30 @@ test('watched VODs: deleted a day after they were last played, when the option i
       ],
     },
   };
-  const on = about({ played, deleteWatched: true });
+  const on = about({ played, deleteHeard: 'end', deleteHeardAfter: 1 });
   assert.equal(S.watchedDeletedOn(v, on), now + 19 * H);
   assert.equal(S.deletedOn(v, on), now + 19 * H, 'sooner than "Keep for"');
   assert.equal(S.deletedOn(v, Object.assign({}, on, { keepDays: 0 })), now + 19 * H, 'even when kept always');
   assert.equal(S.deletedOn(v, about({ played })), now + 55 * D, 'the option is off');
   assert.equal(S.deletedOn(Object.assign({}, v, { pinned: true }), on), null, 'pinned: never');
+});
+
+test('heard parts: what the settings delete, and what is no longer saved', () => {
+  const v = vod('1', {
+    heard: [
+      [now - 5 * H, 2],
+      [now - H, 3],
+    ],
+  });
+  const parts = about({ deleteHeard: 'parts', deleteHeardAfter: 3 }),
+    all = about({ deleteHeard: 'all', deleteHeardAfter: 0 });
+  assert.deepEqual([S.heardDeletedOn(v, parts), S.watchedDeletedOn(v, parts)], [now - 5 * H + 3 * D, null]);
+  assert.deepEqual([S.heardDeletedOn(v, all), S.watchedDeletedOn(v, all)], [null, now - H], 'by the last one heard');
+  assert.equal(S.watchedDeletedOn(vod('1', { heard: [[now, 4]] }), all), null, '4 of 5 are not all');
+  assert.equal(S.heardDeletedOn(Object.assign({}, v, { pinned: true }), parts), null, 'pinned: never');
+  const gone = vod('1', { segments: 3, heardGone: 2 });
+  assert.equal(S.coverage(gone).text, '3 of 5 parts saved · 2 heard, no longer saved');
+  assert.equal(S.filterCounts([gone], about()).incomplete, 0, 'nothing is missing');
 });
 
 test('what goes next: only when nearly full, oldest first, never pinned', () => {
