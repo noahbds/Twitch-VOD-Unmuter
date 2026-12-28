@@ -205,6 +205,7 @@ async function checkRun(force, kind, only = null) {
         streamedAt: rec.createdAt ? new Date(rec.createdAt).getTime() : null,
       };
       if (ranges.has(id)) meta[id].mutedRanges = ranges.get(id);
+      if (rec.asked) meta[id].again = true;
     }
     if (!only) state.lastRun = Date.now();
     state.note = '';

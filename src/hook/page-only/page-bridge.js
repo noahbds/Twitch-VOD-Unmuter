@@ -7,6 +7,7 @@ import {
   ACTION_COMPRESS,
   ACTION_DELETE,
   ACTION_DIAG,
+  ACTION_DROP_HEARD,
   ACTION_FOLLOWS,
   ACTION_LIST,
   ACTION_PIN,
@@ -20,6 +21,7 @@ import {
 } from '../../common/messages.js';
 import { BUILD } from '../../common/build-id.js';
 import { callStore } from '../saved-audio/store-client.js';
+import { dropHeard } from '../saved-audio/saved-parts.js';
 import { RESTRICTED } from '../base/hook-state.js';
 import { followProgress, progressNow } from './run-progress.js';
 import { cookieAuth } from '../player/ssai-token.js';
@@ -105,7 +107,7 @@ export function startPageBridge() {
     const store = window.__vodUnmuterStore;
     if (!store) return { error: 'unavailable' };
     const keys = Array.isArray(request.vodKeys) ? request.vodKeys.filter((k) => typeof k === 'string') : [];
-    let compressed;
+    let compressed, dropped;
     if (request.action === ACTION_DELETE && keys.length) {
       if (relay) for (const vodKey of keys) relay.postMessage({ type: 'deleteSaved', vodKey });
       await store.removeMany(keys);
@@ -116,12 +118,19 @@ export function startPageBridge() {
       }
     } else if (request.action === ACTION_COMPRESS) {
       compressed = await store.compressSaved(keys.length ? keys : null, request.quality);
+    } else if (request.action === ACTION_DROP_HEARD) {
+      dropped = {};
+      for (const { vod, before, whole } of Array.isArray(request.drop) ? request.drop : []) {
+        if (typeof vod !== 'string' || !Number.isFinite(before)) continue;
+        dropped[vod] = (await dropHeard(vod, before, whole)) || 0;
+        if (dropped[vod] && relay) relay.postMessage({ type: 'savedChanged', vodKey: vod });
+      }
     } else if (request.action !== ACTION_LIST) return { error: 'unknown request' };
     let usage = null;
     try {
       usage = await navigator.storage.estimate();
     } catch (e) {}
-    return { vods: await store.list(), quota: usage && usage.quota, compressed };
+    return { vods: await store.list(), quota: usage && usage.quota, compressed, dropped };
   }
 
   window.addEventListener('message', async (ev) => {

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { DIST, TARGETS, zipName } from './build/config.mjs';
 import { createBundler } from './build/bundler.mjs';
 import { checkBoot, checkInputs, checkSources, checkSyntax } from './build/checks.mjs';
+import { checkTexts } from './build/texts.mjs';
 import { sourceZip, writeTarget } from './build/output.mjs';
 import { zip } from './build/zip.mjs';
 import { printSizes } from './build/report.mjs';
@@ -70,6 +71,7 @@ function options() {
 async function buildOnce(bundler, opts) {
   const started = Date.now();
   const base = checkSources();
+  checkTexts();
   const result = await bundler.build();
   checkInputs(result.inputs);
   checkSyntax(result.files);

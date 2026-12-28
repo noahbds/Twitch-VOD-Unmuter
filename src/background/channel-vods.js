@@ -229,11 +229,12 @@ export async function findWork(
           endedAt: live ? null : endedAt,
           length: v.lengthSeconds,
         });
-        rec.skip = leaveAlone(v.id, { deleted: state.deleted, watched, live, length: v.lengthSeconds }) || null;
+        const { deleted, finished } = state;
+        rec.skip = leaveAlone(v.id, { deleted, finished, watched, live, length: v.lengthSeconds }) || null;
         if (rec.skip) {
           Object.assign(rec, { done: true, error: null });
           notes.push(
-            `${what}: done (${rec.skip === 'deleted' ? 'you deleted its saved audio' : 'you watched it whole'}: left alone)`,
+            `${what}: done (${rec.skip === 'deleted' ? 'you deleted its saved audio' : 'you watched it'}: left alone)`,
           );
           continue;
         }
@@ -245,13 +246,13 @@ export async function findWork(
           !rec.lagChecks &&
           s &&
           s.restorable > 0 &&
-          s.segments >= s.restorable &&
+          s.segments + (s.heardGone || 0) >= s.restorable &&
           s.checkedAt > endedAt &&
           !(mutedSeconds > partsSeconds(s.muted || s.restorable))
         ) {
           Object.assign(rec, {
             done: true,
-            saved: s.segments,
+            saved: s.segments + (s.heardGone || 0),
             restorable: s.restorable,
             muted: s.muted || s.restorable,
             error: null,

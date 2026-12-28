@@ -3,6 +3,7 @@
 // ("channelFaces": login -> { name, picture, at }), only for those channels.
 import { api } from '../../page-parts/background-request.js';
 import { pictureUrl } from '../../page-parts/avatar.js';
+import { t } from '../../../common/translate.js';
 import { GQL_MAX_FIELDS, gqlJson, isTwitchLogin } from '../../../common/twitch-names.js';
 
 /** Asked for again after this long. */
@@ -15,7 +16,7 @@ const loginOf = (channel) => String(channel || '').toLowerCase();
 export function faceOf(channel, faces) {
   const login = loginOf(channel);
   const face = faces[login] || {};
-  return { login, name: face.name || channel || 'Unknown channel', picture: pictureUrl(face.picture) };
+  return { login, name: face.name || channel || t('Unknown channel'), picture: pictureUrl(face.picture) };
 }
 
 /**

@@ -5,6 +5,7 @@
 import { log } from './store-log.js';
 import { audioRange, idb } from './database.js';
 import { expireGone } from './deleted-db.js';
+import { groupTimes } from '../common/heard-parts.js';
 import { partEntry, recBytes, vodInfo } from '../common/saved-format.js';
 
 /** Total size of everything saved, cached for the storage limit (makeRoom). */
@@ -44,6 +45,8 @@ export function savedChanged() {
 const isQuota = (e) => !!e && e.name === 'QuotaExceededError';
 /** The VOD of a part's key ("vod|num"). */
 const vodOf = (key) => String(key).slice(0, String(key).lastIndexOf('|'));
+/** The number of a part, from its key. */
+const numOf = (key) => Number(String(key).slice(String(key).lastIndexOf('|') + 1));
 /** The bytes of these parts, added up. */
 const sum = (parts) => parts.reduce((n, p) => n + ((p && p.bytes) || 0), 0);
 
@@ -191,7 +194,7 @@ export async function deleteSavedSegments(vod, nums) {
   }
 }
 
-/** - After the write: another tab re-counting now sees the deletion. */
+/** After the write: another tab re-counting now sees the deletion. */
 export async function deleteSavedVods(vodList) {
   if (!vodList || !vodList.length) return;
   invalidateSavedTotal();
@@ -230,11 +233,87 @@ export async function updateVodInfo(vod, fields) {
   }
 }
 
+/** When each part of a VOD was last heard: { number: time } (parts no longer saved too). */
+export async function loadHeard(vod) {
+  try {
+    return (
+      (await idb('vods', 'readonly', (vods, out) => {
+        const r = vods.get(vod);
+        r.onsuccess = () => {
+          out.value = r.result && r.result.heard;
+        };
+      })) || {}
+    );
+  } catch (e) {
+    return {};
+  }
+}
+
+/**
+ * Parts of a VOD were heard: `heard` { number: time }, or null to forget what
+ * was. Returns false when the VOD has no record yet (nothing saved). The page
+ * is told (savedChanged): the player's worker asks here without it.
+ */
+export async function noteHeard(vod, heard) {
+  try {
+    const noted = await idb('vods', 'readwrite', (vods, out) => {
+      const r = vods.get(vod);
+      r.onsuccess = () => {
+        out.value = !!r.result;
+        if (!r.result) return;
+        r.result.heard = heard ? Object.assign({}, r.result.heard, heard) : {};
+        vods.put(r.result);
+      };
+    });
+    if (noted) savedChanged();
+    return noted;
+  } catch (e) {
+    log('warn', `could not note what was heard of saved VOD ${vod}`, e);
+    return false;
+  }
+}
+
+/**
+ * "Delete saved audio": removes the parts of a VOD last heard before `before`,
+ * or, with `whole`, all of them. Returns how many. Looked at again here, as
+ * the list the caller read may be old: nothing when it was pinned meanwhile,
+ * nor with `whole` when a part was heard since. The VOD's record stays: it
+ * remembers what was heard, so that isn't saved again.
+ */
+export async function dropHeard(vod, before, whole) {
+  let bytes = 0;
+  const dropped = await idb(['audio', 'parts', 'vods'], 'readwrite', (audio, parts, vods, out) => {
+    out.value = 0;
+    const v = vods.get(vod);
+    v.onsuccess = () => {
+      const info = v.result;
+      if (!info || info.pinned) return;
+      const heard = info.heard || {};
+      if (whole && Object.values(heard).some((at) => at > before)) return;
+      const keys = parts.getAllKeys(audioRange(vod));
+      const all = parts.getAll(audioRange(vod));
+      all.onsuccess = () => {
+        keys.result.forEach((key, i) => {
+          if (!whole && !(heard[numOf(key)] <= before)) return;
+          bytes += all.result[i].bytes;
+          out.value++;
+          parts.delete(key);
+          audio.delete(key);
+        });
+      };
+    };
+  });
+  if (cachedTotalBytes !== null) cachedTotalBytes = Math.max(0, cachedTotalBytes - bytes);
+  if (dropped) savedChanged();
+  return dropped || 0;
+}
+
 /**
  * Saved VODs, each with `segments` and `bytes` added up from its parts.
  * (Records with no part, which only remember a position, are left out
  * unless `all`.) Parts with no VOD record (shouldn't happen) are listed,
- * so they can be deleted.
+ * so they can be deleted. What was heard is summed up (heard, heardGone:
+ * common/heard-parts.js).
  */
 export async function listSaved(all) {
   const list =
@@ -246,8 +325,9 @@ export async function listSaved(all) {
         const totals = new Map();
         k.result.forEach((key, i) => {
           const vod = vodOf(key);
-          const t = totals.get(vod) || { segments: 0, bytes: 0 };
+          const t = totals.get(vod) || { segments: 0, bytes: 0, nums: new Set() };
           t.segments++;
+          t.nums.add(numOf(key));
           t.bytes += p.result[i].bytes;
           totals.set(vod, t);
         });
@@ -255,9 +335,18 @@ export async function listSaved(all) {
         const orphans = [...totals.keys()]
           .filter((vod) => !known.has(vod))
           .map((vod) => Object.assign(vodInfo(vod), { vod, savedAt: 0 }));
-        out.value = v.result
-          .concat(orphans)
-          .map((x) => Object.assign(x, totals.get(x.vod) || { segments: 0, bytes: 0 }));
+        out.value = v.result.concat(orphans).map((x) => {
+          const { segments, bytes, nums } = totals.get(x.vod) || { segments: 0, bytes: 0, nums: new Set() };
+          const heard = Object.entries(x.heard || {});
+          const kept = heard.filter(([num]) => nums.has(Number(num)));
+          delete x.heard;
+          return Object.assign(
+            x,
+            { segments, bytes },
+            kept.length ? { heard: groupTimes(kept.map(([, at]) => at)) } : {},
+            heard.length > kept.length ? { heardGone: heard.length - kept.length } : {},
+          );
+        });
       };
     })) || [];
   return all ? list : list.filter((v) => v.segments > 0);

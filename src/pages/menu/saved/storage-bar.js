@@ -1,6 +1,7 @@
 // Menu, Saved tab: how much is stored, and what is deleted next.
 import { h as el } from '../../../common/dom.js';
 import { timeAgo } from '../../../common/format.js';
+import { t } from '../../../common/translate.js';
 import { size, storageUse } from './saved-model.js';
 
 /** The browser's own limit is worth a word this close to it. */
@@ -21,36 +22,47 @@ export function storageBar({ vods, quota, cached, at }, limit) {
     el(
       'div',
       { class: 'line' },
-      el('span', null, el('b', null, size(use.total)), limit ? ` of ${size(limit)}` : ' · no limit'),
+      el(
+        'span',
+        null,
+        el('b', null, size(use.total)),
+        limit ? ' ' + t('of {limit}', { limit: size(limit) }) : ' · ' + t('no limit'),
+      ),
       limit
         ? el(
             'div',
-            { class: 'meter', role: 'img', 'aria-label': `${Math.round(use.percent)}% of the storage limit used` },
+            {
+              class: 'meter',
+              role: 'img',
+              'aria-label': t('{percent}% of the storage limit used', { percent: Math.round(use.percent) }),
+            },
             el('div', { class: 'pinned-fill', style: `width:${full ? use.pinnedPercent : use.percent}%` }),
             full
               ? el('div', { class: 'evictable-fill', style: `width:${Math.max(0, use.percent - use.pinnedPercent)}%` })
               : null,
           )
         : null,
-      cached && at ? el('small', null, `Updated ${timeAgo(at)}`) : null,
+      cached && at ? el('small', null, t('Updated {ago}', { ago: timeAgo(at) })) : null,
     ),
     full && use.pinned
       ? el(
           'div',
           { class: 'keys' },
-          key('pinned-fill', `Pinned ${size(use.pinned)}`),
-          key('evictable-fill', `Other ${size(use.total - use.pinned)}`),
+          key('pinned-fill', t('Pinned: {size}', { size: size(use.pinned) })),
+          key('evictable-fill', t('Other: {size}', { size: size(use.total - use.pinned) })),
         )
       : null,
     full
       ? el(
           'small',
           { class: 'warn' },
-          `Nearly full. Deleted first to make room: ${use.next.map((v) => `“${v.title || v.channel || 'a VOD'}”`).join(', ')}. Pin what you want to keep.`,
+          t('Nearly full. Deleted first to make room: {vods}. Pin what you want to keep.', {
+            vods: use.next.map((v) => `“${v.title || v.channel || t('a VOD')}”`).join(', '),
+          }),
         )
       : null,
     quotaBytes > 0 && (!limit || quotaBytes < limit) && quotaBytes - use.total < QUOTA_NEAR
-      ? el('small', { class: 'warn' }, `The browser allows ${size(quotaBytes)} here.`)
+      ? el('small', { class: 'warn' }, t('The browser allows {size} here.', { size: size(quotaBytes) }))
       : null,
   ].filter(Boolean);
 }

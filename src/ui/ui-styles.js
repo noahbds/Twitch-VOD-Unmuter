@@ -46,10 +46,10 @@ export const UI_CSS = `
   }
   @keyframes vu-spin { to { transform: rotate(360deg); } }
 
-  /* 24px bottom padding keeps the card above the seek bar while preserving the hover bridge. */
+  /* 24px bottom padding keeps the card above the seek bar. */
   .vu-panel { display: none; position: absolute; bottom: 100%; right: 0; padding-bottom: 24px; z-index: 2000; }
   .vu-floating .vu-panel { bottom: auto; top: 100%; right: auto; left: 0; padding: 6px 0 0; }
-  .vu-ctrl:hover .vu-panel, .vu-ctrl.vu-open .vu-panel { display: block; }
+  .vu-ctrl.vu-open .vu-panel { display: block; }
   .vu-panel-inner {
     box-sizing: border-box; font-weight: 500; line-height: 1.4; cursor: default;
     width: 320px; max-width: calc(100vw - 24px); max-height: var(--vu-max-panel-h, 340px); overflow-y: auto;
@@ -62,9 +62,9 @@ export const UI_CSS = `
   .vu-meter { height: 6px; border-radius: 3px; background: rgba(232,72,72,.85); overflow: hidden; margin: 8px 0 10px; }
   .vu-meter > div { height: 100%; background: #22c55e; }
   .vu-list-title { color: #adadb8; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 5px; }
-  .vu-list-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .vu-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 5px; }
   .vu-list-head .vu-list-title { margin-bottom: 0; }
-  .vu-step-btns { display: inline-flex; gap: 8px; }
+  .vu-step-btns { display: inline-flex; gap: 8px; white-space: nowrap; }
   .vu-step-btns .vu-link { margin-top: 0; font-size: 11.5px; }
   .vu-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin: 0 -6px; border-radius: 5px; font-variant-numeric: tabular-nums; }
   .vu-row.vu-row-current { background: rgba(169, 112, 255, 0.16); }

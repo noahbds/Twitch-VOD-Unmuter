@@ -2,17 +2,22 @@
 // found on twitch.tv (common/settings-copy.js), back.
 import { cleanCopy, hadAutoSave } from '../../common/settings-copy.js';
 import { VU_AUTO_CHECK_NOW } from '../../common/messages.js';
+import { listed } from '../../common/format.js';
+import { t, tn } from '../../common/translate.js';
 
 /** What the offer says: the settings, and what auto-save had. */
 function describe(old) {
   const n = old.autoChannels.length;
   const auto = [
-    n ? `${n} channel${n === 1 ? '' : 's'}` : '',
-    old.settings.autoFollowed ? 'the channels you follow' : '',
+    n ? tn(n, '{n} channel', '{n} channels') : '',
+    old.settings.autoFollowed ? t('the channels you follow') : '',
   ].filter(Boolean);
-  return hadAutoSave(old)
-    ? ` Auto-save was on for ${auto.join(' and ')}.`
-    : ' They are different from the ones in use now.';
+  return (
+    ' ' +
+    (hadAutoSave(old)
+      ? t('Auto-save was on for {what}.', { what: listed(auto) })
+      : t('They are different from the ones in use now.'))
+  );
 }
 
 /**

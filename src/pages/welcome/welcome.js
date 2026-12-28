@@ -1,8 +1,10 @@
 // First-run page: sets expectations (how long Twitch keeps the sound) and lets the
 // user add auto-save channels right away.
+import '../page-parts/page-texts.js';
 import { bindChannelForm } from '../page-parts/channel-input.js';
 import { canEncodeAac } from '../../common/aac-config.js';
 import { askTwitchAccess, hasTwitchAccess } from '../../common/host-access.js';
+import { t } from '../../common/translate.js';
 import { offerOldSettings } from '../page-parts/old-settings.js';
 
 /** The extension API (browser in Firefox, chrome in Chrome). */
@@ -13,7 +15,9 @@ const $ = (id) => document.getElementById(id);
 /** Shows the auto-save channels. */
 async function showChannels() {
   const { autoChannels } = await api.storage.sync.get({ autoChannels: [] });
-  $('channels').textContent = autoChannels.length ? `Auto-saving: ${autoChannels.join(', ')}` : 'No channels yet.';
+  $('channels').textContent = autoChannels.length
+    ? t('Auto-saving: {channels}', { channels: autoChannels.join(', ') })
+    : t('No channels yet.');
 }
 
 bindChannelForm({

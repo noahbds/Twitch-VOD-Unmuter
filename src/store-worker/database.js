@@ -14,7 +14,8 @@ import { log } from './store-log.js';
  *          (notBelow: tried at that bitrate, wasn't smaller). Before 2.2.0:
  *          only { bytes }, the rest is filled in by compress-db.js
  *   vods:  { vod, channel, title, vodId, streamedAt, savedAt, pinned, behind,
- *            muted, restorable }: metadata only
+ *            muted, restorable, heard }: metadata only (heard: { part number:
+ *            when it was last heard }, kept once the part is deleted)
  *   gone:  { vod, updated, files: { "<quality>/<suffix>": [segment numbers] } }
  *          files Twitch deleted (they never come back): opening the VOD
  *          again skips checking them

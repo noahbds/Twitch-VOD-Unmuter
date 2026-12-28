@@ -3,7 +3,9 @@
 // the most relevant first, the counts, and what needs attention.
 import { pictureUrl } from '../../page-parts/avatar.js';
 import { goesFast } from '../../../common/channel-lasting.js';
-import { timeAgo } from '../../../common/format.js';
+import { listed, timeAgo } from '../../../common/format.js';
+import { shownError } from '../../../common/stored-errors.js';
+import { t, tn } from '../../../common/translate.js';
 
 /** An error counts as a problem this long (as the toolbar badge: run-results.js). */
 const PROBLEM_HOURS = 36;
@@ -15,23 +17,24 @@ const KINDS = ['saving', 'problem', 'live', 'recent', 'paused', 'quiet', 'leftOu
 /** Why a subscriber-only VOD isn't saved. */
 const subOnlyText = (error) =>
   /loads its code from the web/.test(error)
-    ? "Subscriber-only: this TwitchNoSub version can't be used (see Help)"
+    ? t("Subscriber-only: this TwitchNoSub version can't be used (see Help)")
     : /TwitchNoSub is installed/.test(error)
-      ? 'Subscriber-only: TwitchNoSub could not open it'
-      : 'Subscriber-only: needs a subscription (or TwitchNoSub)';
+      ? t('Subscriber-only: TwitchNoSub could not open it')
+      : t('Subscriber-only: needs a subscription (or TwitchNoSub)');
 
 /** "All 90 parts saved", with what is missing and why. */
 function savedText(rec) {
   const saved = rec.saved || 0,
     restorable = rec.restorable || 0;
   const gone = (rec.muted || 0) - restorable - (rec.tooBig || 0);
-  const parts = `${restorable} part${restorable === 1 ? '' : 's'}`;
-  if (!restorable && gone > 0) return 'Nothing left to save: Twitch deleted the sound';
+  if (!restorable && gone > 0) return t('Nothing left to save: Twitch deleted the sound');
   return [
-    saved >= restorable ? `All ${parts} saved` : `${saved} of ${parts} saved`,
-    gone > 0 && `${gone} already deleted by Twitch`,
-    rec.tooBig && `${rec.tooBig} only in big files`,
-    rec.limitReached && 'storage full',
+    saved >= restorable
+      ? tn(restorable, 'All {n} part saved', 'All {n} parts saved')
+      : tn(restorable, '{saved} of {n} part saved', '{saved} of {n} parts saved', { saved }),
+    gone > 0 && tn(gone, '{n} already deleted by Twitch', '{n} already deleted by Twitch'),
+    rec.tooBig && tn(rec.tooBig, '{n} only in big files', '{n} only in big files'),
+    rec.limitReached && t('storage full'),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -39,15 +42,17 @@ function savedText(rec) {
 
 /** What a VOD's record says: { text, tone: 'ok' | 'run' | 'bad' | '' }. */
 export function vodStatus(rec) {
-  if (rec.running) return { text: 'Saving…', tone: 'run' };
-  if (rec.skip === 'deleted') return { text: 'You deleted its audio: left alone', tone: '' };
-  if (rec.skip === 'watched') return { text: 'You watched it whole: left alone', tone: '' };
+  if (rec.running) return { text: t('Saving…'), tone: 'run' };
+  if (rec.skip === 'deleted') return { text: t('You deleted its audio: left alone'), tone: '' };
+  if (rec.skip === 'watched') return { text: t('You watched it: left alone'), tone: '' };
   if (rec.error)
-    return SUB_ONLY.test(rec.error) ? { text: subOnlyText(rec.error), tone: '' } : { text: rec.error, tone: 'bad' };
+    return SUB_ONLY.test(rec.error)
+      ? { text: subOnlyText(rec.error), tone: '' }
+      : { text: shownError(rec.error), tone: 'bad' };
   if (rec.muted) return { text: savedText(rec), tone: rec.saved && rec.saved >= rec.restorable ? 'ok' : '' };
   if (rec.lastRun || rec.done || rec.mutedSeconds === 0)
-    return { text: rec.live ? 'Nothing muted so far' : 'Nothing muted', tone: '' };
-  return { text: 'Waiting to be saved', tone: '' };
+    return { text: rec.live ? t('Nothing muted so far') : t('Nothing muted'), tone: '' };
+  return { text: t('Waiting to be saved'), tone: '' };
 }
 
 /** Each channel's VODs, the latest first: login -> [{ id, ...record }]. */
@@ -91,13 +96,18 @@ function rowOf(login, { ch, vods, followed, paused, leftOut, now }) {
     latest: latest ? new Date(latest.createdAt).getTime() || 0 : 0,
   };
   const as = (kind, text, tone = '') => Object.assign(row, { kind, text, tone });
-  if (leftOut) return as('leftOut', 'Left out of the channels you follow');
-  if (paused) return as('paused', 'Paused: new VODs are not saved');
-  if (saving) return as('saving', 'Saving…', 'run');
-  if (ch.error) return as('problem', ch.error, 'bad');
+  if (leftOut) return as('leftOut', t('Left out of the channels you follow'));
+  if (paused) return as('paused', t('Paused: new VODs are not saved'));
+  if (saving) return as('saving', t('Saving…'), 'run');
+  if (ch.error) return as('problem', shownError(ch.error), 'bad');
   if (failed.length) return as('problem', vodStatus(failed[0]).text, 'bad');
   if (!latest)
-    return as('quiet', ch.lastCheck ? `No recent VOD · checked ${timeAgo(ch.lastCheck)}` : 'Not checked yet');
+    return as(
+      'quiet',
+      ch.lastCheck
+        ? `${t('No recent VOD')} · ${t('checked {ago}', { ago: timeAgo(ch.lastCheck) })}`
+        : t('Not checked yet'),
+    );
   const { text, tone } = vodStatus(latest);
   return as(row.live ? 'live' : 'recent', latest.lastRun ? `${text} · ${timeAgo(latest.lastRun)}` : text, tone);
 }
@@ -172,7 +182,10 @@ export function groupProblems(rows) {
   }
   return [...by.values()].map(({ key, names, text, failed }) => ({
     key,
-    name: names.length > 2 ? `${names[0]} and ${names.length - 1} more channels` : names.join(' and '),
+    name:
+      names.length > 2
+        ? tn(names.length - 1, '{name} and {n} more channel', '{name} and {n} more channels', { name: names[0] })
+        : listed(names),
     text,
     failed,
   }));
@@ -185,8 +198,8 @@ export function progressText(p) {
   if (!p.busy) {
     const { done = 0, total = 0 } = p.smaller || {};
     return {
-      title: 'Making saved audio smaller',
-      detail: total ? `${done} of ${total} parts` : 'Everything is saved',
+      title: t('Making saved audio smaller'),
+      detail: total ? tn(total, '{done} of {n} part', '{done} of {n} parts', { done }) : t('Everything is saved'),
       percent: total ? Math.min(100, Math.round((done / total) * 100)) : 0,
     };
   }
@@ -196,10 +209,12 @@ export function progressText(p) {
   const saved = active.reduce((n, a) => n + a.saved, 0);
   const parts = active.reduce((n, a) => n + a.restorable, 0);
   return {
-    title: names.length ? `Saving ${names.join(' and ')}` : 'Saving',
+    title: names.length ? t('Saving {what}', { what: listed(names) }) : t('Saving…'),
     detail: [
-      parts ? `${saved} of ${parts} parts` : 'Checking what Twitch still has',
-      `${p.done || 0} of ${total} VODs done`,
+      parts
+        ? tn(parts, '{done} of {n} part', '{done} of {n} parts', { done: saved })
+        : t('Checking what Twitch still has'),
+      tn(total, '{done} of {n} VOD done', '{done} of {n} VODs done', { done: p.done || 0 }),
     ].join(' · '),
     percent: total ? Math.min(100, Math.round((((p.done || 0) + share) / total) * 100)) : 0,
   };

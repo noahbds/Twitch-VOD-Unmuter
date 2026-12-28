@@ -130,6 +130,7 @@ export function rewritePlaylist(text, playlistUrl, auto, existing) {
     found: 0,
     finished: false,
     saved: new Set(),
+    heard: new Map(),
     savedBytes: 0,
     savedAt: null,
     saving: false,
@@ -238,6 +239,7 @@ export function rewritePlaylist(text, playlistUrl, auto, existing) {
   const sibling = jobs.find((j) => j.vodKey === vodKey);
   if (sibling)
     Object.assign(job, {
+      heard: sibling.heard,
       savedBytes: sibling.savedBytes,
       savedAt: sibling.savedAt,
       noSave: sibling.noSave,

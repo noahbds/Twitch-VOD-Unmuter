@@ -10,6 +10,7 @@ import { askPlaybackToken, usherPlaylistUrl } from '../../common/twitch-vod-acce
 import { twitchLogin } from './twitch-login.js';
 import { readFollows } from './follows-reader.js';
 import { evictVodState } from '../recovery/recovery-state.js';
+import { forgetHeard, isHeardOut } from '../recovery/heard-parts.js';
 import { maybeSaveAll } from '../recovery/save-parts.js';
 import { compressPending, markToCompress, storageTight } from '../recovery/compress-requests.js';
 import { readMaster, rewritePlaylist } from '../player/playlists.js';
@@ -178,6 +179,8 @@ const PART_BYTES = 260e3;
  * - Subscriber-only, without access: expected (not a fault), and the next runs
  *   wait 3 hours before trying it again (run-results.js). A warning here would
  *   be listed by Chrome as one of the extension's errors.
+ * - Parts heard and not to save again (heard-parts.js) count as saved: the
+ *   VOD is done without them. Asked for in the menu (`meta.again`): all of it.
  * - In the end the VOD is forgotten, so the next run starts fresh and memory
  *   is freed.
  */
@@ -284,6 +287,7 @@ async function autoSave(vodId, meta) {
     const ticker = setInterval(progress, 1000);
     try {
       await job.checked;
+      if (info.again || job.forceSave) await forgetHeard(job);
       progress();
       const compressNow = async (also) => {
         compressing = true;
@@ -312,7 +316,7 @@ async function autoSave(vodId, meta) {
       clearInterval(ticker);
     }
     out.restorable = job.segs.filter((s) => s.source).length;
-    out.saved = job.segs.filter((s) => job.saved.has(s.num)).length;
+    out.saved = job.segs.filter((s) => job.saved.has(s.num) || (s.source && isHeardOut(job, s))).length;
     out.tooBig = job.segs.filter((s) => job.tooBig && job.tooBig.has(s.num) && !job.saved.has(s.num)).length;
     out.bytes = job.savedBytes;
     out.limitReached = job.limitReached;

@@ -13,11 +13,12 @@
 //                         AUTO_PROGRESS: how far the run is, asked while the
 //                         menu is open; passed to the tab that saves (bridge),
 //                         → { busy, compressing, active, done, total, smaller }
-//    bridge → background  VOD_NEWS { deleted | wanted | played: [from, to], vodId }:
-//                         what auto-save should leave alone (leave-alone.js)
+//    bridge → background  VOD_NEWS { deleted | wanted | played: [from, to] | closed, vodId }:
+//                         what auto-save should leave alone (leave-alone.js),
+//                         and a VOD closed (delete-heard.js)
 //                         OPEN_MENU { tab }: the counter's Settings button
 //                         (open-menu.js)
-//    background → bridge  STORAGE { action, vodKeys?, pinned?, quality? }
+//    background → bridge  STORAGE { action, vodKeys?, pinned?, quality?, drop? }
 //                         AUTOSAVE { vodIds, titles, meta }: answered at once
 //                         ({ accepted } or { busy }), then reported with
 //                         AUTOSAVE_DONE { result } per VOD and
@@ -41,12 +42,15 @@ export const VU_AUTO_PROGRESS = 'autoProgress';
 
 // 2. STORAGE actions (ACTION_*), answered by the page (page-bridge.js):
 //    LIST, DELETE, PIN, COMPRESS → { vods, quota, compressed? }
+//    DROP_HEARD { drop: [{ vod, before, whole }] } → { vods, quota, dropped:
+//                         { vod: parts } } (background/delete-heard.js)
 //    DIAG → the diagnostic report; AUTOSAVE (one VOD) → its result;
 //    AUTOCOMPRESS (after a run) → { freed };
 //    PROGRESS → how far this tab's auto-save is (run-progress.js);
 //    FOLLOWS → { logins, partial? } or { error, loggedOut? }
 export const ACTION_LIST = 'list';
 export const ACTION_DELETE = 'delete';
+export const ACTION_DROP_HEARD = 'dropHeard';
 export const ACTION_PIN = 'pin';
 export const ACTION_COMPRESS = 'compress';
 export const ACTION_DIAG = 'diag';
@@ -59,7 +63,8 @@ export const ACTION_BUILD = 'build';
 
 // 3. Window messages between bridge.js (isolated world) and the page's
 //    scripts (MAIN world), marked with `source` (see postToPage/postToBridge):
-//    bridge → page   { settings } (every hook instance and the UI)
+//    bridge → page   { settings, languages } (every hook instance and the UI;
+//                    languages: ui/ui-language.js)
 //                    { request: { id, action, … } } (answered PAGE_STORAGE_REPLY)
 //                    { work: { type } } (the work tab's page, ui/full-pages/work-page.js)
 //    page → bridge   { type: PAGE_GET_SETTINGS | PAGE_STORAGE_REPLY (id, reply)
@@ -68,6 +73,7 @@ export const ACTION_BUILD = 'build';
 //                    | PAGE_SAVED_LIST (vods, quota: the menu's copy)
 //                    | PAGE_WATCHED (vodId, from, to, length: seconds)
 //                    | PAGE_DELETED (vodId, undo?: its saved audio)
+//                    | PAGE_VOD_LEFT (vodId: another page of Twitch opened)
 //                    | PAGE_OPEN_MENU (tab: the menu's tab to show) }
 const FROM_BRIDGE = 'vod-unmuter-bridge';
 const FROM_PAGE = 'vod-unmuter-page';
@@ -77,6 +83,7 @@ export const PAGE_ADD_AUTO_CHANNEL = 'addAutoChannel';
 export const PAGE_APPLY_BACKUP_SETTINGS = 'applyBackupSettings';
 export const PAGE_SAVED_LIST = 'savedList';
 export const PAGE_WATCHED = 'watched';
+export const PAGE_VOD_LEFT = 'vodLeft';
 export const PAGE_DELETED = 'deletedSaved';
 export const PAGE_OPEN_MENU = 'openMenu';
 

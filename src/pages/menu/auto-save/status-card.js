@@ -3,6 +3,8 @@
 import { $, api } from '../../page-parts/background-request.js';
 import { VU_AUTO_CHECK_NOW, VU_AUTO_PROGRESS } from '../../../common/messages.js';
 import { timeAgo } from '../../../common/format.js';
+import { shownError } from '../../../common/stored-errors.js';
+import { t, tn } from '../../../common/translate.js';
 import { progressText } from './channel-model.js';
 
 /** The auto-save alarm (background/auto-save-schedule.js). */
@@ -27,7 +29,7 @@ async function nextCheck() {
   const alarm = await api.alarms.get(ALARM).catch(() => null);
   if (!alarm) return '';
   const min = Math.round((alarm.scheduledTime - Date.now()) / 6e4);
-  return min < 1 ? 'next check in a moment' : `next check in ${min} min`;
+  return min < 1 ? t('next check in a moment') : t('next check in {n} min', { n: min });
 }
 
 /**
@@ -42,16 +44,24 @@ async function draw({ state, count }) {
     return true;
   }
   if (Object.values(state.vods || {}).some((v) => v.running)) {
-    show({ title: 'Saving…', detail: '' });
+    show({ title: t('Saving…'), detail: '' });
     return true;
   }
-  if (!count) show({ title: 'Auto-save is off', detail: 'Add a channel, or turn on "Channels I follow" in Options.' });
+  if (!count)
+    show({
+      title: t('Auto-save is off'),
+      detail: t('Add a channel, or turn on "Channels I follow" in Options.'),
+    });
   else {
-    const channels = `${count} channel${count === 1 ? '' : 's'}`;
+    const channels = tn(count, '{n} channel', '{n} channels');
     const detail = [channels, await nextCheck()].filter(Boolean).join(' · ');
-    if (/^Waiting /.test(state.note)) show({ title: state.note, detail });
-    else if (state.note) show({ title: 'Waiting', detail: state.note });
-    else show({ title: state.lastRun ? `Checked ${timeAgo(state.lastRun)}` : 'Not checked yet', detail });
+    if (/^Waiting /.test(state.note)) show({ title: shownError(state.note), detail });
+    else if (state.note) show({ title: t('Waiting'), detail: shownError(state.note) });
+    else
+      show({
+        title: state.lastRun ? t('Checked {ago}', { ago: timeAgo(state.lastRun) }) : t('Not checked yet'),
+        detail,
+      });
   }
   return false;
 }
@@ -74,10 +84,10 @@ export function startStatusCard(now) {
   $('checkNow').addEventListener('click', async () => {
     const b = $('checkNow');
     b.disabled = true;
-    b.textContent = 'Checking…';
+    b.textContent = t('Checking…');
     await api.runtime.sendMessage({ vu: VU_AUTO_CHECK_NOW, all: true }).catch(() => {});
     b.disabled = false;
-    b.textContent = 'Check now';
+    b.textContent = t('Check now');
     tick();
   });
   return tick;

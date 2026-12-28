@@ -1,6 +1,8 @@
 # Chrome Web Store listing: texts to paste
 
-Each section matches a field of the developer dashboard.
+Each section matches a field of the developer dashboard. The descriptions in
+Russian, Spanish and French are in
+[STORE_LISTING_TRANSLATED.md](STORE_LISTING_TRANSLATED.md).
 
 ---
 
@@ -20,7 +22,7 @@ FEATURES
 
 • Automatic: open a VOD and the muted parts play with sound. Nothing to click.
 • Every quality as a backup: Twitch keeps a separate copy per quality and deletes them separately. If the quality you watch lost a part, the sound is taken from another quality, and the picture stays in yours.
-• Counter in the player, next to the settings button: how many muted parts were unmuted. Hover it for details and the list of every muted part.
+• Counter in the player, next to the settings button: how many muted parts were unmuted. Click it for details and the list of every muted part.
 • Green seek bar: unmuted parts in green, still-muted parts in red. Hover one to see its time, where its sound comes from, whether it's saved, and why it's still muted if it is.
 • Clear explanations: the counter's panel says why a VOD isn't fully unmuted (e.g. "Twitch deleted the original sound: the stream ended 3 days ago") and offers to auto-save that channel's next VODs.
 • Fast: an estimate within seconds, then every muted part is checked. VODs whose sound Twitch deleted long ago are recognized in seconds, and opening a VOD again is almost instant.
@@ -48,7 +50,7 @@ Why doesn't it work on embedded players or the mobile site?
 Twitch only gives the original sound to www.twitch.tv. The counter offers to open the VOD there.
 
 Something is wrong?
-The extension's menu shows a status line and has a "Copy diagnostic report" button to paste in a GitHub issue.
+The extension's menu shows a status line and has a "Copy report" button to paste in a GitHub issue.
 
 PRIVACY
 
@@ -96,13 +98,13 @@ Optional, off by default: when the user turns on "Notifications" in the extensio
 ### Justification de l'autorisation alarms
 
 ```
-Runs the auto-save check every 20 minutes, only when the user has added channels to auto-save. While one of those channels is live and for 3 hours after its stream ends, it also asks Twitch's API every 2 minutes whether the VOD has been muted (every 30 seconds just after the end, and up to 12 hours for channels whose sound disappears fast), since Twitch mutes VODs minutes after a stream ends, and saves new muting at once. Twitch deletes the original audio of muted VOD parts, often within a day of the stream, so the extension must check periodically for new VODs of those channels and save their audio in time, even when the user doesn't open them. One more alarm deletes saved audio 30 seconds after the user deletes it in the menu, which leaves time to undo it.
+Every 20 minutes, checks the channels the user added to auto-save, and deletes saved audio the user has listened to, if they turned on "Delete saved audio" (it does nothing when neither is on). While one of those channels is live and for 3 hours after its stream ends, it also asks Twitch's API every 2 minutes whether the VOD has been muted (every 30 seconds just after the end, and up to 12 hours for channels whose sound disappears fast), and saves new muting at once. Twitch mutes VODs minutes after a stream ends and often deletes the original audio within a day, so the extension must check periodically to save it in time, even when the user doesn't open the VOD. One more alarm deletes saved audio 30 seconds after the user deletes it in the menu, which leaves time to undo it.
 ```
 
 ### Justification de l'autorisation d'accès à l'hôte
 
 ```
-www.twitch.tv, m.twitch.tv and player.twitch.tv: the content scripts run on Twitch's VOD player to replace muted video segments with the original audio, to show the unmute counter and seek bar colors, and to store saved audio in twitch.tv's local browser storage (and export or import it on a twitch.tv page, since that's where it is stored). gql.twitch.tv: the background script asks Twitch's API for the recent VODs of the channels the user added to auto-save, and for the names and pictures of the channels shown in the menu. The extension runs on no other website and contacts no server other than Twitch.
+www.twitch.tv, m.twitch.tv and player.twitch.tv: the content scripts run on Twitch's VOD player to replace muted video segments with the original audio, to show the unmute counter and seek bar colors, and to store saved audio in twitch.tv's local browser storage (and export or import it on a twitch.tv page, since that's where it is stored). gql.twitch.tv: the background script asks Twitch's API for the recent VODs of the channels the user added to auto-save, for whether the stream of a VOD the user watched is over (only with "Delete saved audio" on), and for the names and pictures of the channels shown in the menu. The extension runs on no other website and contacts no server other than Twitch.
 ```
 
 ### Consommation des données (what to tick)
@@ -183,7 +185,7 @@ Restores the sound in muted parts of Twitch VODs, using Twitch's original audio 
 ### Notes aux testeurs (reviewer notes)
 
 ```
-Every script is bundled with esbuild (unminified, names kept; comments are removed) from the ES modules under src/: hook.js (entry src/hook/hook-page.js), ui.js (src/ui/ui.js), background.js (src/background/background.js), bridge.js (src/bridge/bridge.js), pages/menu/menu.js and pages/welcome/welcome.js (src/pages/). HTML, CSS, icons and LICENSE are copied as they are. One third-party file is copied unchanged from npm: aac-encoder.js is node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.worker.js (version 1.66.6, pinned in package-lock.json; source: https://github.com/Vanilagy/mediabunny/tree/main/packages/aac-encoder). It's FFmpeg's AAC encoder built to WebAssembly (MPL-2.0; FFmpeg LGPL-2.1, licenses in licenses/aac-encoder/), used only to compress saved audio, because Firefox's WebCodecs has no AAC encoder. It's web-accessible for www.twitch.tv only: the extension's storage worker on twitch.tv fetches it and runs it in a worker of its own. The source code is attached (twitch-vod-unmuter-source-<version>.zip). To rebuild with Node 22+: npm ci && npm run build, which gives the same files in dist/firefox. Source repository: https://github.com/noahbds/vod-unmuter-extension
+Every script is bundled with esbuild (unminified, names kept; comments are removed) from the ES modules under src/: hook.js (entry src/hook/hook-page.js), ui.js (src/ui/ui.js), background.js (src/background/background.js), bridge.js (src/bridge/bridge.js), pages/menu/menu.js and pages/welcome/welcome.js (src/pages/). HTML, CSS, icons and LICENSE are copied as they are. One third-party file is copied unchanged from npm: aac-encoder.js is node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.worker.js (version 1.66.8, pinned in package-lock.json; source: https://github.com/Vanilagy/mediabunny/tree/main/packages/aac-encoder). It's FFmpeg's AAC encoder built to WebAssembly (MPL-2.0; FFmpeg LGPL-2.1, licenses in licenses/aac-encoder/), used only to compress saved audio, because Firefox's WebCodecs has no AAC encoder. It's web-accessible for www.twitch.tv only: the extension's storage worker on twitch.tv fetches it and runs it in a worker of its own. The source code is attached (twitch-vod-unmuter-source-<version>.zip). To rebuild with Node 22+: npm ci && npm run build, which gives the same files in dist/firefox. Source repository: https://github.com/noahbds/vod-unmuter-extension
 
 How to test (no Twitch account needed):
 1. Open a Twitch VOD that ended less than ~10 hours ago and has muted parts (red marks on the seek bar). Muted parts play with sound; a counter "restored / muted" appears next to the player's settings button.
@@ -198,6 +200,22 @@ Why some code looks unusual:
 - Saved audio lives in twitch.tv's IndexedDB (so it survives removing the extension). The page script starts a small worker from a Blob (src/store-worker/store-worker.js, bundled into hook.js as a string) that owns that database and re-encodes saved audio to AAC with WebCodecs (in Firefox, which can't encode AAC, with the WebAssembly encoder above, which this worker starts as a worker of its own from aac-encoder.js), so neither the page nor Twitch's video player worker is slowed down by it. The page talks to it over a MessageChannel.
 - Optional compatibility with the TwitchNoSub extension (subscriber-only VODs): if TwitchNoSub's page script holds the address of its own player patch (its global patch_url, or, in its versions from 2026, twitch.tv's localStorage key tns_internal_patch_url), auto-save loads that file, and only that file (an extension URL ending in src/patch_amazonworker.js), with importScripts in a small worker. It is code from another installed extension, never from the web. When that address is not an extension URL (TwitchNoSub 0.9.3 for Chrome imports its patch from jsDelivr), nothing is loaded: auto-save only tells the user to update TwitchNoSub.
 - No remote code, no eval, no analytics. Data stays in the browser (see the privacy policy).
+```
+
+### Release notes for version 3.3.0
+
+In Russian, Spanish and French: STORE_LISTING_TRANSLATED.md.
+
+```
+New:
+• The extension is now also in French, Russian and Spanish. It follows your browser's language.
+• Choose when saved audio is deleted: each part you've heard, a VOD once you've heard it all, or once you reach its end. And how long to wait first: from right away to 7 days. This replaces "Delete after I've watched it", which often deleted nothing. Pinned VODs are always kept.
+
+Fixed:
+• The counter's panel opens when you click it, and no longer closes while you read it.
+
+Changed:
+• The menu no longer opens as a full page.
 ```
 
 ### Release notes for version 3.2.0

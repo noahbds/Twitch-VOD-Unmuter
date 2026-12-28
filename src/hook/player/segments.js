@@ -20,6 +20,7 @@ import { notAhead } from '../recovery/player-position.js';
 import { isMiss, prettyQuality, SUFFIXES } from '../../common/twitch-files.js';
 import { probe } from '../recovery/request-limits.js';
 import { extractMp4Audio } from '../../media/mp4-read.js';
+import { isHeardOut } from '../recovery/heard-parts.js';
 import { spliceMp4Audio } from '../../media/mp4-write.js';
 import { adtsToMp4Audio } from '../../media/mp4-adts.js';
 
@@ -39,6 +40,7 @@ export const canSaveFetched = (seg) =>
   !!(
     savingOn(seg.job) &&
     !seg.job.saved.has(seg.num) &&
+    !isHeardOut(seg.job, seg) &&
     (saveMode() === 'whole' || (seg.job.position !== undefined && !seg.played && !notAhead(seg.job, seg)))
   );
 

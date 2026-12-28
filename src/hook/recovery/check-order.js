@@ -5,10 +5,11 @@ import { saveMode, settings } from '../base/hook-state.js';
 import { log, logGroup } from '../base/hook-log.js';
 import { vodInfo } from '../../common/saved-format.js';
 import { flushGone, loadGone } from '../saved-audio/deleted-files.js';
-import { listSaved, loadSavedNums, updateVodInfo } from '../saved-audio/saved-parts.js';
+import { listSaved, loadHeard, loadSavedNums, updateVodInfo } from '../saved-audio/saved-parts.js';
 import { describeChecks, resolveSegment, setResult, tryAudioFirst } from './sound-sources.js';
 import { isCurrent, jobs } from './recovery-state.js';
 import { soundSourceOf, sendResult, sendState, throttledProgress } from './ui-updates.js';
+import { isHeardOut } from './heard-parts.js';
 import { dropBehind, maybeSaveAll } from './save-parts.js';
 import { scheduleCompress } from './compress-requests.js';
 import { jobName, partName, partStretches } from '../base/log-names.js';
@@ -182,6 +183,7 @@ export async function checkMore(job, segs) {
 /**
  * - Furthest position reached in this VOD before ("Parts ahead of me"), and the
  *   size/date of audio already saved on disk for it.
+ * - What was heard of it before (heard-parts.js).
  * - Parts saved on this computer can be unmuted whatever Twitch still has:
  *   count them at once and don't ask Twitch about them. (Playing one still
  *   tries Twitch's original file first, see segments.js.)
@@ -193,6 +195,8 @@ export async function checkMore(job, segs) {
 export async function checkAll(job) {
   const started = Date.now();
   job.saved = await loadSavedNums(job.vodKey);
+  for (const [num, at] of await loadHeard(job.vodKey)) if (!job.heard.has(num)) job.heard.set(num, at);
+  for (const s of job.segs) if (!job.saved.has(s.num) && isHeardOut(job, s)) s.removedAfterWatch = 'watched';
   job.cachedGone = await loadGone(job);
   try {
     const info = (await listSaved(true)).find((v) => v.vod === job.vodKey);

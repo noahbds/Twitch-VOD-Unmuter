@@ -4,6 +4,8 @@ import { settings } from '../ui-state.js';
 import { PAGE_APPLY_BACKUP_SETTINGS, postToBridge } from '../../common/messages.js';
 import { mb } from '../../common/format.js';
 import { h } from '../../common/dom.js';
+import { dateLocale, languageUsed, t, tn } from '../../common/translate.js';
+import { shownError } from '../../common/stored-errors.js';
 import { isOwnPage } from './own-page.js';
 
 /** Whether this is the backup page. */
@@ -34,31 +36,33 @@ export async function renderBackupPage() {
     input[type=file] { color: #adadb8; max-width: 100%; }
   `,
   );
-  const dayText = (t) =>
-    t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '?';
+  const dayText = (time) =>
+    time ? new Date(time).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' }) : '?';
   const main = h('main');
   document.documentElement.replaceChildren(
     h('head', null, h('meta', { name: 'viewport', content: 'width=device-width, initial-scale=1' }), css),
     h('body', null, main),
   );
-  document.title = 'Back up saved audio · Twitch VOD Unmuter';
+  document.documentElement.lang = languageUsed();
+  document.title = t('Back up saved audio') + ' · Twitch VOD Unmuter';
 
   main.append(
-    h('h1', null, 'Back up saved audio'),
+    h('h1', null, t('Back up saved audio')),
     h(
       'p',
       { class: 'muted' },
-      'Saved audio is kept only in this browser. Download a backup file to keep it safe, ' +
-        'or to move it to another browser or computer and import it there.',
+      t(
+        'Saved audio is kept only in this browser. Download a backup file to keep it safe, or to move it to another browser or computer and import it there.',
+      ),
     ),
   );
   if (!store || !store.exportSaved) {
-    main.append(h('p', { class: 'bad' }, 'The extension is not running on this page. Reload it and try again.'));
+    main.append(h('p', { class: 'bad' }, t('The extension is not running on this page. Reload it and try again.')));
     return;
   }
 
   const exportBox = h('div', { class: 'card' });
-  main.append(h('h2', null, 'Export'), exportBox);
+  main.append(h('h2', null, t('Export')), exportBox);
   const exportStatus = h('span', { class: 'muted' });
   /** Draws the box. "&vod=<folder>" in the address, once or more: opened from the menu's Export, only those are ticked. */
   async function drawExport() {
@@ -75,17 +79,17 @@ export async function renderBackupPage() {
         onclick: () => {
           includeCfg = !includeCfg;
           cfgBtn.setAttribute('aria-pressed', String(includeCfg));
-          cfgBtn.textContent = (includeCfg ? '✓ ' : '+ ') + 'Include settings & auto-save channels';
+          cfgBtn.textContent = (includeCfg ? '✓ ' : '+ ') + t('Include settings & auto-save channels');
         },
       },
-      (includeCfg ? '✓ ' : '+ ') + 'Include settings & auto-save channels',
+      (includeCfg ? '✓ ' : '+ ') + t('Include settings & auto-save channels'),
     );
     if (!vods.length) {
       exportBox.append(
         h(
           'p',
           { class: 'muted' },
-          'No saved VOD audio yet. You can still export your settings and auto-save channels.',
+          t('No saved VOD audio yet. You can still export your settings and auto-save channels.'),
         ),
       );
     }
@@ -98,8 +102,8 @@ export async function renderBackupPage() {
         h(
           'div',
           { class: 'pick-bar' },
-          h('button', { type: 'button', class: 'quiet', onclick: setAll(true) }, 'Select all'),
-          h('button', { type: 'button', class: 'quiet', onclick: setAll(false) }, 'Select none'),
+          h('button', { type: 'button', class: 'quiet', onclick: setAll(true) }, t('Select all')),
+          h('button', { type: 'button', class: 'quiet', onclick: setAll(false) }, t('Select none')),
           cfgBtn,
         ),
       );
@@ -116,11 +120,11 @@ export async function renderBackupPage() {
           h(
             'span',
             null,
-            h('b', null, v.channel || 'Unknown channel'),
-            ` · streamed ${dayText(v.streamedAt)}`,
+            h('b', null, v.channel || t('Unknown channel')),
+            ' · ' + t('streamed {date}', { date: dayText(v.streamedAt) }),
             v.pinned ? ' · 📌' : '',
             v.title ? ` · ${v.title}` : '',
-            h('small', null, `${v.segments} segments · ${mb(v.bytes)}`),
+            h('small', null, `${tn(v.segments, '{n} segment', '{n} segments')} · ${mb(v.bytes)}`),
           ),
         ),
       );
@@ -138,22 +142,27 @@ export async function renderBackupPage() {
                 const picked = boxes.filter((b) => b.checked).map((b) => b.getAttribute('data-vod'));
                 const targetQuality = settings.saveQuality === 'original' ? 'high' : settings.saveQuality;
                 compressBtn.disabled = true;
-                exportStatus.textContent = 'Compressing lossless saves…';
+                exportStatus.textContent = t('Compressing lossless saves…');
                 try {
                   const res = await store.compressSaved(picked.length ? picked : null, targetQuality, (done, total) => {
-                    exportStatus.textContent = `Compressing… ${done} / ${total}`;
+                    exportStatus.textContent = t('Compressing… {done} / {total}', { done, total });
                   });
                   exportStatus.textContent = res.changed
-                    ? `Compressed ${res.changed} segment${res.changed === 1 ? '' : 's'}, freed ${mb(res.freed)}.`
-                    : 'Already compressed (nothing smaller to make).';
+                    ? tn(
+                        res.changed,
+                        'Compressed {n} segment, freed {size}.',
+                        'Compressed {n} segments, freed {size}.',
+                        { size: mb(res.freed) },
+                      )
+                    : t('Already compressed (nothing smaller to make).');
                   await drawExport();
                 } catch (e) {
-                  exportStatus.textContent = 'Compression failed: ' + ((e && e.message) || e);
+                  exportStatus.textContent = t('Compression failed: {why}', { why: (e && e.message) || e });
                 }
                 compressBtn.disabled = false;
               },
             },
-            'Compress lossless saves',
+            t('Compress lossless saves'),
           )
         : null;
     const button = h(
@@ -162,11 +171,11 @@ export async function renderBackupPage() {
         onclick: async () => {
           const picked = boxes.filter((b) => b.checked).map((b) => b.getAttribute('data-vod'));
           if (!picked.length && !includeCfg) {
-            exportStatus.textContent = 'Pick at least one VOD or include settings.';
+            exportStatus.textContent = t('Pick at least one VOD or include settings.');
             return;
           }
           button.disabled = true;
-          exportStatus.textContent = 'Preparing the file…';
+          exportStatus.textContent = t('Preparing the file…');
           try {
             let extra = null;
             if (includeCfg) {
@@ -186,23 +195,28 @@ export async function renderBackupPage() {
             a.remove();
             setTimeout(() => URL.revokeObjectURL(a.href), 60000);
             exportStatus.textContent =
-              `Downloaded: ${out.vods} VOD${out.vods === 1 ? '' : 's'}, ${out.segments} segments, ${mb(out.bytes)}` +
-              (extra ? ' (+ settings).' : '.');
+              t('Downloaded: {what}', {
+                what: [
+                  tn(out.vods, '{n} VOD', '{n} VODs'),
+                  tn(out.segments, '{n} segment', '{n} segments'),
+                  mb(out.bytes),
+                ].join(', '),
+              }) + (extra ? ` (+ ${t('settings')}).` : '.');
           } catch (e) {
-            exportStatus.textContent = 'Export failed: ' + ((e && e.message) || e);
+            exportStatus.textContent = t('Export failed: {why}', { why: shownError((e && e.message) || e) });
           }
           button.disabled = false;
         },
       },
-      'Download backup',
+      t('Download backup'),
     );
     exportBox.append(h('div', { class: 'actions' }, button, compressBtn, exportStatus));
   }
 
   const file = h('input', { type: 'file', accept: '.vodunmuter' });
-  const importInfo = h('p', { class: 'muted' }, 'Pick a .vodunmuter file made by Export.');
+  const importInfo = h('p', { class: 'muted' }, t('Pick a .vodunmuter file made by Export.'));
   let restoreCfg = false;
-  let restoreCfgLabel = 'Also restore settings';
+  let restoreCfgLabel = t('Also restore settings');
   const restoreConfigBtn = h(
     'button',
     {
@@ -219,10 +233,10 @@ export async function renderBackupPage() {
     '',
   );
   let loadedHead = null;
-  const importButton = h('button', { disabled: '' }, 'Import');
+  const importButton = h('button', { disabled: '' }, t('Import'));
   const importStatus = h('span', { class: 'muted' });
   main.append(
-    h('h2', null, 'Import'),
+    h('h2', null, t('Import')),
     h(
       'div',
       { class: 'card' },
@@ -232,8 +246,9 @@ export async function renderBackupPage() {
       h(
         'p',
         { class: 'muted' },
-        'Segments already saved in this browser are kept as they are. For the ' +
-          '"Keep saved audio" setting, imported VODs count as saved today.',
+        t(
+          'Segments already saved in this browser are kept as they are. For the "Keep for" setting, imported VODs count as saved today.',
+        ),
       ),
       h('div', { class: 'actions' }, importButton, importStatus),
     ),
@@ -250,15 +265,29 @@ export async function renderBackupPage() {
     try {
       const { head } = await store.readBackupHeader(f);
       loadedHead = head;
-      const names = [...new Set(head.vods.map((v) => v.channel || 'unknown'))].join(', ');
+      const names = [...new Set(head.vods.map((v) => v.channel || t('unknown')))].join(', ');
       const hasCfg = !!(head.settings || (Array.isArray(head.autoChannels) && head.autoChannels.length));
       importInfo.textContent =
-        (head.vods.length
-          ? `${head.vods.length} VOD${head.vods.length > 1 ? 's' : ''} (${names}), ${head.audio.length} segments, `
-          : 'No VOD audio, ') + `${mb(f.size)}. Exported ${dayText(head.exported)}.`;
+        [
+          ...(head.vods.length
+            ? [
+                `${tn(head.vods.length, '{n} VOD', '{n} VODs')} (${names})`,
+                tn(head.audio.length, '{n} segment', '{n} segments'),
+              ]
+            : [t('No VOD audio')]),
+          mb(f.size),
+        ].join(', ') +
+        '. ' +
+        t('Exported {date}.', { date: dayText(head.exported) });
       if (hasCfg) {
         const chCount = Array.isArray(head.autoChannels) ? head.autoChannels.length : 0;
-        restoreCfgLabel = `Also restore settings${chCount ? ` and ${chCount} auto-save channel${chCount === 1 ? '' : 's'}` : ''}`;
+        restoreCfgLabel = chCount
+          ? tn(
+              chCount,
+              'Also restore settings and {n} auto-save channel',
+              'Also restore settings and {n} auto-save channels',
+            )
+          : t('Also restore settings');
         restoreCfg = false;
         restoreConfigBtn.setAttribute('aria-pressed', 'false');
         restoreConfigBtn.textContent = '+ ' + restoreCfgLabel;
@@ -267,7 +296,7 @@ export async function renderBackupPage() {
       importButton.disabled = false;
     } catch (e) {
       importInfo.className = 'bad';
-      importInfo.textContent = (e && e.message) || String(e);
+      importInfo.textContent = shownError((e && e.message) || e);
     }
   });
   importButton.addEventListener('click', async () => {
@@ -277,7 +306,7 @@ export async function renderBackupPage() {
     file.disabled = true;
     try {
       const out = await store.importSaved(f, (done, total) => {
-        importStatus.textContent = `Importing… ${done} / ${total}`;
+        importStatus.textContent = t('Importing… {done} / {total}', { done, total });
       });
       const appliedCfg = !!(loadedHead && !restoreConfigBtn.hidden && restoreCfg);
       if (appliedCfg) {
@@ -288,16 +317,24 @@ export async function renderBackupPage() {
       }
       importStatus.className = out.storageFull ? 'bad' : 'ok';
       importStatus.textContent =
-        `Imported ${out.added} segments (${mb(out.bytes)}) for ${out.vods} VOD${out.vods === 1 ? '' : 's'}` +
-        (out.skipped ? `; ${out.skipped} were already here.` : '.') +
-        (appliedCfg ? ' Restored settings.' : '') +
+        t('Imported: {what}.', {
+          what: [
+            tn(out.added, '{n} segment', '{n} segments') + ` (${mb(out.bytes)})`,
+            tn(out.vods, '{n} VOD', '{n} VODs'),
+            out.skipped && tn(out.skipped, '{n} segment was already here', '{n} segments were already here'),
+          ]
+            .filter(Boolean)
+            .join(', '),
+        }) +
+        ' ' +
+        (appliedCfg ? t('Settings restored.') + ' ' : '') +
         (out.storageFull
-          ? ' Stopped early: browser storage for twitch.tv is full.'
-          : ' Open VODs pick it up right away.');
+          ? t('Stopped early: browser storage for twitch.tv is full.')
+          : t('Open VODs pick it up right away.'));
       drawExport();
     } catch (e) {
       importStatus.className = 'bad';
-      importStatus.textContent = 'Import failed: ' + ((e && e.message) || e);
+      importStatus.textContent = t('Import failed: {why}', { why: shownError((e && e.message) || e) });
     }
     file.disabled = false;
   });
