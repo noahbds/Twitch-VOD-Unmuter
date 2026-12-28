@@ -98,7 +98,7 @@ Optional, off by default: when the user turns on "Notifications" in the extensio
 ### Justification de l'autorisation alarms
 
 ```
-Runs the auto-save check every 20 minutes, only when the user has added channels to auto-save. While one of those channels is live and for 3 hours after its stream ends, it also asks Twitch's API every 2 minutes whether the VOD has been muted (every 30 seconds just after the end, and up to 12 hours for channels whose sound disappears fast), since Twitch mutes VODs minutes after a stream ends, and saves new muting at once. Twitch deletes the original audio of muted VOD parts, often within a day of the stream, so the extension must check periodically for new VODs of those channels and save their audio in time, even when the user doesn't open them. One more alarm deletes saved audio 30 seconds after the user deletes it in the menu, which leaves time to undo it.
+Every 20 minutes, checks the channels the user added to auto-save, and deletes saved audio the user has listened to, if they turned on "Delete saved audio" (it does nothing when neither is on). While one of those channels is live and for 3 hours after its stream ends, it also asks Twitch's API every 2 minutes whether the VOD has been muted (every 30 seconds just after the end, and up to 12 hours for channels whose sound disappears fast), and saves new muting at once. Twitch mutes VODs minutes after a stream ends and often deletes the original audio within a day, so the extension must check periodically to save it in time, even when the user doesn't open the VOD. One more alarm deletes saved audio 30 seconds after the user deletes it in the menu, which leaves time to undo it.
 ```
 
 ### Justification de l'autorisation d'accès à l'hôte

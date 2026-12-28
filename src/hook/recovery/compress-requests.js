@@ -162,15 +162,13 @@ export async function storageTight(bytes) {
   }
 }
 
-// Compresses the marked VODs (and `also`: a VOD key, marked or not), one at
-// a time. `onProgress({ done, total, vods, vod, vodDone, vodTotal })`: parts and
-// VODs, and the one it's at. A call during
-// another one runs after it. Resolves to the bytes freed.
+/** The last compression asked for: the next one waits for it. */
 let pendingRun = Promise.resolve(0);
 /**
  * Compresses the marked VODs (and `also`: a VOD key, marked or not), one at
- * a time. `onProgress({ done, total, vods })`: parts and VODs. A call during
- * another one runs after it. Resolves to the bytes freed.
+ * a time. `onProgress({ done, total, vods, vod, vodDone, vodTotal })`: parts and
+ * VODs, and the one it's at. A call during another one runs after it. Resolves
+ * to the bytes freed.
  */
 export function compressPending({ also, onProgress } = {}) {
   pendingRun = pendingRun.catch(() => 0).then(() => runPending(also, onProgress));

@@ -106,7 +106,6 @@ export function pickNextSegment(pool, position) {
  * VOD (even under 36 h old) short-circuits after the 24-segment spread sample
  * instead of sending thousands of 403 requests.
  * - Several checks of one job can wait at once (the main one, and a re-check).
- * - Several checks of one job can wait at once (the main one, and a re-check).
  */
 async function checkSegments(job, order, sample, report) {
   const sampleQueue = sample ? order.filter((s) => sample.has(s)) : [];
@@ -219,7 +218,6 @@ export async function recheckSaved(job, segs) {
 
 /**
  * New muted segments in a VOD that is still recording.
- * - Save the new ones too (or right after a save that is running now).
  * - Save the new ones too (or right after a save that is running now).
  */
 export async function checkMore(job, segs) {

@@ -62,18 +62,7 @@ export async function runsThisBuild(tab) {
   return false;
 }
 
-/**
- * A Twitch tab to work in: { tab, opened } (`opened`: it's our own), or
- * { noAccess: true } (Firefox: the extension isn't allowed on twitch.tv, so
- * no page of it would answer), or null (none open, and `open` is false).
- * `front`: prefer the tab the user is looking at (the menu); otherwise one
- * they aren't (auto-save).
- * `current`: only one whose page runs this build's code (auto-save), or our
- * own; { oldPage: true } when the open ones don't and `open` is false.
- * `fresh`: not one that is already open (dev version: they run older code).
- * One at a time: two requests at once (the menu and an auto-save run) would
- * each open a tab, and only one would be remembered (the other stayed open).
- */
+/** The last tab picked, or stray closed: the next one waits for it (queued). */
 let picking = Promise.resolve();
 /**
  * A Twitch tab to work in: { tab, opened } (`opened`: it's our own), or
@@ -83,6 +72,7 @@ let picking = Promise.resolve();
  * they aren't (auto-save).
  * `current`: only one whose page runs this build's code (auto-save), or our
  * own; { oldPage: true } when the open ones don't and `open` is false.
+ * `fresh`: not one that is already open (dev version: they run older code).
  * One at a time: two requests at once (the menu and an auto-save run) would
  * each open a tab, and only one would be remembered (the other stayed open).
  */

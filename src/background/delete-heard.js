@@ -89,8 +89,8 @@ async function deleteNow() {
   if (settings.deleteHeard === 'parts') due = vods.filter((v) => isDue(heardDeletion(v, settings)));
   else {
     const maybe = vods.filter((v) => {
-      const watch = watchOf(watched[v.vodId], recs[v.vodId]);
       if (!v.vodId) return false;
+      const watch = watchOf(watched[v.vodId], recs[v.vodId]);
       if (settings.deleteHeard === 'end' && watch && !watch.length)
         return !v.pinned && watch.at + waitMs(settings) <= now;
       return isDue(heardDeletion(v, settings, watch));

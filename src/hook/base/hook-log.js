@@ -56,7 +56,7 @@ const toDevLog = (where, level, text) => {
 /** Whether the dev version's log wants lines now. */
 const devWanted = () => !!(devSink.add && devSink.wanted && devSink.wanted());
 
-/** - no console */
+/** Writes a line to the console, and to the dev version's log. */
 export function log(level, ...args) {
   const where = typeof args[0] === 'string' && args[0].startsWith('@') ? args.shift().slice(1) : WHERE;
   const shown = level !== 'debug' || (typeof settings !== 'undefined' && settings.debug);

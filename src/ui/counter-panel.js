@@ -443,7 +443,7 @@ function savedSection() {
   const state = ui.state;
   const sv = state && state.save;
   if (!sv) return null;
-  /** - Auto-save leaves it alone once deleted, until you ask for it again. */
+  /** Auto-save leaves it alone once deleted, until you ask for it again. */
   const send = (type, extra) => (e) => {
     e.stopPropagation();
     if (ui.channel) ui.channel.postMessage(Object.assign({ type, vodKey: state.vodKey }, extra || {}));

@@ -304,7 +304,7 @@ export function renderWorkPage() {
     document.title = `${pct}% · ${t('Making saved audio smaller')} · VOD Unmuter`;
   }
 
-  /** - Never backwards (a VOD's parts are still being counted while it saves). */
+  /** Never backwards (a VOD's parts are still being counted while it saves). */
   function drawProgress() {
     let share = 0;
     for (const { parts, els } of active.values()) {

@@ -194,7 +194,7 @@ export async function deleteSavedSegments(vod, nums) {
   }
 }
 
-/** - After the write: another tab re-counting now sees the deletion. */
+/** After the write: another tab re-counting now sees the deletion. */
 export async function deleteSavedVods(vodList) {
   if (!vodList || !vodList.length) return;
   invalidateSavedTotal();

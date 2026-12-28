@@ -104,7 +104,7 @@ function stripSsaiFromGqlBody(rawReqBody) {
   return touched ? JSON.stringify(parsed) : rawReqBody;
 }
 
-/** - fall back to Twitch's response */
+/** The answer with a VOD's token: when it has ads put in by Twitch's servers, asks for one without. Else, or if that fails, as it was. */
 export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
   if (!res.ok || !rawReqBody || !/(?:videoPlaybackAccessToken|PlaybackAccessToken)/.test(rawReqBody)) return res;
   let info = null;

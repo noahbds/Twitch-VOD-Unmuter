@@ -11,7 +11,7 @@ const FAIR_SHARE = 0.5;
 /** "The end": the last 5%, at most 10 minutes (most people leave during the goodbyes). */
 const END_SHARE = 0.05,
   END_SECONDS = 600;
-/** "When I reach the end": this much of the end must play, so a click there by mistake doesn't count. */
+/** "Once I reach the end": this much of the end must play, so a click there by mistake doesn't count. */
 const END_PLAYED_SECONDS = 60;
 /** Two stretches this close are one. */
 const JOIN_SECONDS = 2;
@@ -39,7 +39,7 @@ export function watchedWhole(stretches, length) {
 }
 /**
  * Whether its end was reached, whatever was skipped before ("Delete saved
- * audio: when I reach the end"): a minute of the end played (half of it, when
+ * audio: once I reach the end"): a minute of the end played (half of it, when
  * shorter), or nearly all of the VOD.
  */
 export function reachedEnd(stretches, length) {

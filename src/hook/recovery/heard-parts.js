@@ -63,7 +63,7 @@ export const heardTimes = (job, segs) =>
     .map((s) => job.heard.get(s.num))
     .sort((a, b) => a - b);
 
-/** The player went from `from` to `to`: kept for "When I reach the end", which goes by this visit here. */
+/** The player went from `from` to `to`: kept for "Once I reach the end", which goes by this visit here. */
 export function notePlayed(job, from, to, now = Date.now()) {
   job.watch = { at: now, played: addPlayed((job.watch || {}).played, from, to) };
 }

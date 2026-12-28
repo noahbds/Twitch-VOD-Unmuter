@@ -1,6 +1,6 @@
 // Library (every bundle may use it): the texts in the viewer's language. The
 // code holds the English text, which is also its name in the lists of
-// translations (player-texts.js, menu-texts.js, shared-texts.js…); a text
+// translations (player-texts.js, page-texts.js, shared-texts.js…); a text
 // without one is shown in English. Logs and the diagnostic report stay English.
 
 /** The languages with translations. */

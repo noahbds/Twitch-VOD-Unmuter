@@ -47,7 +47,7 @@ const api = globalThis.browser || globalThis.chrome;
 
 /**
  * `noteWatching`: something needs to know what you watch (auto-save, "Delete
- * saved audio: when I reach the end"). `noteClosing`: or when you close a VOD.
+ * saved audio: once I reach the end"). `noteClosing`: or when you close a VOD.
  */
 let isDev = false,
   noteClosing = false,
@@ -61,7 +61,8 @@ function keepCopy(settings) {
 }
 /**
  * Sends the settings to the page (the defaults if storage can't be read),
- * and the viewer's languages. With the settings, for "Auto-save channels I follow", the list the background read last,
+ * and the viewer's languages. With the settings: for "Auto-save channels I
+ * follow", the list the background read last,
  * and the WebAssembly AAC encoder's address (store-worker/aac/aac-wasm.js):
  * the page can't know the extension's. In the dev version (a temporary or
  * unpacked install, noted by background.js), also that it is, and the Dev

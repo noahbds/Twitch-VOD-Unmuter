@@ -80,9 +80,9 @@ background/            background.js registers every listener; auto-save:
                        badge (run-results), streams that just ended
                        (stream-end-watch), followed channels, VODs left alone,
                        the menu's requests: saved audio (menu-requests),
-                       deletions with undo (delete-later) and of what you
-                       heard (delete-heard), VODs asked for
-                       (save-asked), recent activity (activity)
+                       deletions with undo (delete-later), and of what you
+                       heard (delete-heard), VODs asked for (save-asked),
+                       recent activity (activity)
 bridge/                bridge.js: settings to the page, the menu's requests and
                        auto-saves to the page, backup settings back
 hook/                  hook-core.js (page and worker), hook-page.js, hook-worker.js
@@ -160,12 +160,20 @@ The extension's pages can't read twitch.tv's storage. The menu asks a Twitch
 tab, through the background and `bridge.js`. With no Twitch tab open, the
 background opens its own (`background/work-tab.js`) and closes it after.
 
+*Delete saved audio* goes by what was heard. The hook notes each part played
+with its sound back in the VOD's saved record
+(`hook/recovery/heard-parts.js`), and `common/heard-parts.js` says what the
+settings delete and when. The background does it (`delete-heard.js`), a moment
+after a VOD is closed and every 20 minutes. A part's note outlives its audio,
+so it isn't saved again.
+
 The extension's own storage holds the rest:
 
 - `storage.sync`: the settings (`common/settings-defaults.js`) and the
   auto-save channels, with each one's own options (`channelRules`);
 - `storage.local`: auto-save's state, results, recent activity and followed
-  channels, and the deletions that can still be undone;
+  channels, a copy of the saved list, what you watched, and the deletions that
+  can still be undone;
 - `storage.session` (`storage.local` where a browser has none): short-lived
   state of the background and the menu's caches.
 

@@ -32,7 +32,7 @@ export const heardAll = (v) => v.segments > 0 && heardCount(v) >= v.segments * H
  * What the settings delete of a VOD, and when: { at, whole } or null (nothing:
  * off, pinned, or not heard). `whole`: all its audio, else the parts heard,
  * `at` being the first ones' time. `watch`: what was played of it
- * (background/leave-alone.js), for "When I reach the end".
+ * (background/leave-alone.js), for "Once I reach the end".
  */
 export function heardDeletion(v, settings, watch) {
   if (v.pinned) return null;

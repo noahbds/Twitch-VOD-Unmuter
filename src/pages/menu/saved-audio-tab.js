@@ -6,6 +6,7 @@
 import { h as el } from '../../common/dom.js';
 import { canEncodeAac } from '../../common/aac-config.js';
 import { VU_DELETE_LATER } from '../../common/messages.js';
+import { DEFAULTS } from '../../common/settings-defaults.js';
 import { t, tn } from '../../common/translate.js';
 import { $, api, askBackground, BACKUP_URL } from '../page-parts/background-request.js';
 import { confirmBox } from '../page-parts/confirm-box.js';
@@ -26,15 +27,9 @@ const PAGE = 100;
 const ORDER_KEY = 'vu-saved-order';
 /** The order until another one is chosen. */
 const DEFAULT_ORDER = 'channel';
-const SETTINGS = {
-  keepDays: 60,
-  maxStorageMB: 5000,
-  saveQuality: 'high',
-  saveAudio: true,
-  deleteHeard: 'never',
-  deleteHeardAfter: 1,
-  channelRules: {},
-};
+/** The settings this tab goes by. */
+const { keepDays, maxStorageMB, saveQuality, saveAudio, deleteHeard, deleteHeardAfter, channelRules } = DEFAULTS;
+const SETTINGS = { keepDays, maxStorageMB, saveQuality, saveAudio, deleteHeard, deleteHeardAfter, channelRules };
 const STORED = { savedCache: null, watchedVods: {}, pendingDelete: [], devInstall: false };
 /** What was read last. `list`: { vods, quota, cached?, at? }, { never } or { error, noAccess? }. */
 let settings = SETTINGS,

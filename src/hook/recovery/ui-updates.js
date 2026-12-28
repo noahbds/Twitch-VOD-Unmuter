@@ -58,8 +58,9 @@ export const countReasons = (segs) =>
   }, {});
 
 /**
- * - Ranges split where the color changes: restored / waiting / muted.
- * - `heard`: when its saved parts were heard (heard-parts.js).
+ * The muted parts as the UI shows them: neighbours together, split where the
+ * color changes (restored / waiting / muted). `heard`: when a range's saved
+ * parts were heard (heard-parts.js).
  */
 export function buildRanges(segs) {
   const ranges = [];
@@ -139,6 +140,7 @@ export function sendResult(job, checking) {
     else if (s.source.includes('/')) fromOther++;
   }
   if (isCurrent(job)) {
+    const heard = heardTimes(job, job.segs);
     post({
       type: checking ? 'checking' : 'result',
       key: job.key,
@@ -185,8 +187,8 @@ export function sendResult(job, checking) {
         aac: aacSupported,
         limitReached: !!job.limitReached,
         storageFull: !!job.storageFull,
-        heard: heardTimes(job, job.segs).length,
-        heardFirst: heardTimes(job, job.segs)[0] || null,
+        heard: heard.length,
+        heardFirst: heard[0] || null,
         deleteHeard: settings.deleteHeard,
         deleted: plannedDeletion(job),
         maxMB: Number(settings.maxStorageMB) || 0,
