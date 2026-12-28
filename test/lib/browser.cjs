@@ -50,6 +50,8 @@ async function launch(opts = {}) {
         headless: false,
         ignoreDefaultArgs: ['--disable-extensions'],
         viewport: { width: 1280, height: 800 },
+        // The extension follows the browser's language: the suites look for its English texts.
+        locale: 'en-US',
         acceptDownloads: true,
         args: [
           '--headless=new',
