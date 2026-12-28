@@ -29,7 +29,7 @@ node run.cjs --quick              # main tests (about 4 min)
 node run.cjs                      # everything, Chromium + Firefox (about 15 min)
 node run.cjs two-tabs backup      # only some tests
 node run.cjs --no-firefox         # Chromium only
-node store-screenshots.cjs [VOD id]  # retakes assets/art/screenshots/screenshot-1…5.png (build first; --menu: only the menu ones)
+node store-screenshots.cjs [VOD id]  # retakes assets/art/screenshots/ in every language (build first; --menu: only the menu ones; --langs=fr,ru)
 ```
 
 Known: `live-checking` fails (it also fails on 1.7).
