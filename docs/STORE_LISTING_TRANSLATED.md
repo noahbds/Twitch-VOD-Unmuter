@@ -10,10 +10,15 @@ that, the extension itself is only in English.
 - **Chrome Web Store:** in *Store listing*, choose the language, then paste the
   description. The short summary is not typed there: it comes from the package
   (`src/_locales/<language>/messages.json`).
+  Then, under *Screenshots*, add that language's own: `assets/art/store/store-1280x800.png`
+  first, then four of the five in `assets/art/screenshots/fr/`, `es/` or `ru/`
+  (same names and order as the English ones). The logo and the promotional
+  images only show the name: they stay the same.
 - **Firefox Add-ons:** in *Edit Product Page*, choose the language, then paste
   the summary and the description. Keep the name "Twitch VOD Unmuter".
+  Its screenshots are the same for every language: keep the English ones.
 
-The rest (images, links, privacy answers, notes to reviewers) stays as it is in
+The rest (links, privacy answers, notes to reviewers) stays as it is in
 STORE_LISTING.md.
 
 ---

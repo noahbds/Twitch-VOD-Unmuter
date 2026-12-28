@@ -126,7 +126,7 @@ export const TEXTS = {
   'All {n} parts saved': {
     es: ['{n} de {n} parte guardada', 'Las {n} partes guardadas'],
     fr: ['{n} partie sur {n} sauvegardée', 'Les {n} parties sauvegardées'],
-    ru: ['Сохранена вся {n} часть', 'Сохранены все {n} части', 'Сохранены все {n} частей'],
+    ru: ['Сохранена {n} часть из {n}', 'Сохранены все {n} части', 'Сохранены все {n} частей'],
   },
   'storage full': { es: 'almacenamiento lleno', fr: 'stockage plein', ru: 'хранилище заполнено' },
   'Saving…': { es: 'Guardando…', fr: 'Sauvegarde…', ru: 'Сохранение…' },

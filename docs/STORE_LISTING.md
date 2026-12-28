@@ -66,6 +66,9 @@ Everything stays in your browser. No account, no server, no analytics, no tracki
 | Petite image promotionnelle (440×280) | `assets/art/store/store-440x280.png` |
 | Bannière extra large (1400×560, optional) | `assets/art/store/store-1400x560.png` |
 
+The screenshots in French, Spanish and Russian are in `assets/art/screenshots/fr/`,
+`es/` and `ru/`: see [STORE_LISTING_TRANSLATED.md](STORE_LISTING_TRANSLATED.md).
+
 ### URLs
 
 - **URL de la page d'accueil:** `https://github.com/noahbds/vod-unmuter-extension`
