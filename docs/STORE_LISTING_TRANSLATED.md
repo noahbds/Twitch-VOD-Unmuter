@@ -64,11 +64,11 @@ Twitch удаляет оригинальный звук заглушённых �
 Twitch отдаёт оригинальный звук только сайту www.twitch.tv. Счётчик предложит открыть запись там.
 
 Что-то не так?
-В меню расширения есть строка состояния и кнопка «Скопировать отчёт»: вставьте отчёт в issue на GitHub.
+Нажмите «Сообщить о проблеме» в панели счётчика или на вкладке «Справка» в меню расширения. Откроется issue на GitHub с уже заполненными техническими данными: проверьте его и отправьте. На вкладке «Справка» есть и строка состояния.
 
 КОНФИДЕНЦИАЛЬНОСТЬ
 
-Всё остаётся в вашем браузере. Без аккаунта, без сервера, без аналитики, без слежки. Расширение обращается только к Twitch. Политика конфиденциальности (на английском): https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
+Всё остаётся в вашем браузере. Без аккаунта, без сервера, без аналитики, без слежки. Расширение обращается только к Twitch. «Сообщить о проблеме» открывает GitHub, только когда вы нажимаете эту кнопку. Политика конфиденциальности (на английском): https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
 ```
 
 ## Russian: Firefox summary (250 characters max)
@@ -103,7 +103,7 @@ Twitch отдаёт оригинальный звук только сайту ww
 * Во встроенных плеерах и на мобильном сайте вернуть звук нельзя: Twitch отдаёт оригинальный звук только сайту www.twitch.tv.
 * Расширение не связано с Twitch и не одобрено им.
 
-**Конфиденциальность:** всё остаётся в вашем браузере. Без аккаунта, без сервера, без аналитики, без слежки. Расширение обращается только к Twitch.
+**Конфиденциальность:** всё остаётся в вашем браузере. Без аккаунта, без сервера, без аналитики, без слежки. Расширение обращается только к Twitch. «Сообщить о проблеме» открывает GitHub, только когда вы нажимаете эту кнопку.
 ```
 
 ## Russian: release notes for version 3.3.1
@@ -171,11 +171,11 @@ Sí, si has iniciado sesión en Twitch con una cuenta suscrita.
 Twitch solo da el sonido original a www.twitch.tv. El contador te ofrece abrir el VOD allí.
 
 ¿Algo va mal?
-El menú de la extensión muestra una línea de estado y tiene un botón «Copiar informe» para pegarlo en una incidencia de GitHub.
+Haz clic en «Informar de un problema», en el panel del contador o en la pestaña Ayuda del menú de la extensión. Abre una incidencia de GitHub con los datos técnicos ya rellenados: la revisas y la envías. La pestaña Ayuda también muestra una línea de estado.
 
 PRIVACIDAD
 
-Todo se queda en tu navegador. Sin cuenta, sin servidor, sin analíticas, sin rastreo. La extensión solo se comunica con Twitch. Política de privacidad (en inglés): https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
+Todo se queda en tu navegador. Sin cuenta, sin servidor, sin analíticas, sin rastreo. La extensión solo se comunica con Twitch. «Informar de un problema» abre GitHub, solo cuando haces clic. Política de privacidad (en inglés): https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
 ```
 
 ## Spanish: Firefox summary (250 characters max)
@@ -210,7 +210,7 @@ Recupera el sonido de las partes silenciadas de los VOD de Twitch mientras exist
 * En los reproductores insertados y en el sitio móvil no se puede recuperar el sonido: Twitch solo da el audio original a www.twitch.tv.
 * No está afiliada a Twitch ni cuenta con su respaldo.
 
-**Privacidad:** todo se queda en tu navegador. Sin cuenta, sin servidor, sin analíticas, sin rastreo. La extensión solo se comunica con Twitch.
+**Privacidad:** todo se queda en tu navegador. Sin cuenta, sin servidor, sin analíticas, sin rastreo. La extensión solo se comunica con Twitch. «Informar de un problema» abre GitHub, solo cuando haces clic.
 ```
 
 ## Spanish: release notes for version 3.3.1
@@ -278,11 +278,11 @@ Pourquoi ne fonctionne-t-elle pas dans les lecteurs intégrés ou sur le site mo
 Twitch ne donne le son d'origine qu'à www.twitch.tv. Le compteur propose d'y ouvrir la VOD.
 
 Un souci ?
-Le menu de l'extension affiche une ligne d'état et a un bouton « Copier le rapport », à coller dans un ticket GitHub.
+Cliquez sur « Signaler un problème », dans le panneau du compteur ou dans l'onglet Aide du menu de l'extension. Un ticket GitHub s'ouvre avec les détails techniques déjà remplis : relisez-le, puis envoyez-le. L'onglet Aide affiche aussi une ligne d'état.
 
 CONFIDENTIALITÉ
 
-Tout reste dans votre navigateur. Pas de compte, pas de serveur, pas de statistiques, pas de pistage. L'extension ne communique qu'avec Twitch. Politique de confidentialité (en anglais) : https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
+Tout reste dans votre navigateur. Pas de compte, pas de serveur, pas de statistiques, pas de pistage. L'extension ne communique qu'avec Twitch. « Signaler un problème » ouvre GitHub, seulement quand vous cliquez dessus. Politique de confidentialité (en anglais) : https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
 ```
 
 ## French: Firefox summary (250 characters max)
@@ -317,7 +317,7 @@ Rétablit le son des parties muettes des VOD Twitch tant que l'audio d'origine e
 * Le son ne peut pas être rétabli dans les lecteurs intégrés ni sur le site mobile : Twitch ne donne le son d'origine qu'à www.twitch.tv.
 * Ni affiliée à Twitch ni approuvée par Twitch.
 
-**Confidentialité :** tout reste dans votre navigateur. Pas de compte, pas de serveur, pas de statistiques, pas de pistage. L'extension ne communique qu'avec Twitch.
+**Confidentialité :** tout reste dans votre navigateur. Pas de compte, pas de serveur, pas de statistiques, pas de pistage. L'extension ne communique qu'avec Twitch. « Signaler un problème » ouvre GitHub, seulement quand vous cliquez dessus.
 ```
 
 ## French: release notes for version 3.3.1

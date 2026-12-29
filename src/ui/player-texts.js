@@ -248,7 +248,7 @@ export const TEXTS = {
     fr: 'Copie impossible (voir la console)',
     ru: 'Не удалось скопировать (см. консоль)',
   },
-  'Opens a public GitHub issue with the technical details filled in. Nothing is sent until you submit it.': {
+  'Opens a public GitHub issue with the technical details filled in. Nothing is published until you submit it.': {
     es: 'Abre una incidencia pública de GitHub con los datos técnicos ya rellenados. No se publica nada hasta que la envíes.',
     fr: "Ouvre un ticket GitHub public avec les détails techniques déjà remplis. Rien n'est publié tant que vous ne l'envoyez pas.",
     ru: 'Открывает публичный issue на GitHub с уже заполненными техническими данными. Ничего не публикуется, пока вы его не отправите.',
