@@ -29,6 +29,7 @@ export function browserName(uaString) {
   return `${name} ${m ? m[1].split('.')[0] : '?'} (${os})`;
 }
 
+/** `line`, shortened when it is longer than MAX_LINE. */
 const cut = (line) => (line.length > MAX_LINE ? line.slice(0, MAX_LINE) + '…' : line);
 
 /** The report's two parts: what it says first, and its log. */
