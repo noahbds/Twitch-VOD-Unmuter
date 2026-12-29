@@ -10,6 +10,8 @@
     are left out, except those of failed saves.
   - The report also says what the video is doing (stopped, waiting, no picture),
     for black screens.
+  - In the player, the button stays at the bottom of the counter's panel, in view
+    while the rest scrolls.
 - **New issue forms on GitHub**, for problems, ideas and questions, with links
   to the common answers first.
 
