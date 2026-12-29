@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.3.1 (in progress: not released yet)
+## 3.3.1 (2026-12-29)
 
 - **Fixed: a VOD could stay on a black screen, loading for ever**, when Twitch
   puts ads in it and didn't answer the extension's request for the playlist

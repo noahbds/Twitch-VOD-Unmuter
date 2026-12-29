@@ -205,6 +205,16 @@ Why some code looks unusual:
 - No remote code, no eval, no analytics. Data stays in the browser (see the privacy policy).
 ```
 
+### Release notes for version 3.3.1
+
+In Russian, Spanish and French: STORE_LISTING_TRANSLATED.md.
+
+```
+Fixed:
+• Some VODs could stay on a black screen, loading, when Twitch didn't answer one of the extension's requests. The video now starts after a few seconds.
+• Searching for a muted part's sound can no longer hold up the video for long: after 15 seconds at most, the part plays muted.
+```
+
 ### Release notes for version 3.3.0
 
 In Russian, Spanish and French: STORE_LISTING_TRANSLATED.md.

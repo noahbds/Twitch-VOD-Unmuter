@@ -106,6 +106,14 @@ Twitch отдаёт оригинальный звук только сайту ww
 **Конфиденциальность:** всё остаётся в вашем браузере. Без аккаунта, без сервера, без аналитики, без слежки. Расширение обращается только к Twitch.
 ```
 
+## Russian: release notes for version 3.3.1
+
+```
+Исправлено:
+• Некоторые записи могли зависать на чёрном экране с загрузкой, если Twitch не отвечал на один из запросов расширения. Теперь видео запускается через несколько секунд.
+• Поиск звука заглушённой части больше не задерживает видео надолго: не позже чем через 15 секунд часть воспроизводится без звука.
+```
+
 ## Russian: release notes for version 3.3.0
 
 ```
@@ -205,6 +213,14 @@ Recupera el sonido de las partes silenciadas de los VOD de Twitch mientras exist
 **Privacidad:** todo se queda en tu navegador. Sin cuenta, sin servidor, sin analíticas, sin rastreo. La extensión solo se comunica con Twitch.
 ```
 
+## Spanish: release notes for version 3.3.1
+
+```
+Corregido:
+• Algunos VOD podían quedarse en una pantalla negra, cargando, cuando Twitch no respondía a una de las solicitudes de la extensión. Ahora el vídeo empieza al cabo de unos segundos.
+• La búsqueda del sonido de una parte silenciada ya no puede retener el vídeo mucho tiempo: tras 15 segundos como máximo, la parte se reproduce en silencio.
+```
+
 ## Spanish: release notes for version 3.3.0
 
 ```
@@ -302,6 +318,14 @@ Rétablit le son des parties muettes des VOD Twitch tant que l'audio d'origine e
 * Ni affiliée à Twitch ni approuvée par Twitch.
 
 **Confidentialité :** tout reste dans votre navigateur. Pas de compte, pas de serveur, pas de statistiques, pas de pistage. L'extension ne communique qu'avec Twitch.
+```
+
+## French: release notes for version 3.3.1
+
+```
+Corrigé :
+• Certaines VOD pouvaient rester sur un écran noir, en chargement, quand Twitch ne répondait pas à une requête de l'extension. La vidéo démarre maintenant au bout de quelques secondes.
+• La recherche du son d'une partie muette ne peut plus bloquer la vidéo longtemps : après 15 secondes au maximum, la partie est lue sans son.
 ```
 
 ## French: release notes for version 3.3.0
