@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.3.2 (in progress: not released yet)
+## 3.3.2 (2026-12-29)
 
 - **New: *Report a problem* does the work for you.** In the menu's *Help* tab
   and in the counter's panel, it opens a GitHub issue with the version, browser,
