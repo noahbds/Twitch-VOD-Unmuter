@@ -14,6 +14,8 @@ after Twitch deletes it.
 - 🟢 **Green seek bar** and a **counter next to the ⚙️ button**, with details
   on where each part's sound comes from
 
+Twitch VOD Unmuter is not affiliated with or endorsed by Twitch.
+
 ---
 
 ## Contents
@@ -30,12 +32,17 @@ after Twitch deletes it.
 - [Languages](#languages)
 - [Troubleshooting](#troubleshooting)
 - [Project files](#project-files)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
 ## Install
 
-Firefox: each [release](https://github.com/noahbds/vod-unmuter-extension/releases/latest)
+- **Chrome, Edge, Brave, Opera:** [Chrome Web Store](https://chromewebstore.google.com/detail/twitch-vod-unmuter/gfokohhooleebfblcdenhhiilinbiiog)
+- **Firefox:** [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/twitch-vod-unmuter/)
+
+Also for Firefox: each [release](https://github.com/noahbds/vod-unmuter-extension/releases/latest)
 has an `.xpi` signed by Mozilla; open it in Firefox to install it.
 
 To build it yourself (needs [Node.js](https://nodejs.org) 22 or newer):
@@ -90,7 +97,7 @@ npm run dev:chrome      # same in Chrome
 npm run watch           # rebuild dist/ on every change, without opening a browser
 npm run build           # build dist/ (node tools/build.mjs --help: options)
 npm run lint            # build, then Mozilla's add-on linter on dist/firefox, then ESLint
-npm test                # the unit tests, if you have test/ (it is not in the repository)
+npm test                # the unit tests, if you have test/ (it is not on main)
 npm run lint:comments   # the comment rules (tools/check-comments.mjs, two ESLint rules)
 npm run check           # lint, the comment rules and the tests: run before a commit
 ```
@@ -100,7 +107,7 @@ the extension once `dist/` changes; reload the Twitch tab to get the new
 page scripts. Settings for web-ext are in `web-ext-config.mjs`.
 GitHub Actions builds and lints every push to `main` and every pull request
 (`.github/workflows/build.yml`) and keeps the zips as a download. Tests
-run locally only: `test/` is not in the repository.
+run locally only: `test/` is not on `main`.
 
 ### Releasing
 
@@ -668,3 +675,19 @@ extension. Firefox: `about:debugging`, *This Firefox*, then *Inspect*.
 How the code is organised (where each part runs, the folders, how the parts
 talk, the build and the rules for the code) is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## Contributing
+
+Bug reports, ideas, translations and code are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md). For a security problem, see
+[SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). The audio encoder shipped with the extension has its own
+licenses: MPL-2.0, and LGPL-2.1 for FFmpeg (in `licenses/aac-encoder/` of each
+build).
+
+Twitch is a trademark of Twitch Interactive, Inc.
