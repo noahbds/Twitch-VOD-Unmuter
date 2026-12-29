@@ -150,14 +150,10 @@ export function renderBadge() {
           'div',
           { class: 'vu-panel-inner' },
           h('div', { class: 'vu-verdict-line vu-warn' }, unreachableMessage(playerResponding)),
-          h(
-            'div',
-            { style: 'display:flex;gap:14px;margin-top:8px' },
+          panelFoot(
             playerResponding
               ? null
               : h('button', { class: 'vu-link', onclick: () => location.reload() }, t('Reload the page')),
-            reportButton(),
-            settingsButton(),
           ),
         ),
       ),
@@ -213,6 +209,7 @@ export function renderBadge() {
                 ),
           ),
           h('button', { class: 'vu-link', onclick: open }, t('Open on twitch.tv ↗')),
+          panelFoot(),
         ),
       ),
     );
@@ -395,7 +392,7 @@ export function renderBadge() {
           t('Hover a red part of the seek bar to see why it is still muted.'),
         )
       : null,
-    h('div', { style: 'display:flex;gap:14px;margin-top:8px' }, reportButton(), settingsButton()),
+    panelFoot(),
   );
 
   if (button === prevBtn && prevPanel) {
@@ -414,6 +411,11 @@ export function renderBadge() {
     ui.badge.replaceChildren(button, panel);
   }
   if (prevScroll) inner.scrollTop = prevScroll;
+}
+
+/** The panel's last line (after `first`, if any): it stays in view while the rest scrolls. */
+function panelFoot(first) {
+  return h('div', { class: 'vu-foot' }, first, reportButton(), settingsButton());
 }
 
 /** Opens the extension's menu on its Settings tab (background/open-menu.js). */

@@ -54,8 +54,13 @@ export const UI_CSS = `
     box-sizing: border-box; font-weight: 500; line-height: 1.4; cursor: default;
     width: 320px; max-width: calc(100vw - 24px); max-height: var(--vu-max-panel-h, 340px); overflow-y: auto;
     background: rgba(14, 14, 16, 0.96); border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    border-radius: 10px; padding: 12px 14px 0; box-shadow: 0 6px 24px rgba(0,0,0,.5);
   }
+  .vu-foot {
+    position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 14px;
+    margin: 10px -14px 0; padding: 8px 14px 10px; background: #0e0e10; border-top: 1px solid rgba(255,255,255,.1);
+  }
+  .vu-foot .vu-link { margin-top: 0; }
   .vu-stats { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin-bottom: 8px; align-items: baseline; }
   .vu-stats span:nth-child(odd) { color: #adadb8; }
   .vu-stats span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; justify-self: end; }
