@@ -50,11 +50,11 @@ Why doesn't it work on embedded players or the mobile site?
 Twitch only gives the original sound to www.twitch.tv. The counter offers to open the VOD there.
 
 Something is wrong?
-The extension's menu shows a status line and has a "Copy report" button to paste in a GitHub issue.
+Click "Report a problem", in the counter's panel or in the Help tab of the extension's menu. It opens a GitHub issue with the technical details filled in: you read it, then submit it. The Help tab also shows a status line.
 
 PRIVACY
 
-Everything stays in your browser. No account, no server, no analytics, no tracking. The extension only talks to Twitch. Privacy policy: https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
+Everything stays in your browser. No account, no server, no analytics, no tracking. The extension only talks to Twitch. "Report a problem" opens GitHub, only when you click it. Privacy policy: https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
 ```
 
 ### Images
@@ -170,7 +170,7 @@ Restores the sound in muted parts of Twitch VODs, using Twitch's original audio 
 * Embedded players and the mobile site can't be unmuted: Twitch only gives the original sound to www.twitch.tv.
 * Not affiliated with or endorsed by Twitch.
 
-**Privacy:** everything stays in your browser. No account, no server, no analytics, no tracking. The extension only talks to Twitch.
+**Privacy:** everything stays in your browser. No account, no server, no analytics, no tracking. The extension only talks to Twitch. "Report a problem" opens GitHub, only when you click it.
 ```
 
 ### Other fields
@@ -203,6 +203,16 @@ Why some code looks unusual:
 - Saved audio lives in twitch.tv's IndexedDB (so it survives removing the extension). The page script starts a small worker from a Blob (src/store-worker/store-worker.js, bundled into hook.js as a string) that owns that database and re-encodes saved audio to AAC with WebCodecs (in Firefox, which can't encode AAC, with the WebAssembly encoder above, which this worker starts as a worker of its own from aac-encoder.js), so neither the page nor Twitch's video player worker is slowed down by it. The page talks to it over a MessageChannel.
 - Optional compatibility with the TwitchNoSub extension (subscriber-only VODs): if TwitchNoSub's page script holds the address of its own player patch (its global patch_url, or, in its versions from 2026, twitch.tv's localStorage key tns_internal_patch_url), auto-save loads that file, and only that file (an extension URL ending in src/patch_amazonworker.js), with importScripts in a small worker. It is code from another installed extension, never from the web. When that address is not an extension URL (TwitchNoSub 0.9.3 for Chrome imports its patch from jsDelivr), nothing is loaded: auto-save only tells the user to update TwitchNoSub.
 - No remote code, no eval, no analytics. Data stays in the browser (see the privacy policy).
+```
+
+### Release notes for version 3.3.2
+
+In English only.
+
+```
+New:
+• "Report a problem", in the counter's panel and in the Help tab of the menu: opens a GitHub issue with the version, browser, VOD and technical details already filled in. Say what happens, read it, submit it. Nothing is published before that. You need a GitHub account.
+• "Suggest an idea", in the Help tab.
 ```
 
 ### Release notes for version 3.3.1

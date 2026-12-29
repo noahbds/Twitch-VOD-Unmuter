@@ -6,8 +6,8 @@
   and in the counter's panel, it opens a GitHub issue with the version, browser,
   VOD and diagnostic report already filled in: say what happens, read it,
   submit. Before, you had to copy the report, find the page and paste it.
-  - Nothing is published until you submit it, and the channels you auto-save
-    are left out, except those of failed saves.
+  - Nothing is published until you submit it, and the other channels and VODs
+    you watch or auto-save aren't named, except those of failed saves.
   - The report also says what the video is doing (stopped, waiting, no picture),
     for black screens.
   - In the player, the button stays at the bottom of the counter's panel, in view

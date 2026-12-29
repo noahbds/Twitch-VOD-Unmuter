@@ -126,31 +126,42 @@ async function copyText(text) {
   return ok;
 }
 
+/** What the report button says for now, and the button last drawn: the panel is redrawn while it speaks. */
+const reporting = { text: '', button: null, timer: 0 };
+
+/** Makes the report button say `text`, for `ms` if given; '' is its own label again. */
+function sayOnReportButton(text, ms) {
+  clearTimeout(reporting.timer);
+  reporting.text = text;
+  if (reporting.button) reporting.button.textContent = text || t('Report a problem ↗');
+  if (ms) reporting.timer = setTimeout(() => sayOnReportButton(''), ms);
+}
+
 /**
  * The "Report a problem" button: opens a GitHub issue with the report filled in.
  * When the browser doesn't open it, the report is copied instead (or written in
  * the console when copying is refused too).
  */
 export function reportButton() {
-  const b = h(
+  reporting.button = h(
     'button',
     {
       class: 'vu-link',
       title: t(
-        'Opens a public GitHub issue with the technical details filled in. Nothing is sent until you submit it.',
+        'Opens a public GitHub issue with the technical details filled in. Nothing is published until you submit it.',
       ),
       onclick: async (e) => {
         e.stopPropagation();
-        b.textContent = t('Preparing…');
+        sayOnReportButton(t('Preparing…'));
         const { text } = await buildDiag();
         const tab = window.open(issueUrl(text), '_blank');
         if (tab) {
           tab.opener = null;
-          b.textContent = t('Report a problem ↗');
+          sayOnReportButton('');
           return;
         }
         const copied = await copyText(text);
-        b.textContent = copied ? t('Copied ✓ paste it in a GitHub issue') : t("Couldn't copy (see console)");
+        sayOnReportButton(copied ? t('Copied ✓ paste it in a GitHub issue') : t("Couldn't copy (see console)"), 8000);
         if (!copied)
           console.log(
             '[VOD Unmuter] · page: the browser refused to open GitHub and to copy the diagnostic report; here it is, to copy by hand:\n\n' +
@@ -158,7 +169,7 @@ export function reportButton() {
           );
       },
     },
-    t('Report a problem ↗'),
+    reporting.text || t('Report a problem ↗'),
   );
-  return b;
+  return reporting.button;
 }
