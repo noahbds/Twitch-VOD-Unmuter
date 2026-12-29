@@ -3,7 +3,7 @@
 ## Reporting a security problem
 
 Please don't open a public issue. Use
-[GitHub's private report](https://github.com/noahbds/vod-unmuter-extension/security/advisories/new)
+[GitHub's private report](https://github.com/noahbds/Twitch-VOD-Unmuter/security/advisories/new)
 instead: only the maintainer can read it. You need a GitHub account.
 
 Say what the problem is, how to reproduce it, and which version and browser you

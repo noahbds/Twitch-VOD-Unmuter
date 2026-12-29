@@ -54,7 +54,7 @@ The extension's menu shows a status line and has a "Copy report" button to paste
 
 PRIVACY
 
-Everything stays in your browser. No account, no server, no analytics, no tracking. The extension only talks to Twitch. Privacy policy: https://github.com/noahbds/vod-unmuter-extension/blob/main/PRIVACY.md
+Everything stays in your browser. No account, no server, no analytics, no tracking. The extension only talks to Twitch. Privacy policy: https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
 ```
 
 ### Images
@@ -71,8 +71,8 @@ The screenshots in French, Spanish and Russian are in `assets/art/screenshots/fr
 
 ### URLs
 
-- **URL de la page d'accueil:** `https://github.com/noahbds/vod-unmuter-extension`
-- **URL de l'assistance:** `https://github.com/noahbds/vod-unmuter-extension/issues`
+- **URL de la page d'accueil:** `https://github.com/noahbds/Twitch-VOD-Unmuter`
+- **URL de l'assistance:** `https://github.com/noahbds/Twitch-VOD-Unmuter/issues`
 
 **Contenu réservé aux adultes:** leave unchecked.
 
@@ -129,7 +129,7 @@ Tick all three certifications ("Je ne vends ni ne transfère…", "Je n'utilise 
 ### Règles de confidentialité (privacy policy URL)
 
 ```
-https://github.com/noahbds/vod-unmuter-extension/blob/main/PRIVACY.md
+https://github.com/noahbds/Twitch-VOD-Unmuter/blob/main/PRIVACY.md
 ```
 
 This only works once `PRIVACY.md` is pushed to GitHub and the repository is public.
@@ -181,14 +181,14 @@ Restores the sound in muted parts of Twitch VODs, using Twitch's original audio 
 | Nécessite un paiement… ? | No |
 | Catégories (up to 3) | **Photos, musique et vidéos** · **Jeux et divertissements** |
 | E-mail d'assistance | Optional: leave empty, or an address you want to make public |
-| Site d'assistance | `https://github.com/noahbds/vod-unmuter-extension/issues` |
+| Site d'assistance | `https://github.com/noahbds/Twitch-VOD-Unmuter/issues` |
 | Licence | **Licence MIT** (same as the `LICENSE` file) |
 | Ce module a une politique de confidentialité ? | Yes: paste the content of `PRIVACY.md` |
 
 ### Notes aux testeurs (reviewer notes)
 
 ```
-Every script is bundled with esbuild (unminified, names kept; comments are removed) from the ES modules under src/: hook.js (entry src/hook/hook-page.js), ui.js (src/ui/ui.js), background.js (src/background/background.js), bridge.js (src/bridge/bridge.js), pages/menu/menu.js and pages/welcome/welcome.js (src/pages/). HTML, CSS, icons and LICENSE are copied as they are. One third-party file is copied unchanged from npm: aac-encoder.js is node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.worker.js (version 1.66.8, pinned in package-lock.json; source: https://github.com/Vanilagy/mediabunny/tree/main/packages/aac-encoder). It's FFmpeg's AAC encoder built to WebAssembly (MPL-2.0; FFmpeg LGPL-2.1, licenses in licenses/aac-encoder/), used only to compress saved audio, because Firefox's WebCodecs has no AAC encoder. It's web-accessible for www.twitch.tv only: the extension's storage worker on twitch.tv fetches it and runs it in a worker of its own. The source code is attached (twitch-vod-unmuter-source-<version>.zip). To rebuild with Node 22+: npm ci && npm run build, which gives the same files in dist/firefox. Source repository: https://github.com/noahbds/vod-unmuter-extension
+Every script is bundled with esbuild (unminified, names kept; comments are removed) from the ES modules under src/: hook.js (entry src/hook/hook-page.js), ui.js (src/ui/ui.js), background.js (src/background/background.js), bridge.js (src/bridge/bridge.js), pages/menu/menu.js and pages/welcome/welcome.js (src/pages/). HTML, CSS, icons and LICENSE are copied as they are. One third-party file is copied unchanged from npm: aac-encoder.js is node_modules/@mediabunny/aac-encoder/dist/bundles/mediabunny-aac-encoder.worker.js (version 1.66.8, pinned in package-lock.json; source: https://github.com/Vanilagy/mediabunny/tree/main/packages/aac-encoder). It's FFmpeg's AAC encoder built to WebAssembly (MPL-2.0; FFmpeg LGPL-2.1, licenses in licenses/aac-encoder/), used only to compress saved audio, because Firefox's WebCodecs has no AAC encoder. It's web-accessible for www.twitch.tv only: the extension's storage worker on twitch.tv fetches it and runs it in a worker of its own. The source code is attached (twitch-vod-unmuter-source-<version>.zip). To rebuild with Node 22+: npm ci && npm run build, which gives the same files in dist/firefox. Source repository: https://github.com/noahbds/Twitch-VOD-Unmuter
 
 How to test (no Twitch account needed):
 1. Open a Twitch VOD that ended less than ~10 hours ago and has muted parts (red marks on the seek bar). Muted parts play with sound; a counter "restored / muted" appears next to the player's settings button.
