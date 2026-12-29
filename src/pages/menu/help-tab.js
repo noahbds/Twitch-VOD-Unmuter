@@ -3,6 +3,7 @@
 // part from here.
 import { followedTaken, isPaused } from '../../common/settings-defaults.js';
 import { shownError } from '../../common/stored-errors.js';
+import { browserName, issueUrl } from '../../common/problem-report.js';
 import { t, tn } from '../../common/translate.js';
 import { $, api, askBackground } from '../page-parts/background-request.js';
 
@@ -107,7 +108,7 @@ async function selfCheck() {
   let text =
     page && page.text
       ? page.text
-      : `### VOD Unmuter diagnostic report\n- ${page && page.noAccess ? 'No access to twitch.tv (host permission not granted)' : page && page.noTab ? 'No Twitch tab open' : "Couldn't reach the Twitch page"}`;
+      : `### VOD Unmuter diagnostic report\n- Version: ${api.runtime.getManifest().version} · ${browserName()} · ${new Date().toISOString()}\n- ${page && page.noAccess ? 'No access to twitch.tv (host permission not granted)' : page && page.noTab ? 'No Twitch tab open' : "Couldn't reach the Twitch page"}`;
   text = text.replace('\n\n```', '\n' + auto.lines.join('\n') + '\n\n```');
   if (!text.includes('```')) text += '\n' + auto.lines.join('\n');
   return {
@@ -146,6 +147,20 @@ api.storage.local
 $('openDev').addEventListener('click', () => {
   api.tabs.create({ url: api.runtime.getURL('pages/dev/dev.html') });
   window.close();
+});
+
+$('reportProblem').addEventListener('click', async () => {
+  const b = $('reportProblem');
+  b.disabled = true;
+  b.textContent = t('Preparing…');
+  try {
+    const { text } = await selfCheck();
+    await api.tabs.create({ url: issueUrl(text) });
+    window.close();
+  } finally {
+    b.disabled = false;
+    b.textContent = t('Report a problem');
+  }
 });
 
 $('copyDiag').addEventListener('click', async () => {

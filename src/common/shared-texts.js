@@ -160,17 +160,17 @@ export const TEXTS = {
     fr: "ce navigateur ne peut pas compresser l'audio sauvegardé (pas d'encodeur AAC)\u00a0: il reste sans perte",
     ru: 'этот браузер не может сжимать сохранённый звук (нет кодировщика AAC): он хранится без потерь',
   },
-  "VOD Unmuter reached Twitch's player, but it has not identified muted parts in this VOD's playlist. They stay muted. The playlist format may have changed: copy the diagnostic report and open an issue on GitHub.":
+  "VOD Unmuter reached Twitch's player, but it has not identified muted parts in this VOD's playlist. They stay muted. The playlist format may have changed: click Report a problem.":
     {
-      es: 'VOD Unmuter llegó al reproductor de Twitch, pero no identificó partes silenciadas en la lista de reproducción de este VOD. Siguen silenciadas. Puede que el formato de la lista haya cambiado: copia el informe de diagnóstico y abre una incidencia en GitHub.',
-      fr: "VOD Unmuter a atteint le lecteur de Twitch, mais n'a pas trouvé de parties muettes dans la playlist de cette VOD. Elles restent muettes. Le format de la playlist a peut-être changé\u00a0: copiez le rapport de diagnostic et ouvrez un ticket sur GitHub.",
-      ru: 'VOD Unmuter подключился к плееру Twitch, но не нашёл заглушённых частей в плейлисте этой записи. Они остаются без звука. Возможно, формат плейлиста изменился: скопируйте диагностический отчёт и создайте issue на GitHub.',
+      es: 'VOD Unmuter llegó al reproductor de Twitch, pero no identificó partes silenciadas en la lista de reproducción de este VOD. Siguen silenciadas. Puede que el formato de la lista haya cambiado: haz clic en Informar de un problema.',
+      fr: "VOD Unmuter a atteint le lecteur de Twitch, mais n'a pas trouvé de parties muettes dans la playlist de cette VOD. Elles restent muettes. Le format de la playlist a peut-être changé\u00a0: cliquez sur Signaler un problème.",
+      ru: 'VOD Unmuter подключился к плееру Twitch, но не нашёл заглушённых частей в плейлисте этой записи. Они остаются без звука. Возможно, формат плейлиста изменился: нажмите «Сообщить о проблеме».',
     },
-  "VOD Unmuter couldn't reach Twitch's player on this page, so muted parts stay muted. Reload the page. If it keeps happening, another extension may be starting the player first: copy the diagnostic report and open an issue on GitHub.":
+  "VOD Unmuter couldn't reach Twitch's player on this page, so muted parts stay muted. Reload the page. If it keeps happening, another extension may be starting the player first: click Report a problem.":
     {
-      es: 'VOD Unmuter no pudo llegar al reproductor de Twitch en esta página, así que las partes silenciadas siguen sin sonido. Recarga la página. Si sigue pasando, puede que otra extensión inicie el reproductor antes: copia el informe de diagnóstico y abre una incidencia en GitHub.',
-      fr: "VOD Unmuter n'a pas pu atteindre le lecteur de Twitch sur cette page, les parties muettes restent donc muettes. Rechargez la page. Si cela continue, une autre extension démarre peut-être le lecteur avant\u00a0: copiez le rapport de diagnostic et ouvrez un ticket sur GitHub.",
-      ru: 'VOD Unmuter не смог подключиться к плееру Twitch на этой странице, поэтому заглушённые части остаются без звука. Перезагрузите страницу. Если это повторяется, возможно, другое расширение запускает плеер раньше: скопируйте диагностический отчёт и создайте issue на GitHub.',
+      es: 'VOD Unmuter no pudo llegar al reproductor de Twitch en esta página, así que las partes silenciadas siguen sin sonido. Recarga la página. Si sigue pasando, puede que otra extensión inicie el reproductor antes: haz clic en Informar de un problema.',
+      fr: "VOD Unmuter n'a pas pu atteindre le lecteur de Twitch sur cette page, les parties muettes restent donc muettes. Rechargez la page. Si cela continue, une autre extension démarre peut-être le lecteur avant\u00a0: cliquez sur Signaler un problème.",
+      ru: 'VOD Unmuter не смог подключиться к плееру Twitch на этой странице, поэтому заглушённые части остаются без звука. Перезагрузите страницу. Если это повторяется, возможно, другое расширение запускает плеер раньше: нажмите «Сообщить о проблеме».',
     },
   'Twitch answered {code}': {
     es: 'Twitch respondió {code}',

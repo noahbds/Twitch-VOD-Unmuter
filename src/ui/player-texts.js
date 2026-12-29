@@ -19,7 +19,11 @@ export const TEXTS = {
   'Not active': { es: 'Inactivo', fr: 'Inactif', ru: 'Не активно' },
   'VOD Unmuter details': { es: 'Detalles de VOD Unmuter', fr: 'Détails de VOD Unmuter', ru: 'Подробности VOD Unmuter' },
   'Reload the page': { es: 'Recargar la página', fr: 'Recharger la page', ru: 'Перезагрузить страницу' },
-  'Open an issue ↗': { es: 'Abrir una incidencia ↗', fr: 'Ouvrir un ticket ↗', ru: 'Создать issue ↗' },
+  'Report a problem ↗': {
+    es: 'Informar de un problema ↗',
+    fr: 'Signaler un problème ↗',
+    ru: 'Сообщить о проблеме ↗',
+  },
   '{n} muted segments: open on twitch.tv to unmute them': {
     es: [
       '{n} segmento silenciado: ábrelo en twitch.tv para recuperar el sonido',
@@ -244,10 +248,10 @@ export const TEXTS = {
     fr: 'Copie impossible (voir la console)',
     ru: 'Не удалось скопировать (см. консоль)',
   },
-  'Copy diagnostic report': {
-    es: 'Copiar informe de diagnóstico',
-    fr: 'Copier le rapport de diagnostic',
-    ru: 'Скопировать диагностический отчёт',
+  'Opens a public GitHub issue with the technical details filled in. Nothing is sent until you submit it.': {
+    es: 'Abre una incidencia pública de GitHub con los datos técnicos ya rellenados. No se publica nada hasta que la envíes.',
+    fr: "Ouvre un ticket GitHub public avec les détails techniques déjà remplis. Rien n'est publié tant que vous ne l'envoyez pas.",
+    ru: 'Открывает публичный issue на GitHub с уже заполненными техническими данными. Ничего не публикуется, пока вы его не отправите.',
   },
   'deleted by Twitch': { es: 'eliminada por Twitch', fr: 'supprimée par Twitch', ru: 'удалено Twitch' },
   'not checked yet': { es: 'aún sin comprobar', fr: 'pas encore vérifiée', ru: 'ещё не проверено' },

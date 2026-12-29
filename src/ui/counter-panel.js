@@ -4,14 +4,13 @@
 import { ui } from './ui-state.js';
 import { keepControlsShown } from './keep-controls.js';
 import { PAGE_DELETED, PAGE_OPEN_MENU, postToBridge } from '../common/messages.js';
-import { diagButton } from './diagnostics.js';
+import { reportButton } from './diagnostics.js';
 import {
   checkingText,
   deletionText,
   mainReason,
   qualityLabel,
   reasonShort,
-  REPO,
   unreachableMessage,
   verdictBox,
   viaText,
@@ -157,13 +156,8 @@ export function renderBadge() {
             playerResponding
               ? null
               : h('button', { class: 'vu-link', onclick: () => location.reload() }, t('Reload the page')),
-            diagButton(),
+            reportButton(),
             settingsButton(),
-            h(
-              'a',
-              { class: 'vu-link', href: REPO + '/issues', target: '_blank', rel: 'noopener' },
-              t('Open an issue ↗'),
-            ),
           ),
         ),
       ),
@@ -401,7 +395,7 @@ export function renderBadge() {
           t('Hover a red part of the seek bar to see why it is still muted.'),
         )
       : null,
-    h('div', { style: 'display:flex;gap:14px;margin-top:8px' }, diagButton(), settingsButton()),
+    h('div', { style: 'display:flex;gap:14px;margin-top:8px' }, reportButton(), settingsButton()),
   );
 
   if (button === prevBtn && prevPanel) {

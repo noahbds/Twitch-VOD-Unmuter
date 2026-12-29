@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { buildBundles } from '../../tools/build.mjs';
 import { uiSandboxCheck } from '../../tools/verify-bundles.mjs';
 import { applyUiSettings, ui } from '../../src/ui/ui-state.js';
-import { browserName } from '../../src/ui/diagnostics.js';
+import { browserName } from '../../src/common/problem-report.js';
 import {
   checkingText,
   explainSource,

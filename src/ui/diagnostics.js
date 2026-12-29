@@ -7,22 +7,20 @@ import { CHANNEL } from '../common/messages.js';
 import { agoText } from '../common/format.js';
 import { inEnglish, t } from '../common/translate.js';
 import { h } from '../common/dom.js';
+import { browserName, issueUrl } from '../common/problem-report.js';
 
-/** "Firefox 140 (macOS)": the browser, its major version and the system. */
-export function browserName(uaString) {
-  const ua = uaString || (typeof navigator !== 'undefined' ? navigator.userAgent : '');
-  const m = ua.match(/Firefox\/([\d.]+)/) || ua.match(/Edg\/([\d.]+)/) || ua.match(/Chrome\/([\d.]+)/);
-  const name = /Firefox/.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Edge' : 'Chrome';
-  const os = /Mac OS X/.test(ua)
-    ? 'macOS'
-    : /Windows/.test(ua)
-      ? 'Windows'
-      : /Android/.test(ua)
-        ? 'Android'
-        : /Linux/.test(ua)
-          ? 'Linux'
-          : 'other';
-  return `${name} ${m ? m[1].split('.')[0] : '?'} (${os})`;
+/**
+ * What the video itself is doing: "stopped at 0 s, nothing to play yet (ready 0
+ * of 4), no picture". A black screen shows here.
+ */
+export function videoLine(v) {
+  if (!v) return 'none on this page';
+  const ready = v.readyState >= 3 ? 'can play' : v.readyState ? 'waiting for more' : 'nothing to play yet';
+  return (
+    `${v.ended ? 'ended' : v.paused ? 'paused' : 'playing'} at ${Math.round(v.currentTime || 0)} s, ` +
+    `${ready} (ready ${v.readyState} of 4), ${v.videoWidth ? `${v.videoWidth}x${v.videoHeight}` : 'no picture'}` +
+    (v.error ? `, error ${v.error.code} ${v.error.message || ''}`.trimEnd() : '')
+  );
 }
 
 /** Asks every hook instance of this tab for its part of the report; what came in `timeoutMs`. */
@@ -74,7 +72,8 @@ export async function buildDiag() {
   const lines = [
     '### VOD Unmuter diagnostic report',
     `- Version: ${settings.version || '?'} · ${browserName()} · ${new Date().toISOString()}`,
-    `- Page: ${host}${ui.vodId ? ' · VOD ' + ui.vodId : ''}`,
+    `- Page: ${host}${ui.vodId ? ' · VOD ' + ui.vodId : ' · not a VOD'}`,
+    `- Video: ${videoLine(typeof document !== 'undefined' ? document.querySelector('video') : null)}`,
     `- Settings: restore ${settings.enabled ? 'on' : 'off'}, saving ${settings.saveAudio ? 'on' : 'off'} (${settings.saveMode}, ${settings.saveQuality}, ${settings.maxStorageMB ? `limit ${settings.maxStorageMB} MB` : 'no storage limit'}, ${settings.keepDays ? `keep ${settings.keepDays} days` : 'keep forever'}${settings.deleteHeard && settings.deleteHeard !== 'never' ? `, delete heard: ${settings.deleteHeard} after ${settings.deleteHeardAfter} day(s)` : ''}), ` +
       `counter ${settings.badge ? 'on' : 'off'}, green bar ${settings.recolor ? 'on' : 'off'}, skip muted ${settings.skipMuted ? 'on' : 'off'}, debug ${settings.debug ? 'on' : 'off'}, ${(settings.autoChannels || []).length} auto-save channel(s)${settings.autoFollowed ? ` + ${(settings.followedLogins || []).length} followed` : ''}`,
     st.type === 'result'
@@ -127,26 +126,39 @@ async function copyText(text) {
   return ok;
 }
 
-/** The "Copy diagnostic report" button (in the console when copying is refused). */
-export function diagButton() {
+/**
+ * The "Report a problem" button: opens a GitHub issue with the report filled in.
+ * When the browser doesn't open it, the report is copied instead (or written in
+ * the console when copying is refused too).
+ */
+export function reportButton() {
   const b = h(
     'button',
     {
       class: 'vu-link',
+      title: t(
+        'Opens a public GitHub issue with the technical details filled in. Nothing is sent until you submit it.',
+      ),
       onclick: async (e) => {
         e.stopPropagation();
         b.textContent = t('Preparing…');
         const { text } = await buildDiag();
+        const tab = window.open(issueUrl(text), '_blank');
+        if (tab) {
+          tab.opener = null;
+          b.textContent = t('Report a problem ↗');
+          return;
+        }
         const copied = await copyText(text);
         b.textContent = copied ? t('Copied ✓ paste it in a GitHub issue') : t("Couldn't copy (see console)");
         if (!copied)
           console.log(
-            '[VOD Unmuter] · page: the browser refused to copy the diagnostic report to the clipboard; here it is, to copy by hand:\n\n' +
+            '[VOD Unmuter] · page: the browser refused to open GitHub and to copy the diagnostic report; here it is, to copy by hand:\n\n' +
               text,
           );
       },
     },
-    t('Copy diagnostic report'),
+    t('Report a problem ↗'),
   );
   return b;
 }

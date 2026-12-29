@@ -6,18 +6,18 @@ import { PAGE_ADD_AUTO_CHANNEL, postToBridge } from '../common/messages.js';
 import { agoText } from '../common/format.js';
 import { dateLocale, t, tn } from '../common/translate.js';
 import { h } from '../common/dom.js';
+import { REPO } from '../common/problem-report.js';
 
-export const REPO = 'https://github.com/noahbds/vod-unmuter-extension';
 const WHY_URL = REPO + '#how-long-twitch-keeps-the-original-audio';
 
 /** What to say when the hook can't tell about this VOD (`playerResponding`: the player answers). */
 export function unreachableMessage(playerResponding) {
   return playerResponding
     ? t(
-        "VOD Unmuter reached Twitch's player, but it has not identified muted parts in this VOD's playlist. They stay muted. The playlist format may have changed: copy the diagnostic report and open an issue on GitHub.",
+        "VOD Unmuter reached Twitch's player, but it has not identified muted parts in this VOD's playlist. They stay muted. The playlist format may have changed: click Report a problem.",
       )
     : t(
-        "VOD Unmuter couldn't reach Twitch's player on this page, so muted parts stay muted. Reload the page. If it keeps happening, another extension may be starting the player first: copy the diagnostic report and open an issue on GitHub.",
+        "VOD Unmuter couldn't reach Twitch's player on this page, so muted parts stay muted. Reload the page. If it keeps happening, another extension may be starting the player first: click Report a problem.",
       );
 }
 

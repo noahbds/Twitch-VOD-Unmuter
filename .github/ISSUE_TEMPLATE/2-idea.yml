@@ -1,0 +1,17 @@
+# The menu's Help tab links to this file by name.
+name: Suggest an idea
+description: Something the extension could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: What you're after, and what gets in the way today. You can write in any language.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: If you have something in mind. A drawing or a screenshot is welcome.
