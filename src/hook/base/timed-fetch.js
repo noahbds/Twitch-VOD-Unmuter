@@ -1,5 +1,5 @@
-// Downloads that can't wait for ever, for what the extension downloads in
-// the background (the player's own requests keep the player's own limits).
+// Downloads that can't wait for ever: what the extension downloads in the
+// background (timedFetch), and what it does while the player waits (timeLimit).
 
 import { scope } from '../../common/global-scope.js';
 import { devHooks, realFetch } from './hook-state.js';
@@ -26,6 +26,40 @@ function within(promise, what, giveUp) {
     }, ms);
   });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * A limit on work the player waits for, so that it always gets an answer.
+ * - `race(promise)`: the promise, or an error once `ms` have passed in all.
+ *   Needed besides `signal`: storage, or another extension's fetch, can
+ *   ignore an abort.
+ * - `signal`: for the requests made meanwhile; aborted when the time is up,
+ *   and when the player calls its own request off (`playerSignal`).
+ * - Nothing may be racing when the time is up: `late` has its own catch.
+ * - `done()`: stops the clock. An answer already given to the player still
+ *   follows the player's signal.
+ */
+export function timeLimit(ms, playerSignal) {
+  const ctrl = new AbortController();
+  let giveUp;
+  const late = new Promise((resolve, reject) => {
+    giveUp = reject;
+  });
+  late.catch(() => {});
+  const timer = setTimeout(() => {
+    giveUp(new Error(`no answer in ${ms / 1000} s: given up`));
+    ctrl.abort();
+  }, ms);
+  if (playerSignal) {
+    const stop = () => ctrl.abort(playerSignal.reason);
+    if (playerSignal.aborted) stop();
+    else playerSignal.addEventListener('abort', stop, { once: true });
+  }
+  return {
+    signal: ctrl.signal,
+    race: (promise) => Promise.race([promise, late]),
+    done: () => clearTimeout(timer),
+  };
 }
 
 /**

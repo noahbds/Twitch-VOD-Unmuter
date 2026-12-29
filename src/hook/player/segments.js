@@ -4,6 +4,7 @@
 import { scope } from '../../common/global-scope.js';
 import { known, realFetch, saveMode, savingOn, segments } from '../base/hook-state.js';
 import { describeArg, headersOf, log, trace, tracing } from '../base/hook-log.js';
+import { timeLimit } from '../base/timed-fetch.js';
 import { describeInit, describeMp4Audio, describeTs, describeTsAudio } from '../../dev/collect/hook/trace-info.js';
 import { extractAudio, spliceAudio } from '../../media/transport-stream.js';
 import { adtsInfo, muxAdts, packetsToAdts, splitAdts } from '../../media/adts-muxer.js';
@@ -25,6 +26,20 @@ import { extractMp4Audio } from '../../media/mp4-read.js';
 import { isHeardOut } from '../recovery/heard-parts.js';
 import { spliceMp4Audio } from '../../media/mp4-write.js';
 import { adtsToMp4Audio } from '../../media/mp4-adts.js';
+
+/**
+ * Longest the player waits, in ms, for each place a muted part's sound can
+ * come from, and for all of them together. Past that it gets the muted file:
+ * a silent part rather than a player that stops. `original`: until the
+ * original starts to arrive (it then goes to the player as it comes);
+ * `saved`: the copy on this computer; `others`: which other quality has it;
+ * `all`: everything, downloading that other quality's file included. An
+ * object: the tests shorten it.
+ */
+export const partLimits = { original: 4000, saved: 4000, others: 5000, all: 15000 };
+
+/** The player's options for a request, stopped by `limit` too. */
+const withSignal = (init, limit) => Object.assign({}, init, { signal: limit.signal });
 
 /** The player's request, sent to another address. */
 const requestFor = (url, input) =>
@@ -146,13 +161,16 @@ async function spliced(seg, input, init, audio, ownInit, ev) {
  *   Answers already known (from the check) cost no request: the log says so,
  *   as for the Source files.
  * - d. Nothing found: play the muted file. If a file couldn't be checked
- *   (network problem), it isn't settled: it's checked again later.
+ *   (network problem, or no answer in time: partLimits), it isn't settled:
+ *   it's checked again later.
  */
 async function fetchSegment(seg, input, init) {
   const job = seg.job;
-  const aborted = () => init && init.signal && init.signal.aborted;
+  const playerSignal = (init && init.signal) || (input && input.signal);
+  const aborted = () => playerSignal && playerSignal.aborted;
   let uncertain = false;
   const t0 = Date.now();
+  const limitFor = (ms) => timeLimit(Math.max(0, Math.min(ms, t0 + partLimits.all - Date.now())), playerSignal);
   const steps = [];
   const ev = tracing()
     ? {
@@ -187,6 +205,7 @@ async function fetchSegment(seg, input, init) {
     seg.source && !seg.source.includes('/') && seg.source !== 'saved'
       ? [seg.source].concat(SUFFIXES.filter((s) => s !== seg.source))
       : SUFFIXES;
+  const originalLimit = limitFor(partLimits.original);
   for (const sfx of own) {
     const url = seg.urls[sfx];
     if (known.get(url) === false) {
@@ -205,7 +224,7 @@ async function fetchSegment(seg, input, init) {
     }
     const ta = Date.now();
     try {
-      const r = await playFetch(url, input, init);
+      const r = await originalLimit.race(playFetch(url, input, withSignal(init, originalLimit)));
       if (ev)
         ev.steps.push({
           step: `same quality ${sfx}`,
@@ -216,6 +235,7 @@ async function fetchSegment(seg, input, init) {
           answer: r.ok ? 'exists: served to the player as it is' : isMiss(r.status) ? 'deleted' : 'no answer',
         });
       if (r.ok) {
+        originalLimit.done();
         known.set(url, true);
         confirm(seg, sfx);
         const save = canSaveFetched(seg);
@@ -236,6 +256,7 @@ async function fetchSegment(seg, input, init) {
     } catch (e) {
       if (ev) ev.steps.push({ step: `same quality ${sfx}`, url, error: e, ms: Date.now() - ta, aborted: !!aborted() });
       if (aborted()) {
+        originalLimit.done();
         if (ev) trace('play', seg, `part ${seg.num}: the player aborted the request`, ev);
         throw e;
       }
@@ -243,16 +264,18 @@ async function fetchSegment(seg, input, init) {
       uncertain = true;
     }
   }
+  originalLimit.done();
 
   if (job.saved.has(seg.num)) {
+    const limit = limitFor(partLimits.saved);
     try {
       let audio,
         ownInit = null;
       if (job.mp4) {
-        ownInit = await loadInit(job, job.dir);
-        const saved = ownInit && (await recordToFrames(await loadRecord(job.vodKey, seg.num)));
+        ownInit = await limit.race(loadInit(job, job.dir));
+        const saved = ownInit && (await limit.race(loadRecord(job.vodKey, seg.num).then(recordToFrames)));
         audio = saved && adtsToMp4Audio(saved.frames, saved.pts, ownInit);
-      } else audio = await loadSaved(job.vodKey, seg.num);
+      } else audio = await limit.race(loadSaved(job.vodKey, seg.num));
       if (ev)
         ev.steps.push({
           step: 'saved copy (this computer)',
@@ -280,6 +303,10 @@ async function fetchSegment(seg, input, init) {
     } catch (e) {
       if (ev) ev.steps.push({ step: 'saved copy (this computer)', error: e, stack: e && e.stack });
       if (aborted()) throw e;
+      steps.push(`${fileLabel(job, 'saved')}: ${describeArg(e)}`);
+      if (limit.signal.aborted) uncertain = true;
+    } finally {
+      limit.done();
     }
   }
 
@@ -294,9 +321,12 @@ async function fetchSegment(seg, input, init) {
     if (prevIdx > 0) donors.splice(prevIdx, 1);
     if (prevIdx !== 0) donors.unshift(seg.source);
   }
-  const donorUrls = await Promise.all(donors.map((s) => donorUrlFor(seg, s)));
+  const othersLimit = limitFor(partLimits.others);
+  const inTime = (promise) => othersLimit.race(promise).catch(() => null);
+  const donorUrls = await Promise.all(donors.map((s) => inTime(donorUrlFor(seg, s))));
   const remembered = donorUrls.map((u) => known.has(u));
-  const found = await Promise.all(donorUrls.map((u) => probe(u, true)));
+  const found = await Promise.all(donorUrls.map((u) => (u ? inTime(probe(u, true)) : null)));
+  othersLimit.done();
   const hitIdx = found.indexOf(true);
   const donor = hitIdx >= 0 ? donors[hitIdx] : null;
   if (found.includes(null)) uncertain = true;
@@ -320,12 +350,13 @@ async function fetchSegment(seg, input, init) {
     if (knew.length) steps.push(`other qualities already known, not asked: ${knew.map(what).join(', ')}`);
   }
   if (donor) {
+    const limit = limitFor(partLimits.all);
     try {
       const donorUrl = donorUrls[hitIdx];
       const donorDir = donor.split('/')[0];
       const donorMp4 = /\.mp4(\?|$)/.test(donorUrl);
       const td = Date.now();
-      const other = await playFetch(donorUrl, input, init);
+      const other = await limit.race(playFetch(donorUrl, input, withSignal(init, limit)));
       const dstep = ev
         ? {
             step: `download the donor (${donor}, ${donorMp4 ? 'mp4' : 'ts'})`,
@@ -336,7 +367,7 @@ async function fetchSegment(seg, input, init) {
         : null;
       if (ev) ev.steps.push(dstep);
       if (other.ok) {
-        const ob = new Uint8Array(await other.arrayBuffer());
+        const ob = new Uint8Array(await limit.race(other.arrayBuffer()));
         if (dstep) {
           dstep.ms = Date.now() - td;
           dstep.bytes = ob.length;
@@ -344,16 +375,16 @@ async function fetchSegment(seg, input, init) {
         let audio = null,
           ownInit = null;
         if (job.mp4 && donorMp4) {
-          const inits = await Promise.all([loadInit(job, job.dir), loadInit(job, donorDir)]);
+          const inits = await limit.race(Promise.all([loadInit(job, job.dir), loadInit(job, donorDir)]));
           ownInit = inits[0];
           audio = inits[1] && extractMp4Audio(ob, inits[1]);
         } else if (job.mp4) {
-          ownInit = await loadInit(job, job.dir);
+          ownInit = await limit.race(loadInit(job, job.dir));
           const tsAudio = extractAudio(ob);
           const frames = tsAudio && tsAudio.type === 0x0f ? splitAdts(packetsToAdts(tsAudio.packets)) : [];
           audio = ownInit && frames.length ? adtsToMp4Audio(frames, tsAudio.pts, ownInit) : null;
         } else if (donorMp4) {
-          const got = await mp4Frames(job, ob, donorDir);
+          const got = await limit.race(mp4Frames(job, ob, donorDir));
           audio =
             got && got.frames.length
               ? { type: 0x0f, pts: got.pts, packets: muxAdts(got.frames, got.pts, adtsInfo(got.frames[0]).sampleRate) }
@@ -409,7 +440,10 @@ async function fetchSegment(seg, input, init) {
     } catch (e) {
       if (ev) ev.steps.push({ step: 'donor', error: e, stack: e && e.stack, aborted: !!aborted() });
       if (aborted()) throw e;
+      steps.push(`${fileLabel(job, donor)}: ${describeArg(e)}`);
       uncertain = true;
+    } finally {
+      limit.done();
     }
   }
 

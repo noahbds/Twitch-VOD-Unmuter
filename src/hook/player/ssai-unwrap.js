@@ -3,6 +3,7 @@
 
 import { scope } from '../../common/global-scope.js';
 import { realFetch } from '../base/hook-state.js';
+import { timeLimit } from '../base/timed-fetch.js';
 import { log, trace } from '../base/hook-log.js';
 import { askPlaybackToken } from '../../common/twitch-vod-access.js';
 import { bestToken, viewerAuth } from './ssai-token.js';
@@ -23,6 +24,13 @@ import {
  * direct CloudFront VOD playlist instead, preserving login/sub access.
  */
 export const GQL_RE = /^https:\/\/gql\.twitch\.tv\/gql(\?|$)/;
+/**
+ * Longest the player waits for a playlist without ads, each time one is asked
+ * for. Then it gets Twitch's own answer: the VOD starts, its muted parts may
+ * stay muted. Without a limit, a request nobody answered left the player on a
+ * black screen. An object: the tests shorten it.
+ */
+export const bypassLimit = { ms: 4000 };
 /** A VOD's master playlist address, with its id. */
 const VOD_MASTER_RE = /\/vod\/(?:v\d+\/)?(\d+)\.m3u8/;
 
@@ -108,6 +116,7 @@ function stripSsaiFromGqlBody(rawReqBody) {
 export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
   if (!res.ok || !rawReqBody || !/(?:videoPlaybackAccessToken|PlaybackAccessToken)/.test(rawReqBody)) return res;
   let info = null;
+  let limit = null;
   const t0 = Date.now();
   try {
     const text = await res.clone().text();
@@ -154,9 +163,9 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
     };
     const credentials = (init && init.credentials) || (input && input.credentials);
     if (credentials) nextInit.credentials = credentials;
-    const signal = (init && init.signal) || (input && input.signal);
-    if (signal) nextInit.signal = signal;
-    const r2 = await realFetch.call(scope, url, nextInit);
+    limit = timeLimit(bypassLimit.ms, (init && init.signal) || (input && input.signal));
+    nextInit.signal = limit.signal;
+    const r2 = await limit.race(realFetch.call(scope, url, nextInit));
     const ms = Date.now() - t0;
     const baseData = {
       kind: 'gql',
@@ -182,7 +191,7 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
       reqToken: info.token,
     };
     if (r2.ok) {
-      const t2 = await r2.clone().text();
+      const t2 = await limit.race(r2.clone().text());
       const info2 = parseVodToken(t2);
       if (info2 && !info2.ssaiEnabled) {
         log(
@@ -245,6 +254,8 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
         error: String((e && e.message) || e),
       });
     }
+  } finally {
+    if (limit) limit.done();
   }
   return res;
 }
@@ -282,17 +293,18 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
   };
   let step = 'gql',
     gqlMs = null;
+  const limit = timeLimit(bypassLimit.ms, init && init.signal);
   try {
     const askToken = async (auth) => {
       const r = await askPlaybackToken(vodId, '_', {
         token: auth || undefined,
-        fetchImpl: (u, o) => realFetch.call(scope, u, o),
+        fetchImpl: (u, o) => realFetch.call(scope, u, Object.assign({}, o, { signal: limit.signal })),
       });
       if (!r.ok) return { status: r.status, tok: null };
       const j = await r.json().catch(() => null);
       return { status: r.status, tok: (j && j.data && j.data.videoPlaybackAccessToken) || null };
     };
-    const got = await bestToken(askToken, viewerAuth());
+    const got = await limit.race(bestToken(askToken, viewerAuth()));
     gqlMs = Date.now() - t0;
     baseData.gqlMs = gqlMs;
     baseData.tokenAs = got.how;
@@ -323,9 +335,8 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
     const u2 = new URL(playlistUrl);
     u2.searchParams.set('sig', tok.signature);
     u2.searchParams.set('token', tok.value);
-    const nextInit = init && init.signal ? { signal: init.signal } : undefined;
     step = 'usher';
-    const r2 = await realFetch.call(scope, u2.href, nextInit);
+    const r2 = await limit.race(realFetch.call(scope, u2.href, { signal: limit.signal }));
     const ms = Date.now() - t0;
     baseData.usherMs = ms - gqlMs;
     if (!r2.ok) {
@@ -339,7 +350,7 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
       return null;
     }
     step = 'read';
-    const t2 = await r2.clone().text();
+    const t2 = await limit.race(r2.clone().text());
     baseData.readMs = Date.now() - t0 - ms;
     if (t2.includes('#EXT-X-STREAM-INF') && !/\/v\d+\/vod\//.test(t2)) {
       const directList = variantsOf(t2);
@@ -417,6 +428,8 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
         step,
       }),
     );
+  } finally {
+    limit.done();
   }
   return null;
 }
