@@ -42,7 +42,7 @@ Twitch VOD Unmuter is not affiliated with or endorsed by Twitch.
 - **Chrome, Edge, Brave, Opera:** [Chrome Web Store](https://chromewebstore.google.com/detail/twitch-vod-unmuter/gfokohhooleebfblcdenhhiilinbiiog)
 - **Firefox:** [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/twitch-vod-unmuter/)
 
-Also for Firefox: each [release](https://github.com/noahbds/vod-unmuter-extension/releases/latest)
+Also for Firefox: each [release](https://github.com/noahbds/Twitch-VOD-Unmuter/releases/latest)
 has an `.xpi` signed by Mozilla; open it in Firefox to install it.
 
 To build it yourself (needs [Node.js](https://nodejs.org) 22 or newer):

@@ -77,7 +77,7 @@ The extension itself only contacts Twitch (*Report a problem* opens a page of
 ## Contact
 
 Questions or concerns: open an issue at
-<https://github.com/noahbds/vod-unmuter-extension/issues>.
+<https://github.com/noahbds/Twitch-VOD-Unmuter/issues>.
 
 ## Changes
 

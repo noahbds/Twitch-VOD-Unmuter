@@ -4,7 +4,7 @@ Thanks for wanting to help! You can write in any language.
 
 ## Problems, ideas and questions
 
-[Open an issue](https://github.com/noahbds/vod-unmuter-extension/issues/new/choose).
+[Open an issue](https://github.com/noahbds/Twitch-VOD-Unmuter/issues/new/choose).
 For a problem, the quickest way is the extension's menu: *Help*, then *Report a
 problem* (version 3.3.2 or later). It fills in the technical details for you.
 

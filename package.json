@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Browser extension (Chrome and Firefox) that restores the sound in muted parts of Twitch VODs",
   "license": "MIT",
-  "repository": "github:noahbds/vod-unmuter-extension",
+  "repository": "github:noahbds/Twitch-VOD-Unmuter",
   "engines": {
     "node": ">=22"
   },

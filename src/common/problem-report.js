@@ -2,7 +2,7 @@
 // is reported in, filled in from the diagnostic report. The form it fills is
 // .github/ISSUE_TEMPLATE/1-problem.yml: its field ids are the names used here.
 
-export const REPO = 'https://github.com/noahbds/vod-unmuter-extension';
+export const REPO = 'https://github.com/noahbds/Twitch-VOD-Unmuter';
 
 /**
  * Longest address opened. Measured 2026-12-29: signed out, GitHub answers 6000
