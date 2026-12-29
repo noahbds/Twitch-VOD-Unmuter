@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.1 (in progress: not released yet)
+
+- **Fixed: a VOD could stay on a black screen, loading for ever**, when Twitch
+  puts ads in it and didn't answer the extension's request for the playlist
+  without them. After 4 seconds the VOD now starts with Twitch's own playlist;
+  its muted parts may then stay muted.
+- **Fixed: a muted part could hold up the video** for over a minute when Twitch
+  or the browser's storage didn't answer. The search for its sound now stops
+  after 15 seconds at most, and the part plays muted.
+
 ## 3.3.0 (2026-12-28)
 
 - **New: in French, Russian and Spanish**, besides English. The menu, the

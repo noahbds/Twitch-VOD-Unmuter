@@ -3,6 +3,7 @@
 
 import { scope } from '../../common/global-scope.js';
 import { realFetch } from '../base/hook-state.js';
+import { timeLimit } from '../base/timed-fetch.js';
 import { log } from '../base/hook-log.js';
 import { askPlaybackToken } from '../../common/twitch-vod-access.js';
 import { bestToken, ssaiOn, viewerAuth } from './ssai-token.js';
@@ -15,6 +16,13 @@ import { bestToken, ssaiOn, viewerAuth } from './ssai-token.js';
  * direct CloudFront VOD playlist instead, preserving login/sub access.
  */
 export const GQL_RE = /^https:\/\/gql\.twitch\.tv\/gql(\?|$)/;
+/**
+ * Longest the player waits for a playlist without ads, each time one is asked
+ * for. Then it gets Twitch's own answer: the VOD starts, its muted parts may
+ * stay muted. Without a limit, a request nobody answered left the player on a
+ * black screen. An object: the tests shorten it.
+ */
+export const bypassLimit = { ms: 4000 };
 /** A VOD's master playlist address, with its id. */
 const VOD_MASTER_RE = /\/vod\/(?:v\d+\/)?(\d+)\.m3u8/;
 
@@ -60,6 +68,7 @@ function stripSsaiFromGqlBody(rawReqBody) {
 /** The answer with a VOD's token: when it has ads put in by Twitch's servers, asks for one without. Else, or if that fails, as it was. */
 export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
   if (!res.ok || !rawReqBody || !/(?:videoPlaybackAccessToken|PlaybackAccessToken)/.test(rawReqBody)) return res;
+  let limit = null;
   try {
     const text = await res.clone().text();
     if (!hasVodSsai(text)) return res;
@@ -73,17 +82,20 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
     };
     const credentials = (init && init.credentials) || (input && input.credentials);
     if (credentials) nextInit.credentials = credentials;
-    const signal = (init && init.signal) || (input && input.signal);
-    if (signal) nextInit.signal = signal;
-    const r2 = await realFetch.call(scope, url, nextInit);
+    limit = timeLimit(bypassLimit.ms, (init && init.signal) || (input && input.signal));
+    nextInit.signal = limit.signal;
+    const r2 = await limit.race(realFetch.call(scope, url, nextInit));
     if (r2.ok) {
-      const t2 = await r2.clone().text();
+      const t2 = await limit.race(r2.clone().text());
       if (t2.includes('videoPlaybackAccessToken') && !hasVodSsai(t2)) {
         log('info', 'VOD access token: switched from Twitch SSAI to the direct VOD playlist');
         return r2;
       }
     }
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    if (limit) limit.done();
+  }
   return res;
 }
 
@@ -95,31 +107,34 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
 export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
   const idMatch = String(playlistUrl || '').match(VOD_MASTER_RE);
   if (!idMatch || !/\/v\d+\/vod\//.test(text)) return null;
+  const limit = timeLimit(bypassLimit.ms, init && init.signal);
   try {
     const askToken = async (auth) => {
       const r = await askPlaybackToken(idMatch[1], '_', {
         token: auth || undefined,
-        fetchImpl: (u, o) => realFetch.call(scope, u, o),
+        fetchImpl: (u, o) => realFetch.call(scope, u, Object.assign({}, o, { signal: limit.signal })),
       });
       if (!r.ok) return { status: r.status, tok: null };
       const j = await r.json().catch(() => null);
       return { status: r.status, tok: (j && j.data && j.data.videoPlaybackAccessToken) || null };
     };
-    const got = await bestToken(askToken, viewerAuth());
+    const got = await limit.race(bestToken(askToken, viewerAuth()));
     if (got.status && got.status !== 200) return null;
     const tok = got.tok;
     if (!tok || !tok.value || !tok.signature) return null;
     const u2 = new URL(playlistUrl);
     u2.searchParams.set('sig', tok.signature);
     u2.searchParams.set('token', tok.value);
-    const nextInit = init && init.signal ? { signal: init.signal } : undefined;
-    const r2 = await realFetch.call(scope, u2.href, nextInit);
+    const r2 = await limit.race(realFetch.call(scope, u2.href, { signal: limit.signal }));
     if (!r2.ok) return null;
-    const t2 = await r2.clone().text();
+    const t2 = await limit.race(r2.clone().text());
     if (t2.includes('#EXT-X-STREAM-INF') && !/\/v\d+\/vod\//.test(t2)) {
       log('info', `VOD ${idMatch[1]}: switched master playlist from Twitch SSAI to the direct VOD playlist`);
       return { res: r2, text: t2, url: r2.url || u2.href };
     }
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    limit.done();
+  }
   return null;
 }
