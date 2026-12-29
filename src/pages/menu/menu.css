@@ -302,6 +302,10 @@ button.link {
 .row-actions button {
   flex: none;
 }
+.row-actions .report {
+  border-color: var(--accent);
+  font-weight: 600;
+}
 .status-ok {
   color: var(--accent);
 }

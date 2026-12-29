@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Why is this VOD still muted?
+    url: https://github.com/noahbds/vod-unmuter-extension#how-long-twitch-keeps-the-original-audio
+    about: Twitch deletes the original sound minutes to weeks after a stream. After that, only audio saved before can bring it back.
+  - name: Common problems and fixes
+    url: https://github.com/noahbds/vod-unmuter-extension#troubleshooting
+    about: No counter, "Not active", storage limit, subscriber-only VODs, embedded players…

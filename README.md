@@ -51,8 +51,8 @@ This creates, in `dist/`:
 |---|---|
 | `dist/chrome/` | Chrome, Edge, Brave, Opera: *Load unpacked* |
 | `dist/firefox/` | Firefox: *Load Temporary Add-on* |
-| `twitch-vod-unmuter-chrome-3.3.1.zip` | Upload to the Chrome Web Store |
-| `twitch-vod-unmuter-firefox-3.3.1.zip` | Upload to addons.mozilla.org |
+| `twitch-vod-unmuter-chrome-3.3.2.zip` | Upload to the Chrome Web Store |
+| `twitch-vod-unmuter-firefox-3.3.2.zip` | Upload to addons.mozilla.org |
 
 The two builds differ only in `manifest.json` (Chrome runs the background
 script as a service worker, Firefox as a background page).
@@ -631,13 +631,15 @@ it's only available on www.twitch.tv.
 **The counter says "⚠ Not active"**
 Twitch shows muted parts, but the extension couldn't get into Twitch's player.
 Reload the page. If it keeps happening, another extension is probably starting
-the player first: click **Copy diagnostic report** and open an issue.
+the player first: click **Report a problem**.
 
 **Reporting a problem**
-The extension's menu shows a **Status** line (self-check) and has **Copy
-diagnostic report**. It copies the version, browser, settings, this VOD's
-result with reasons, and the last log lines (no tokens) to paste into a
-GitHub issue. **Debug logging** in the menu logs every check, splice and
+Click **Report a problem**, in the counter's panel or in the menu's *Help* tab,
+with the Twitch tab still open. It opens a GitHub issue with the version,
+browser, VOD, settings, what the video is doing, this VOD's result and the last
+log lines filled in (no tokens): say what happens, read it, submit. Issues are
+public. **Copy report** in the menu copies the same with the whole log. The
+*Help* tab also has a **Status** line (self-check). **Debug logging** in the menu logs every check, splice and
 save to the console (F12).
 
 **Something looks broken after a Twitch update**

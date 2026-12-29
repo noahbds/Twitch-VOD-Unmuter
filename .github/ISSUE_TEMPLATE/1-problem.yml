@@ -1,0 +1,90 @@
+# src/common/problem-report.js fills in "version", "browser", "link" and
+# "report" from the extension: keep these ids and this file's name.
+name: Something doesn't work
+description: Black screen, parts that stay muted, no counter, auto-save…
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **The quickest way:** with the Twitch tab still open, click the extension's icon → **Help** → **Report a problem**. It fills in the details below for you (version 3.3.2 or later).
+
+        You can write in any language. This page is public: don't put anything private in it.
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: What goes wrong?
+      options:
+        - Black screen, or the video never starts
+        - The video stops or keeps loading while playing
+        - Muted parts stay muted
+        - The sound is wrong (out of sync, cut, another sound)
+        - No counter in the player, or it says "Not active"
+        - Auto-save doesn't save
+        - Saved audio is missing, or a backup doesn't work
+        - The extension's menu
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - On one VOD
+        - On several or all VODs
+        - On live streams
+        - On both VODs and live streams
+        - Not in the player (menu, auto-save, backup…)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: What you did just before helps too. You can drop a screenshot or a video here.
+      placeholder: |
+        I open this VOD, the player stays black with the loading icon.
+        With the extension turned off, it plays.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link to the VOD
+      description: One where it happens. Leave it empty if it isn't about a VOD.
+      placeholder: https://www.twitch.tv/videos/123456789
+  - type: dropdown
+    id: others
+    attributes:
+      label: Does it still happen with your other extensions turned off?
+      description: Ad blockers and other Twitch extensions often change the same player.
+      options:
+        - I have no other extension that changes Twitch
+        - Yes, it still happens
+        - No, it works then (say which extension above)
+        - I haven't tried
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the extension
+      description: In your browser's list of extensions, under Twitch VOD Unmuter.
+      placeholder: 3.3.2
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      placeholder: Chrome 139 (Windows)
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostic report
+      description: Already filled in if you came from the extension. If not, with the Twitch tab open, click the extension's icon → **Help** → **Copy report**, and paste it here. If you can't, say why.
+    validations:
+      required: true

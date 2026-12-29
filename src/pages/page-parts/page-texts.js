@@ -543,16 +543,17 @@ export const TEXTS = {
   'Delete all': { es: 'Eliminar todo', fr: 'Tout supprimer', ru: 'Удалить всё' },
   'Selected VODs': { es: 'VOD seleccionados', fr: 'VOD sélectionnées', ru: 'Выбранные записи' },
   'Status: checking…': { es: 'Estado: comprobando…', fr: 'État\u00a0: vérification…', ru: 'Состояние: проверка…' },
-  'Something wrong? Paste this in an issue': {
-    es: '¿Algo va mal? Pega esto en una incidencia',
-    fr: 'Un souci\u00a0? Collez ceci dans un ticket',
-    ru: 'Что-то не так? Вставьте это в issue',
+  'Opens GitHub with the technical details filled in. Issues are public: read it before you submit.': {
+    es: 'Abre GitHub con los datos técnicos ya rellenados. Las incidencias son públicas: revísala antes de enviarla.',
+    fr: "Ouvre GitHub avec les détails techniques déjà remplis. Les tickets sont publics\u00a0: relisez avant d'envoyer.",
+    ru: 'Открывает GitHub с уже заполненными техническими данными. Все issue публичны: проверьте текст перед отправкой.',
   },
-  'Copy a diagnostic report to paste in a GitHub issue': {
-    es: 'Copia un informe de diagnóstico para pegarlo en una incidencia de GitHub',
-    fr: 'Copie un rapport de diagnostic à coller dans un ticket GitHub',
-    ru: 'Копирует диагностический отчёт для issue на GitHub',
+  'The same details, with the whole log and your auto-saved VODs': {
+    es: 'Los mismos datos, con todo el registro y tus VOD autoguardados',
+    fr: 'Les mêmes détails, avec tout le journal et vos VOD sauvegardées automatiquement',
+    ru: 'Те же данные, с полным журналом и вашими автосохранёнными записями',
   },
+  'Suggest an idea': { es: 'Proponer una idea', fr: 'Proposer une idée', ru: 'Предложить идею' },
   'Debug logging': { es: 'Registro de depuración', fr: 'Journal de débogage', ru: 'Отладочный журнал' },
   'Every check, splice and save in the console (F12)': {
     es: 'Cada comprobación, inserción y guardado en la consola (F12)',
@@ -937,11 +938,11 @@ export const TEXTS = {
     fr: 'Tout reste dans votre navigateur. Pas de compte, pas de serveur, pas de pistage.',
     ru: 'Всё остаётся в вашем браузере. Без аккаунта, без сервера, без слежки.',
   },
-  "Something wrong? The extension's menu has a status line and a <1>Copy report</1> button for a <2>GitHub issue</2>.":
+  "Something wrong? Open the extension's menu, then Help: <1>Report a problem</1> opens a GitHub issue with the technical details already filled in.":
     {
-      es: '¿Algo va mal? El menú de la extensión tiene una línea de estado y un botón <1>Copiar informe</1> para una <2>incidencia de GitHub</2>.',
-      fr: "Un souci\u00a0? Le menu de l'extension a une ligne d'état et un bouton <1>Copier le rapport</1> pour un <2>ticket GitHub</2>.",
-      ru: 'Что-то не так? В меню расширения есть строка состояния и кнопка <1>Скопировать отчёт</1> для <2>issue на GitHub</2>.',
+      es: '¿Algo va mal? Abre el menú de la extensión y luego Ayuda: <1>Informar de un problema</1> abre una incidencia de GitHub con los datos técnicos ya rellenados.',
+      fr: "Un souci\u00a0? Ouvrez le menu de l'extension, puis Aide\u00a0: <1>Signaler un problème</1> ouvre un ticket GitHub avec les détails techniques déjà remplis.",
+      ru: 'Что-то не так? Откройте меню расширения, затем «Справка»: <1>Сообщить о проблеме</1> открывает issue на GitHub с уже заполненными техническими данными.',
     },
   '<1>Full guide</1> · <2>Privacy</2>': {
     es: '<1>Guía completa</1> · <2>Privacidad</2> (en inglés)',

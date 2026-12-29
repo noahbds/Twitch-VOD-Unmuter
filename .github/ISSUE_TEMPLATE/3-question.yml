@@ -1,0 +1,11 @@
+name: Question, or anything else
+description: How something works, a translation to correct, a thank you…
+labels: [question]
+body:
+  - type: textarea
+    id: message
+    attributes:
+      label: Your message
+      description: You can write in any language.
+    validations:
+      required: true

@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.3.2 (in progress: not released yet)
+
+- **New: *Report a problem* does the work for you.** In the menu's *Help* tab
+  and in the counter's panel, it opens a GitHub issue with the version, browser,
+  VOD and diagnostic report already filled in: say what happens, read it,
+  submit. Before, you had to copy the report, find the page and paste it.
+  - Nothing is published until you submit it, and the channels you auto-save
+    are left out, except those of failed saves.
+  - The report also says what the video is doing (stopped, waiting, no picture),
+    for black screens.
+- **New issue forms on GitHub**, for problems, ideas and questions, with links
+  to the common answers first.
+
 ## 3.3.1 (2026-12-29)
 
 - **Fixed: a VOD could stay on a black screen, loading for ever**, when Twitch
