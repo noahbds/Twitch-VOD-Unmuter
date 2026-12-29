@@ -65,6 +65,7 @@ eslint.config.mjs      ESLint, with the import rules (below)
 .git-blame-ignore-revs formatting-only commits, skipped by git blame
 web-ext-config.mjs     web-ext (lint, run)
 README.md, CHANGELOG.md, PRIVACY.md, LICENSE
+CONTRIBUTING.md, SECURITY.md
 ```
 
 `test/` (unit tests, `npm test`) is kept locally and not committed on `main`;

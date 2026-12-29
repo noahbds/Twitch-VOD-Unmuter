@@ -14,6 +14,8 @@ after Twitch deletes it.
 - 🟢 **Green seek bar** and a **counter next to the ⚙️ button**, with details
   on where each part's sound comes from
 
+Twitch VOD Unmuter is not affiliated with or endorsed by Twitch.
+
 ---
 
 ## Contents
@@ -30,12 +32,17 @@ after Twitch deletes it.
 - [Languages](#languages)
 - [Troubleshooting](#troubleshooting)
 - [Project files](#project-files)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
 ## Install
 
-Firefox: each [release](https://github.com/noahbds/vod-unmuter-extension/releases/latest)
+- **Chrome, Edge, Brave, Opera:** [Chrome Web Store](https://chromewebstore.google.com/detail/twitch-vod-unmuter/gfokohhooleebfblcdenhhiilinbiiog)
+- **Firefox:** [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/twitch-vod-unmuter/)
+
+Also for Firefox: each [release](https://github.com/noahbds/vod-unmuter-extension/releases/latest)
 has an `.xpi` signed by Mozilla; open it in Firefox to install it.
 
 To build it yourself (needs [Node.js](https://nodejs.org) 22 or newer):
@@ -681,3 +688,19 @@ extension. Firefox: `about:debugging`, *This Firefox*, then *Inspect*.
 How the code is organised (where each part runs, the folders, how the parts
 talk, the build and the rules for the code) is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## Contributing
+
+Bug reports, ideas, translations and code are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md). For a security problem, see
+[SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). The audio encoder shipped with the extension has its own
+licenses: MPL-2.0, and LGPL-2.1 for FFmpeg (in `licenses/aac-encoder/` of each
+build).
+
+Twitch is a trademark of Twitch Interactive, Inc.
