@@ -62,6 +62,44 @@ module.exports = {
     await fromPanel.waitForURL(/github/);
     check(fromPanel.url(), 'panel');
     await fromPanel.close();
+    // The browser refuses the tab: the report is copied, and the button still says so once the panel is redrawn.
+    const said = await b.page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const label = () => document.querySelector('.vu-foot .vu-link:not([title*="settings"])').textContent;
+      const open = window.open;
+      window.open = () => null;
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        value: async (x) => void (window.__copied = x),
+        configurable: true,
+      });
+      const first = document.querySelector('.vu-foot .vu-link');
+      first.click();
+      await wait(1500);
+      const badge = document.querySelector('.vu-ctrl .vu-btn');
+      const before = label();
+      window.postMessage({ source: 'vod-unmuter-bridge', languages: ['fr'] }, location.origin);
+      await wait(1500);
+      const redrawn = document.querySelector('.vu-foot .vu-link') !== first;
+      const after = label();
+      await wait(7000);
+      window.open = open;
+      return {
+        before,
+        redrawn,
+        after,
+        end: label(),
+        copied: /diagnostic report/.test(window.__copied || ''),
+        badge: !!badge,
+      };
+    });
+    t.ok(
+      /Copied/.test(said.before) &&
+        said.redrawn &&
+        /Copied/.test(said.after) &&
+        said.copied &&
+        !/Copied/.test(said.end),
+      `tab refused: copied, and says so ${JSON.stringify(said)}`,
+    );
     const pop = await b.ctx.newPage();
     await pop.setViewportSize({ width: 380, height: 560 });
     await pop.goto(b.popupUrl);

@@ -69,3 +69,39 @@ test('the video line tells a black screen', () => {
   assert.equal(videoLine(v), 'playing at 0 s, nothing to play yet (ready 0 of 4), no picture');
   assert.equal(videoLine(null), 'none on this page');
 });
+
+test("other VODs and channels aren't named, the watched one is", () => {
+  const head = [
+    ...HEAD.slice(0, 3),
+    '  - player job watched_1 2026-12-28 · Source (playing): 3 muted, ok 3, saved 3',
+    '  - page job hidden 2026-12-20 · 720p60 (auto-save): 3 muted, ok 3, saved 3',
+    '  - page job hidden · Source (auto-save) (paused): 3 muted, ok 3, saved 3',
+    ...HEAD.slice(3, 4),
+  ];
+  const log = [
+    'info  page: hidden 2026-12-20 · 720p60: saved 3 of 3 part(s)',
+    'info  player: watched_1 2026-12-28 · Source: checking 3 muted parts',
+    'info  auto-save: VOD 22222: 3/3 restorable muted segments saved',
+    'info  player: VOD 123456789: switched master playlist',
+    'warn  page: could not save the sound of part 3 of VOD 0a1b2c3d4e_hidden_44444_1797000000',
+    'info  page: storage limit (100 MB) reached: deleted the oldest saved VOD to make room: hidden',
+    'debug page: settings changed: autoChannels ["hidden"] → ["hidden","hidden_2"], channelRules {"hidden":{"paused":true}} → {}, badge true → false',
+  ].map((l) => '10:00:00 ' + l);
+  const { report: r } = fields(issueUrl([...head, '', '```', ...log, '```'].join('\n')));
+  assert.doesNotMatch(r, /hidden|22222|44444/);
+  assert.match(r, /job watched_1 2026-12-28 · Source \(playing\)/);
+  assert.match(r, /VOD 123456789: switched/);
+  assert.match(r, /page: another VOD · 720p60: saved 3 of 3/);
+  assert.match(r, /badge true → false/);
+});
+
+test('a self-check with several problems is whole, and is kept before the details', () => {
+  const check = `- Self-check: ${'a long problem; '.repeat(40)}the last problem`;
+  const jobs = Array.from(
+    { length: 90 },
+    (_, i) => `  - page job c${i} 2026-12-20 · Source (auto-save): 3 muted, ok 3`,
+  );
+  const url = issueUrl([...HEAD.slice(0, 3), ...jobs, check, '', '```', '10:00:00 info  page: x', '```'].join('\n'));
+  assert.ok(url.length <= MAX_URL);
+  assert.ok(fields(url).report.includes(check));
+});
