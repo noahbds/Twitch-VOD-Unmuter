@@ -390,6 +390,19 @@ The three ends (the end was seen by the API, 40 to 68 seconds after it):
   first version counted 0 rescued on the first two streams. It now asks again 10
   minutes later (tested, but not seen yet on a real muted stream).
 
+With Twitch's message (step 2), the same day, 10 streams followed at once:
+
+| Stream | Last sound stored after the message | The API said it | Muting seen after the message | Muted parts stored | Twitch's files then |
+|---|---|---|---|---|---|
+| 1 | 0.4 second | 11 seconds later | 1 min 41 s: 72 parts. 7 min 41 s: 180 | 180 of 180 | All 40 asked still there, both times |
+| 2 | 0.4 second | 23 seconds later | 4 min 53 s: 18 parts | 18 of 18 | **All 18 gone** |
+
+- **Both last catch-ups were in time,** by a minute or more.
+- **Twitch can mute in several goes:** 12 minutes of stream 1, then 30 a few minutes
+  later. Each was sorted when it was seen.
+- **It isn't needed everywhere.** Auto-save would probably have been enough for stream 1. Stream 2
+  was only saved by this. The week of real use must say how often each happens.
+
 What it does otherwise than written above:
 
 - **A catch-up is 20 minutes of stream at most** (120 parts, about 2 seconds). A long
@@ -460,12 +473,13 @@ first.
 
 #### Still to find out
 
-- How often the last catch-up arrives in time. It should: 60 parts take about 2
-  seconds, and the earliest muting seen came about 45 seconds after the end. But only
-  8 muted streams were followed. If it is late, up to 10 minutes of stream are at risk.
-- Whether the connection for Twitch's message stays open. Chrome keeps an extension
-  awake while messages come (from version 116); Firefox isn't known. Only tried from
-  Node so far.
+- How often the last catch-up arrives in time, over many streams: with Twitch's message,
+  2 of 2 so far.
+- Whether the connection for Twitch's message stays open for hours in Firefox. Left alone
+  for 2 minutes, it did, with the 30-second looks. In Chrome it stayed open for more than
+  half an hour.
+- How much it saves that auto-save would have missed. If that is very little, it isn't
+  worth releasing.
 - Long streams muted while still live: a user of TwitchDownloader
   [says it happens](https://github.com/lay295/TwitchDownloader/issues/1309). Not seen
   on 167 recordings; the regular catch-ups would cover most of it.
