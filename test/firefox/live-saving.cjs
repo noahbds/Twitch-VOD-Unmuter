@@ -99,9 +99,13 @@ async function run() {
     const was = (await local('liveState')).signal;
     ok(was.open, `connected for Twitch's message of the end: ${JSON.stringify(was)}`);
     if (process.env.VU_IDLE) {
+      await call('alarms.create', ['vu-end-watch', { delayInMinutes: 0.1, periodInMinutes: 2 }]);
       await sleep(Number(process.env.VU_IDLE) * 1000);
       const is = (await local('liveState')).signal;
-      ok(is.open && is.since === was.since, `still the same connection later: ${JSON.stringify(is)}`);
+      ok(
+        is.open && is.since === was.since && is.lastAt > was.lastAt + 3e4,
+        `still the same connection later: ${JSON.stringify(is)}`,
+      );
     }
     const state = await local('liveState');
     Object.assign(state.streams[live.vodId], { live: false, endedAt: Date.now(), endSeenAt: Date.now() });
@@ -131,7 +135,10 @@ async function run() {
     await driver.executeScript("location.href = '/pages/menu/menu.html?tab=live'");
     await sleep(3000);
     const menu = await driver.executeScript('return document.querySelector("#panel-live").innerText');
-    ok(/of sound · [\d.]+ [MG]B/.test(menu) && !/undefined|NaN/.test(menu), "the menu's Live tab lists the recording");
+    ok(
+      /(of sound|de son|de audio) · [\d.,]+ [MG][Bo]/.test(menu) && !/undefined|NaN/.test(menu),
+      `the menu's Live tab lists the recording: ${menu.replace(/\s+/g, ' ').slice(0, 300)}`,
+    );
   } finally {
     await driver.quit();
   }
