@@ -105,22 +105,22 @@ function listenTo(port) {
  * answer.
  */
 export function reconnectStore(port) {
+  const lost = [...waiting];
   listenTo(port);
   for (const [fn, args] of setup) callStore(fn, args).catch(() => {});
-  sendAgain(Infinity);
+  sendAgain(lost);
 }
 
 /**
- * The storage worker died: the requests sent before `before` got no answer
+ * The storage worker died: these requests (entries of `waiting`) got no answer
  * and won't. They are sent again, once: every one of them can be done twice
  * with the same result, in case it was written just before. Not the long ones
  * (LONG): they fail, as compressing may be what stopped it, and the next run
  * takes them up; and one that was there for two crashes answers "unavailable".
  */
-function sendAgain(before) {
+function sendAgain(lost) {
   restarts++;
-  for (const [id, w] of [...waiting]) {
-    if (w.sentAt >= before) continue;
+  for (const [id, w] of lost) {
     waiting.delete(id);
     clearTimeout(w.timer);
     if (LONG.has(w.q.fn)) w.q.reject(new Error('the storage worker stopped'));
@@ -158,7 +158,7 @@ if (!IS_PAGE) {
       const d = ev.data;
       if (!d) return;
       if (d.to === INSTANCE) answer(d);
-      else if (d.restarted) sendAgain(d.restarted);
+      else if (d.restarted) sendAgain([...waiting].filter(([, w]) => w.sentAt < d.restarted));
       else if (d.lost) loseStore();
     });
     send = (msg) => ch.postMessage(Object.assign({ from: INSTANCE }, msg));
