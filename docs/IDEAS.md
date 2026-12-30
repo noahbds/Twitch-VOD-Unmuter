@@ -176,9 +176,8 @@ in Node, except for storing: the browser adds its own.
 #### How it works
 
 0. **The extension chooses the channels,** unless the viewer wants to (see *What the
-   viewer sees*). Among those auto-save follows: a channel that has already lost sound is saved live from its next stream. Not one whose
-   `-unmuted` backups last (most `.mp4` ones), nor one that is never muted. If its
-   sound starts lasting, it goes back to today's auto-save.
+   viewer sees*). Among those auto-save follows: a channel that was muted before, or is new. Not one
+   never muted, and not an `.mp4` recording: Twitch keeps its sound, so it is left to today's auto-save.
 1. **Quick catch-ups, not a recording.** The recording can be read from its start at
    any time, so nothing has to run all along. Every 10 minutes, the parts that
    appeared since the last time are downloaded (60 parts, a few seconds).
@@ -193,21 +192,37 @@ in Node, except for storing: the browser adds its own.
    and compressed as today, with the parts around them for clean joins. The rest
    waits 3 hours, in case more is muted, then is deleted.
 6. **What is missing** (computer off, network) goes to today's auto-save.
-7. **At most 5 streams at once** in automatic, those that lose the most first. They share one
+7. **At most 6 streams at once** in automatic, those that lose the most first. They share one
    queue of downloads: more streams make it longer, not heavier. It slows down in a
    tab the viewer uses, like auto-save.
 
-**The choice of channels, tried on 20 days of the export** (285 streams, 3,914 parts
-lost), as if the computer was always on:
+**The choice of channels** was first "after a first loss". On 2026-12-30 it was tried
+again on the same 20 days of the export (288 streams, 60 channels, 3,507 parts lost),
+with the kind of each recording asked to Twitch. The computer is taken as always on.
 
-| Rule | Lost parts covered | Downloads a day |
-|---|---|---|
-| Every channel | 100% | 7.6 GB (22 streams at once at most) |
-| After a first loss, 5 at once | 54% | 2.1 GB |
-| After a first loss, 3 at once | 50% | 1.8 GB |
+| Kind | Streams | Muted parts | Lost |
+|---|---|---|---|
+| `.mp4` | 124 | 12,169 | 15, on 1 stream |
+| `.ts` | 164 | 9,919 | **3,492, on 48 streams** |
 
-The other 46% is the first loss of each channel, before anything is known about it.
-It happens once per channel, so the share covered should grow with time.
+| Rule | Lost parts covered | Only streams checked within 3 hours | Downloads a day |
+|---|---|---|---|
+| After a first loss, 5 at once (before) | 52% | 79% | 2.2 GB |
+| `.ts`, muted before, 5 at once | 64% | 97% | 2.3 GB |
+| `.ts`, muted before or new, 5 at once | 91% | 95% | 3.1 GB |
+| **`.ts`, muted before or new, 6 at once (now)** | **98%** | not counted | 3.3 GB |
+| The same, 8 at once | 98% | not counted | 3.5 GB |
+| Every `.ts` stream, no limit | 100% | not counted | 4.8 GB |
+
+- **A channel can have both kinds:** 8 of the 60 did. So each stream is looked at when it is
+  first followed: its list of parts is read, and an `.mp4` one is left at once.
+- Before, sound that lasted on a channel's `.mp4` recordings kept its `.ts` ones from
+  being saved. Some of those lost sound (Ponce, Domingo).
+- Auto-save notes the kind of each VOD it checks (`mp4`), for the menu and its estimates.
+- **Limits:** one user's channels, 20 days. Some of the losses were on streams only
+  checked days later, where a prompt auto-save might have been enough. Hence the third column.
+- On the web, nothing better was found: other tools give from some hours to a day or more
+  for how long the sound lasts, and none says what it depends on.
 
 Nothing is compressed before the muting: about 96% is thrown away, so that would be
 work for nothing. Only the video-file wrapping is removed.

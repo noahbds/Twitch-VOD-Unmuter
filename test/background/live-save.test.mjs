@@ -80,6 +80,7 @@ globalThis.browser = {
 };
 for (const k of ['log', 'info', 'warn']) console[k] = () => {};
 const { BUILD } = await import('../../src/common/build-id.js');
+const { LIVE_KEPT } = await import('../../src/common/live-choice.js');
 const { setDevMode } = await import('../../src/background/background-state.js');
 const { DELETED, dueFor, liveAsk, liveDone, liveTick } = await import('../../src/background/live-save.js');
 const { waitLiveWatchIdle } = await import('../../src/dev/collect/background/live-watch.js');
@@ -93,6 +94,7 @@ const start = (more = {}) => {
       channels: {},
       vods: {
         1: { channel: 'loses', endedAt: 1, lastRun: 2, muted: 9, restorable: 1 },
+        2: { channel: 'fine', endedAt: 1, lastRun: 2, muted: 0, restorable: 0 },
         50: { channel: 'loses', live: true, createdAt: new Date(now - 60 * MIN).toISOString(), title: 'Now' },
         51: { channel: 'fine', live: true, createdAt: new Date(now).toISOString() },
       },
@@ -177,8 +179,8 @@ test('automatic: the channel that lost sound is caught up with at once, then eve
     await liveTick();
   }
   assert.equal(tab.sent[1].why, '10 minutes');
-  assert.equal(stream(51), undefined, 'a channel that never lost sound is left alone');
-  assert.equal(stores.local.liveState.choices.find((c) => c.login === 'fine').reason, 'unknown');
+  assert.equal(stream(51), undefined, 'a channel never muted is left alone');
+  assert.equal(stores.local.liveState.choices.find((c) => c.login === 'fine').reason, 'unmuted');
   await report({ had: 100, added: 60, there: 160 });
 });
 
@@ -300,21 +302,52 @@ const followed = () =>
     .filter((s) => !s.stopped)
     .map((s) => s.channel);
 
-test('automatic: five streams at once, those that lose the most; ticked ones are never left out', async () => {
+test('automatic: six streams at once, those that lose the most; ticked ones are never left out', async () => {
   many(7);
   await liveTick();
-  assert.deepEqual(followed(), ['chan0', 'chan1', 'chan2', 'chan3', 'chan4']);
-  assert.equal(reasons().chan5, 'over');
+  assert.deepEqual(followed(), ['chan0', 'chan1', 'chan2', 'chan3', 'chan4', 'chan5']);
+  assert.equal(reasons().chan6, 'over');
   const rules = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`chan${i}`, { live: true }]));
   many(7, { liveSave: 'manual', channelRules: rules });
   await liveTick();
   assert.equal(followed().length, 7);
 });
 
+test('automatic: an MP4 recording is left at once, whatever its channel, and saved if you tick it', async () => {
+  start();
+  const { vods } = stores.local.autoState;
+  Object.assign(vods[1], { mp4: true });
+  await liveTick();
+  assert.deepEqual([tab.sent[0].vodId, tab.sent[0].auto], ['50', true], 'looked at: it can be of the other kind');
+  assert.equal(reasons().loses, 'lost');
+  await report({ left: LIVE_KEPT, there: undefined, added: undefined });
+  assert.equal(stream().stopped, LIVE_KEPT);
+  assert.equal(reasons().loses, 'lasts');
+  for (let i = 0; i < 3; i++) {
+    now += 11 * MIN;
+    await liveTick();
+  }
+  assert.equal(tab.sent.length, 1, 'looked at once');
+  Object.assign(stores.sync, { liveSave: 'manual', channelRules: { loses: { live: true } } });
+  await liveTick();
+  assert.equal(stream().stopped, undefined);
+  assert.equal(tab.sent[1].auto, false);
+});
+
+test('automatic: a channel muted before, or new, is saved before it loses anything', async () => {
+  start();
+  const { vods } = stores.local.autoState;
+  Object.assign(vods[1], { muted: 9, restorable: 9 });
+  delete vods[2];
+  await liveTick();
+  assert.deepEqual(followed().sort(), ['fine', 'loses']);
+  assert.deepEqual([reasons().loses, reasons().fine], ['muted', 'unknown']);
+});
+
 test('little space left: the channels that lose the least give way, one after the other', async () => {
   many(5);
   await liveTick();
-  await report({ space: { limit: 4e9, room: 3e8, vods: [] } });
+  await report({ space: { limit: 4e9, room: 2.5e8, vods: [] } });
   await liveTick();
   await liveTick();
   await liveTick();

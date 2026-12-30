@@ -179,6 +179,7 @@ export function recordResult(result) {
       error: result.ok ? null : result.error || 'failed',
       limitReached: !!result.limitReached,
     });
+    if (typeof result.mp4 === 'boolean') rec.mp4 = result.mp4;
     noteLasting(state.channels[rec.channel], rec, result);
     const sentFor = rec.runMutedSeconds ?? null;
     const shown = result.mutedSeconds ?? (rec.muted ? Infinity : 0);

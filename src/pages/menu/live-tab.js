@@ -48,7 +48,7 @@ const warning = (day) =>
 const help = (mode) =>
   ({
     off: () => t('Turn it on to keep sound that Twitch would delete'),
-    auto: () => t('Channels that already lost sound for good'),
+    auto: () => t('Channels whose sound Twitch may delete'),
     manual: () => t('Only the channels you tick below'),
   })[mode]();
 const STORED = { autoState: { vods: {}, channels: {} }, followedChannels: null, liveState: null, liveHintSeen: false };

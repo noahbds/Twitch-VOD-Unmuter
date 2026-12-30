@@ -26,22 +26,22 @@ test('what a channel lost: only finished VODs, whose check worked', () => {
   assert.equal(lossesOf(state, 'broken').lost, 0);
 });
 
-test('automatic: those that lost sound, most lost first; the others say why not', () => {
+test('automatic: lost sound, most first, then muted before, then new; the others say why not', () => {
   const list = chooseLive({ liveSave: 'auto', channelRules: { off: { paused: true } } }, state, all);
   assert.deepEqual(
-    list.slice(0, 2).map((c) => [c.login, c.chosen, c.reason]),
+    list.filter((c) => c.chosen).map((c) => [c.login, c.reason]),
     [
-      ['loses', true, 'lost'],
-      ['less', true, 'lost'],
+      ['loses', 'lost'],
+      ['less', 'lost'],
+      ['keeps', 'muted'],
+      ['new', 'unknown'],
     ],
   );
   const why = Object.fromEntries(list.map((c) => [c.login, c.reason]));
-  assert.equal(why.keeps, 'whole');
   assert.equal(why.never, 'unmuted');
-  assert.equal(why.new, 'unknown');
   assert.equal(why.lasts, 'lasts');
   assert.equal(why.off, 'paused');
-  assert.equal(list.filter((c) => c.chosen).length, 2);
+  assert.equal(list.find((c) => c.login === 'lasts').look, true, 'its next stream can be of the other kind');
 });
 
 test('by hand: only the ticked ones, a paused one never', () => {
@@ -64,4 +64,15 @@ test('the setting and the tick survive a backup, wrong values do not', () => {
 test('what only live saving kept still counts as lost', () => {
   const kept = { vods: { 1: over('loses', 40, 40, { rescued: 38 }) } };
   assert.equal(lossesOf(kept, 'loses').lost, 38);
+});
+
+test('the kind of the last recording says whether Twitch keeps the sound', () => {
+  const of = (...mp4) => ({
+    vods: Object.fromEntries(mp4.map((x, i) => [i, over('both', 9, 9, { endedAt: i + 1, mp4: x })])),
+    channels: { both: { lasting: [[100, 1]] } },
+  });
+  const first = (st) => chooseLive({ liveSave: 'auto' }, st, ['both'])[0];
+  assert.equal(first(of(true, false)).reason, 'muted', 'sound that lasted on MP4 says nothing of the .ts ones');
+  const kept = first(of(false, true));
+  assert.deepEqual([kept.chosen, kept.reason, kept.look, kept.wanted], [false, 'lasts', true, 'muted']);
 });

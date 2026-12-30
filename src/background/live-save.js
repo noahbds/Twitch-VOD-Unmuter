@@ -6,6 +6,7 @@
 // LIVE_WAIT_HOURS after the stream.
 import {
   chooseLive,
+  LIVE_KEPT,
   followedLive,
   LIVE_AT_ONCE,
   LIVE_EVERY_MINUTES,
@@ -242,12 +243,13 @@ function choose(state, settings, autoState, channels) {
     if (least) stop(least, LOW);
   }
   const live = Object.entries((autoState && autoState.vods) || {})
-    .filter(([id, v]) => v.live && !v.skip && (!state.streams[id] || [OFF, FOUND].includes(state.streams[id].stopped)))
+    .filter(([id, v]) => v.live && !v.skip && (!state.streams[id] || canFollow(state.streams[id], by.get(v.channel))))
     .map(([id, v]) => ({ id, v, c: by.get(v.channel) }))
-    .filter((x) => x.c && x.c.chosen)
-    .sort((a, b) => b.c.lost - a.c.lost || a.id.localeCompare(b.id));
+    .filter((x) => x.c && (x.c.chosen || x.c.look))
+    .sort((a, b) => b.c.lost - a.c.lost || b.c.muted - a.c.muted || a.id.localeCompare(b.id));
   for (const { id, v, c } of live) {
     if (following(state).length >= places) {
+      if (c.look) continue;
       const reason = places < LIVE_AT_ONCE ? 'full' : 'over';
       Object.assign(c, { chosen: false, reason, wanted: c.reason });
       continue;
@@ -259,16 +261,24 @@ function choose(state, settings, autoState, channels) {
       { cleaned: undefined, cleanAgainAt: undefined },
     ));
     log('info', `live saving: following ${v.channel}'s stream (VOD ${id})`);
-    emit('follow', s, { why: c.reason, streamedAt: s.streamedAt, title: s.title });
+    emit('follow', s, { why: c.wanted || c.reason, streamedAt: s.streamedAt, title: s.title });
   }
-  for (const c of state.choices)
-    c.live = Object.values(state.streams).some((s) => s.channel === c.login && s.live && !s.stopped);
+  for (const c of state.choices) {
+    const now = Object.values(state.streams).filter((s) => s.channel === c.login && s.live);
+    c.live = now.some((s) => !s.stopped);
+    if (c.live && c.look) Object.assign(c, { chosen: true, reason: c.wanted });
+    else if (settings.liveSave === 'auto' && !c.live && now.some((s) => s.stopped === LIVE_KEPT))
+      Object.assign(c, { chosen: false, reason: 'lasts' });
+  }
   const old = Object.values(state.streams)
     .filter((s) => (s.stopped || s.final) && !holds(s))
     .sort((a, b) => b.followedAt - a.followedAt)
     .slice(STREAMS_KEPT);
   for (const s of old) delete state.streams[s.vodId];
 }
+/** Whether a stream left before is taken up: after a pause, or ticked by the user though Twitch keeps its sound. */
+const canFollow = (s, c) =>
+  [OFF, FOUND].includes(s.stopped) || (s.stopped === LIVE_KEPT && !!c && c.reason === 'ticked');
 /** Why streams stop when live saving is turned off: turned on again, they are taken up. */
 const OFF = 'live saving was turned off';
 /** Why a stream is left when space gets short. */
@@ -322,7 +332,7 @@ const noteWaiting = (why) =>
  * whether a tab may be opened for it. The sound of a VOD that auto-save leaves
  * alone (you deleted it, or watched it whole) isn't moved to the saves.
  */
-async function sendNext({ open, autoState }, streams, now, slept) {
+async function sendNext({ open, autoState, auto }, streams, now, slept) {
   const [next] = streams
     .map((s) => ({ s, due: dueFor(s, now, slept) }))
     .filter((x) => x.due)
@@ -342,6 +352,7 @@ async function sendNext({ open, autoState }, streams, now, slept) {
     title: s.title,
     streamedAt: s.streamedAt,
     after: s.restAfter,
+    auto: !!auto,
     ranges: s.ranges,
     leave,
     sure: (s.refusals || 0) >= MAX_REFUSALS,
@@ -423,7 +434,7 @@ async function tick() {
     return { streams: Object.values(state.streams), slept: hole > 0 };
   });
   if (await taskGoing()) return;
-  await sendNext({ open: settings.autoOpenTab, autoState }, streams, now, slept);
+  await sendNext({ open: settings.autoOpenTab, autoState, auto: settings.liveSave === 'auto' }, streams, now, slept);
 }
 
 /** Notes a finished catch-up in the stream's record. Without space it isn't a failure: streams that end make some. */

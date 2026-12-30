@@ -7,7 +7,7 @@ import { isPaused } from './settings-defaults.js';
 /** Minutes between two catch-ups of a stream. */
 export const LIVE_EVERY_MINUTES = 10;
 /** Streams followed at once in automatic, those that lose the most first. Channels ticked by the user aren't limited. */
-export const LIVE_AT_ONCE = 5;
+export const LIVE_AT_ONCE = 6;
 /** Parts of one catch-up (20 minutes of stream): the rest follows, after any stream that is ending. */
 export const LIVE_PARTS_AT_ONCE = 120;
 /** The most the sound of streams not over yet may take. What waits after the end is deleted within hours. */
@@ -36,10 +36,18 @@ export const followedLive = (state) =>
 /** How long sound that wasn't muted is kept after the stream. */
 export const LIVE_WAIT_HOURS = 3;
 
-/** Why a channel is saved live (the first two), or isn't. */
+/**
+ * Why automatic leaves an MP4 recording: Twitch keeps a copy of its muted sound.
+ * On 20 days of streams (288, 60 channels), 3,492 of the 3,507 parts lost were
+ * on .ts recordings. A channel can have both kinds, so each stream is looked at.
+ */
+export const LIVE_KEPT = "Twitch keeps this kind of recording's sound";
+
+/** Why a channel is saved live (the first three, and `unknown` in automatic), or isn't. */
 export const LIVE_REASONS = {
   ticked: 'ticked by you',
   lost: 'it lost sound before',
+  muted: 'muted before: its sound could be lost',
   unticked: 'not ticked',
   lasts: 'Twitch keeps its sound: not needed',
   whole: 'muted before, but nothing was lost',
@@ -79,28 +87,44 @@ export function weekBytes(state, login, now) {
   return (ms / 36e5) * LIVE_BYTES_PER_HOUR;
 }
 
-/** Whether a channel would be saved live, and why: { chosen, reason, vods, muted, lost }. */
+/**
+ * Whether Twitch keeps the sound of a channel's recordings: its last one was an
+ * MP4 file, or, when that isn't known, sound was still there days later.
+ */
+function keepsSound(state, login) {
+  const known = Object.values(state.vods || {})
+    .filter((v) => v.channel === login && v.endedAt && typeof v.mp4 === 'boolean')
+    .sort((a, b) => b.endedAt - a.endedAt)[0];
+  return known ? known.mp4 : lastingOf((state.channels || {})[login]) === 'long';
+}
+
+/**
+ * Whether a channel would be saved live, and why: { chosen, reason, vods, muted,
+ * lost }. Automatic takes those muted before, and new ones: waiting for a first
+ * loss covered 52% of the lost parts, this 98% (docs/IDEAS.md, 21). `look`: its
+ * recordings are usually kept by Twitch, but its stream has to be looked at, as
+ * it can be of the other kind (then `wanted` is the reason).
+ */
 function verdict(settings, state, login) {
   const known = lossesOf(state, login);
   const say = (chosen, reason) => Object.assign({ login, chosen, reason }, known);
   if (isPaused(settings, login)) return say(false, 'paused');
-  const lasts = lastingOf((state.channels || {})[login]) === 'long';
+  const lasts = keepsSound(state, login);
   if (settings.liveSave === 'manual') {
     const ticked = !!((settings.channelRules || {})[login] || {}).live;
     return Object.assign(say(ticked, ticked ? 'ticked' : 'unticked'), lasts ? { lasts } : null);
   }
-  if (lasts) return say(false, 'lasts');
-  if (known.lost) return say(true, 'lost');
-  if (known.muted) return say(false, 'whole');
-  return say(false, known.vods ? 'unmuted' : 'unknown');
+  if (known.vods && !known.muted) return say(false, 'unmuted');
+  const wanted = known.lost ? 'lost' : known.muted ? 'muted' : 'unknown';
+  return lasts ? Object.assign(say(false, 'lasts'), { look: true, wanted }) : say(true, wanted);
 }
 
 /**
- * Every auto-save channel, those that lose the most first: [{ login, chosen,
- * reason (LIVE_REASONS), vods, muted, lost }]. `channels`: the auto-save list,
+ * Every auto-save channel, those that lose the most first, then those muted the
+ * most: [{ login, chosen, reason (LIVE_REASONS), vods, muted, lost }]. `channels`: the auto-save list,
  * paused ones too; `state`: auto-save's (background-state.js).
  */
 export const chooseLive = (settings, state, channels) =>
   channels
     .map((login) => verdict(settings, state || {}, login))
-    .sort((a, b) => b.chosen - a.chosen || b.lost - a.lost || a.login.localeCompare(b.login));
+    .sort((a, b) => b.chosen - a.chosen || b.lost - a.lost || b.muted - a.muted || a.login.localeCompare(b.login));

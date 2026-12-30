@@ -4,7 +4,7 @@
 // what was kept and what Twitch still has. Hours later, the rest is deleted.
 // The background asks (background/live-save.js); store-worker/live-db.js stores.
 import { scope } from '../../common/global-scope.js';
-import { LIVE_PARTS_AT_ONCE } from '../../common/live-choice.js';
+import { LIVE_KEPT, LIVE_PARTS_AT_ONCE } from '../../common/live-choice.js';
 import { inParallel, sleep } from '../../common/timing.js';
 import { isMiss } from '../../common/twitch-files.js';
 import { inflate } from '../../media/deflate.js';
@@ -194,6 +194,7 @@ function foldersOf(url) {
  *   answer for is `failed`: both are asked for again at the next catch-up.
  * - The other saves share the queue of downloads: only a few of ours wait in
  *   it, so a first catch-up of hours of stream doesn't hold them up.
+ * - In automatic (`task.auto`), an MP4 recording is `left` to auto-save.
  * - `steps`: milliseconds in each step, added up over the parts.
  */
 async function catchUp(task, out) {
@@ -207,6 +208,7 @@ async function catchUp(task, out) {
   if (task.why === 'end') await callStore('liveOver', [task.vodId]);
   const { base, vod } = foldersOf(list.url);
   const { parts, init: initName, ended } = readParts(list.text, task.ranges);
+  if (initName && task.auto && task.why === 'first') return Object.assign(out, { left: LIVE_KEPT });
   const init = initName ? await download(new URL(initName, base).href) : null;
   if (initName && !init) throw new Error("the recording's MP4 header is gone");
   const have = new Set([...stored.nums, ...stored.moved]);

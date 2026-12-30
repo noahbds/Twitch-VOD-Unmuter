@@ -1,6 +1,7 @@
 // Menu, Live tab. Pure: the words for what the background notes of live saving
 // (background/live-save.js): its reasons, a stream's history, times and sizes.
 // The background writes its reasons in English: they are translated here.
+import { LIVE_KEPT } from '../../../common/live-choice.js';
 import { shownError } from '../../../common/stored-errors.js';
 import { t, tn } from '../../../common/translate.js';
 
@@ -23,13 +24,14 @@ export function reasonText(reason) {
   const known = {
     ticked: () => t('ticked by you'),
     lost: () => t('it lost sound before'),
+    muted: () => t('muted before: its sound could be lost'),
     unticked: () => t('not ticked'),
     lasts: () => t('Twitch keeps its sound: not needed'),
     whole: () => t('muted before, but nothing was lost'),
     unmuted: () => t('never seen muted'),
     unknown: () => t('no finished stream seen yet'),
     paused: () => t('auto-save is paused for it'),
-    over: () => t('chosen, but 5 other streams come first'),
+    over: () => t('chosen, but 6 other streams come first'),
     full: () => t('little space is left: channels that lose more come first'),
   }[reason];
   return known ? known() : reason;
@@ -39,6 +41,7 @@ export function reasonText(reason) {
 export function whyText(why) {
   const known = {
     'live saving was turned off': () => t('saving during the stream was turned off'),
+    [LIVE_KEPT]: () => t('Twitch keeps its sound: not needed'),
     'you deleted it': () => t('you deleted it'),
     'little space is left, and other channels lose more': () => t('little space is left, and other channels lose more'),
     'its channel left auto-save': () => t('its channel left auto-save'),

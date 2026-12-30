@@ -1189,11 +1189,11 @@ export const TEXTS = {
     fr: 'Cochez au moins une chaîne ci-dessous.',
     ru: 'Отметьте ниже хотя бы один канал.',
   },
-  'Automatic takes channels that already lost sound for good. None of yours has so far. To choose yourself, pick "I choose".':
+  'Automatic takes the channels Twitch muted before, and new ones. None of yours needs it so far. To choose yourself, pick "I choose".':
     {
-      es: 'El modo automático toma los canales que ya perdieron audio para siempre. De momento, ninguno de los tuyos. Para elegir tú, usa «Yo elijo».',
-      fr: "Le mode automatique prend les chaînes qui ont déjà perdu du son pour de bon. Aucune des vôtres pour l'instant. Pour choisir vous-même, prenez «\u00a0Je choisis\u00a0».",
-      ru: 'Автоматически берутся каналы, уже терявшие звук навсегда. Среди ваших таких пока нет. Чтобы выбрать самому, нажмите «Я выбираю».',
+      es: 'El modo automático toma los canales que Twitch ya silenció y los nuevos. De momento, ninguno de los tuyos lo necesita. Para elegir tú, usa «Yo elijo».',
+      fr: "Le mode automatique prend les chaînes déjà coupées par Twitch, et les nouvelles. Aucune des vôtres n'en a besoin pour l'instant. Pour choisir vous-même, prenez «\u00a0Je choisis\u00a0».",
+      ru: 'Автоматически берутся каналы, которые Twitch уже заглушал, и новые. Вашим это пока не нужно. Чтобы выбрать самому, нажмите «Я выбираю».',
     },
   '{size} of {limit}': { es: '{size} de {limit}', fr: '{size} sur {limit}', ru: '{size} из {limit}' },
   'Nearly full: new sound soon stops being stored.': {
@@ -1264,6 +1264,11 @@ export const TEXTS = {
   'in {time}': { es: 'en {time}', fr: 'dans {time}', ru: 'через {time}' },
   'ticked by you': { es: 'marcado por ti', fr: 'cochée par vous', ru: 'отмечен вами' },
   'it lost sound before': { es: 'ya perdió audio', fr: 'elle a déjà perdu du son', ru: 'уже терял звук' },
+  'muted before: its sound could be lost': {
+    es: 'silenciado antes: su audio podría perderse',
+    fr: 'déjà coupée\u00a0: son audio pourrait être perdu',
+    ru: 'уже заглушался: звук может пропасть',
+  },
   'not ticked': { es: 'sin marcar', fr: 'non cochée', ru: 'не отмечен' },
   'Twitch keeps its sound: not needed': {
     es: 'Twitch conserva su audio: no hace falta',
@@ -1286,10 +1291,10 @@ export const TEXTS = {
     fr: 'sa sauvegarde auto est en pause',
     ru: 'его автосохранение на паузе',
   },
-  'chosen, but 5 other streams come first': {
-    es: 'elegido, pero otros 5 directos van antes',
-    fr: 'choisie, mais 5 autres directs passent avant',
-    ru: 'выбран, но сначала идут 5 других эфиров',
+  'chosen, but 6 other streams come first': {
+    es: 'elegido, pero otros 6 directos van antes',
+    fr: 'choisie, mais 6 autres directs passent avant',
+    ru: 'выбран, но сначала идут 6 других эфиров',
   },
   'little space is left: channels that lose more come first': {
     es: 'queda poco espacio: van antes los canales que más pierden',
@@ -1442,10 +1447,10 @@ export const TEXTS = {
     fr: 'Activez pour garder le son que Twitch supprimerait',
     ru: 'Включите, чтобы сохранить звук, который Twitch удалил бы',
   },
-  'Channels that already lost sound for good': {
-    es: 'Canales que ya perdieron audio para siempre',
-    fr: 'Les chaînes qui ont déjà perdu du son pour de bon',
-    ru: 'Каналы, уже терявшие звук навсегда',
+  'Channels whose sound Twitch may delete': {
+    es: 'Canales cuyo audio Twitch puede borrar',
+    fr: 'Les chaînes dont Twitch peut supprimer le son',
+    ru: 'Каналы, звук которых Twitch может удалить',
   },
   'Only the channels you tick below': {
     es: 'Solo los canales que marques abajo',

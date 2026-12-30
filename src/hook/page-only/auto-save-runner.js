@@ -331,6 +331,7 @@ async function autoSave(vodId, meta) {
       note('muted parts announced by the API, not in the playlist yet', { parts: early.parts, seconds: early.seconds });
       log('info', '@auto-save', `VOD ${vodId}: ${early.parts} muted part(s) not in the playlist yet: saved already`);
     }
+    out.mp4 = /\.mp4\b/.test(text);
     out.muted = (text.match(/-muted\.(ts|mp4)/g) || []).length;
     out.mutedSeconds = 0;
     if (!out.muted) {

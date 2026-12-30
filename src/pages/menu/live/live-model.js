@@ -249,7 +249,7 @@ export function liveCard(state, { mode, on, now, task, going, name }) {
     mode === 'manual'
       ? t('Tick at least one channel below.')
       : t(
-          'Automatic takes channels that already lost sound for good. None of yours has so far. To choose yourself, pick "I choose".',
+          'Automatic takes the channels Twitch muted before, and new ones. None of yours needs it so far. To choose yourself, pick "I choose".',
         ),
   );
 }
