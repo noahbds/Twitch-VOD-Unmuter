@@ -61,6 +61,59 @@ a possible cause; the reporter hasn't confirmed it.
 | 19 | How long the storage will last | "Full in about 3 weeks", from what auto-save added lately, next to the storage bar | idea | S | |
 | 20 | What auto-save saved and missed | A short summary per channel over the last weeks: saved in time, already deleted. Helps choose which channels to keep | idea | M | |
 
+## Big ideas
+
+They could change what the extension can do. None is measured yet: that comes
+before any code.
+
+| # | What | Why | Sure? | Size | Version |
+|---|---|---|---|---|---|
+| 21 | Save the sound while the stream is live | Auto-save would no longer race against Twitch's deletions | idea | L | |
+| 22 | Auto-save on a computer that is always on | Nothing is saved while the computer sleeps | idea | L | |
+| 23 | Take the sound from clips | A clip made before the muting may still have its sound | idea | M | |
+
+### 21. Save the sound while the stream is live
+
+**Problem.** Auto-save starts once Twitch has muted the VOD, and often comes too
+late. In one export (one computer, 2026-12-14), 4,121 of 10,274 muted parts (40%)
+were already gone when auto-save last checked them.
+
+**Idea.** Twitch was never seen muting a VOD during its stream: the muting came 2
+to 4 minutes after the end. Until then, the growing VOD should have all its sound:
+
+1. Save the sound of the chosen channels as the stream goes.
+2. Wait for Twitch to mute the VOD.
+3. Keep the muted parts, delete the rest.
+
+It could also work for channels whose sound is always gone at the first check.
+
+**Cost.** About 95 MB per hour of stream with the audio-only file (about 260 KB
+for 10 s), most of it deleted later. So: chosen per channel, off by default. The
+computer must be on during the stream.
+
+**To measure first**, on a few real streams:
+
+- Is the audio-only file there during the stream? Without it, the downloads are
+  far bigger.
+- Do the VOD's files really have their sound until the muting?
+- Do the part numbers and times stay the same once the stream is over?
+- How much more would have been saved than today?
+
+**To decide.** What to do with the sound if the muting never comes, or if the VOD
+is deleted; how it counts in the storage limit.
+
+### 22. Auto-save on a computer that is always on
+
+A small program for a NAS or a Raspberry Pi, that saves the sound and writes a
+backup file to import in the extension. A second project to maintain. Idea 21
+needs it less: a stream is often watched with the computer on.
+
+### 23. Take the sound from clips
+
+Only short moments, but often the best ones. **To measure first:** whether clips
+of a muted part keep their sound, and whether their place in the VOD is known
+precisely enough.
+
 ## Project
 
 | # | What | Why | Sure? | Size | Version |
@@ -80,4 +133,6 @@ a possible cause; the reporter hasn't confirmed it.
 | A protocol version between the page and the storage worker | Both are in the same file: they always match |
 | Removing the listener in `timed-fetch.js` | It lets the player cancel a download that has started |
 | Automatic backups, or backups to an online service | Backups stay manual, and nothing leaves the browser |
+| Users sharing saved sound with each other | It would hand out copyrighted music, need a server, and break the privacy promise. The stores could remove the extension |
+| Rebuilding the sound with AI | A muted part is silent: there is nothing to rebuild from, the result would be invented |
 | Handling a part while it downloads (streaming) | Parts last about 10 s, and the sound is spread over the whole file: the end is needed first |
