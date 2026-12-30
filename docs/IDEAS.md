@@ -173,8 +173,8 @@ in Node, except for storing: the browser adds its own.
 
 #### How it works
 
-0. **The extension chooses the channels.** Among those auto-save follows: a channel
-   that has already lost sound is saved live from its next stream. Not one whose
+0. **The extension chooses the channels,** unless the viewer wants to (see *What the
+   viewer sees*). Among those auto-save follows: a channel that has already lost sound is saved live from its next stream. Not one whose
    `-unmuted` backups last (most `.mp4` ones), nor one that is never muted. If its
    sound starts lasting, it goes back to today's auto-save.
 1. **Quick catch-ups, not a recording.** The recording can be read from its start at
@@ -191,7 +191,7 @@ in Node, except for storing: the browser adds its own.
    and compressed as today, with the parts around them for clean joins. The rest
    waits 3 hours, in case more is muted, then is deleted.
 6. **What is missing** (computer off, network) goes to today's auto-save.
-7. **At most 5 streams at once,** those that lose the most first. They share one
+7. **At most 5 streams at once** in automatic, those that lose the most first. They share one
    queue of downloads: more streams make it longer, not heavier. It slows down in a
    tab the viewer uses, like auto-save.
 
@@ -257,8 +257,25 @@ work for nothing. Only the video-file wrapping is removed.
 
 #### What the viewer sees
 
-**One switch, off by default:** *Save during the stream*. No list of channels, no
-limit to choose: the extension decides the rest.
+**One switch, off by default:** *Save during the stream*. Once on, it has two modes:
+
+| Mode | Which channels | For whom |
+|---|---|---|
+| **Automatic** (the default) | The extension chooses, and changes its choice as it learns. Nothing to do | Nearly everyone |
+| **I choose** | Only the channels ticked by the viewer, even one that never lost sound | Those who want one channel for sure, or fewer downloads |
+
+- **The choice is in the auto-save channel list,** where each channel already has its
+  own options (pause, days kept). A tick, *Save during the stream*, appears there in
+  *I choose* only. In automatic, the list only shows which channels are saved live.
+- **Going to *I choose* starts from what automatic had chosen,** so there is no empty
+  list to fill. Going back to automatic keeps the ticks for the next time.
+- **A ticked channel is never left out by the limit of 5.** The space limit still
+  counts for all. If it stops a ticked channel, the menu says so.
+- **Next to each tick,** the channel's own cost and need: "about 1.2 GB a week, lost
+  34 parts lately", or "Twitch keeps its sound: not needed".
+- **Only auto-save channels** can be ticked. A paused channel isn't saved live either.
+- **Stored** as one setting for the mode (`off`, `auto`, `manual`) and `live: true` in
+  the channel's existing rule (`channelRules`), which stays small enough to be synced.
 
 Turning it on shows what it implies, to accept or cancel:
 
@@ -266,7 +283,7 @@ Turning it on shows what it implies, to accept or cancel:
 >
 > Twitch often deletes the sound as soon as it mutes a VOD. With this on, VOD
 > Unmuter saves the sound while the stream is still live, for channels that often
-> lose it.
+> lose it. You can also choose the channels yourself.
 >
 > - **Downloads:** about 100 MB per hour of stream. It can reach several GB a day:
 >   avoid it on a limited connection.
@@ -283,18 +300,75 @@ Turning it on shows what it implies, to accept or cancel:
 - **Turned off:** it stops downloading, and deletes what waits. Muted parts already in
   the real saves stay.
 
+#### The Dev page's *Live saving* tab
+
+In the dev version only (`dev-debugging`). It shows, measures and records; it starts
+nothing and changes nothing. It is built **with step 1**, not after: it is how the
+prototype is judged.
+
+**Now**
+
+- Each stream followed: channel, `.ts` or `.mp4`, live since, parts stored out of
+  parts there, how far behind live, next catch-up.
+- The mode, and for **every** auto-save channel why it is saved live or not (lost
+  before, backups last, never muted, over 5, ticked, no space).
+- The connection for Twitch's messages: open or not, since when, last message,
+  reconnections.
+- The waiting space: used, limit, per channel, and what will be deleted when.
+
+**Each stream, in order** (a timeline with exact times)
+
+- Catch-ups: why (10 minutes, waking up, end), parts, bytes, time, failures.
+- The end: when the recording ended, when the message came, when the API said it, and
+  when the last catch-up started and finished.
+- The muting: when it was seen, which parts, and **the margin**: how long the last part
+  was safe before it. Negative means too late.
+- The sorting: parts moved to the real saves, parts missing and why, parts deleted.
+- The result: **parts saved that would have been lost**, by asking Twitch once at the
+  muting which files are still there.
+
+**Totals and graphs**
+
+- The margins of all streams, and how many were too late.
+- Parts rescued, against bytes downloaded and bytes thrown away.
+- Per hour of stream: downloads, time spent unpacking and storing, space at its peak.
+- The automatic choice, judged afterwards: channels chosen for nothing, and channels
+  that lost sound without being chosen.
+- Memory where the browser tells it (Chrome). Processor time can't be read by an
+  extension: the time spent in each step is shown instead.
+
+**Problems it points out by itself**
+
+- A last catch-up later than the muting; a message that never came or came after the
+  API; a gap in the parts; a catch-up skipped, and why (asleep, no tab, another run).
+- Waiting sound past its time, more space used than counted, a part in neither place.
+- A part whose stored sound differs from Twitch's file, on a few parts per stream.
+
+**Log and export**
+
+- Every step in the log, under its own stage (`live`), to filter on it alone.
+- Kept apart from the other traces, so that a night of streams doesn't push them out.
+- In the export: `live/` with one file per stream, `tables/live.csv` with one line per
+  stream, and a part in `ai-summary.md`. As elsewhere, no token and no address.
+
+**Where.** `src/pages/dev/tabs/live-tab.js` (the tab), `src/dev/collect/` (what is
+recorded, in the background, the page and the storage worker), `src/dev/analysis/live.js`
+(the numbers) and `src/dev/analysis/findings/` (the problems).
+
 #### Order of work
 
 Each step can be tested alone. After 3.4.0: ideas 1, 2 and 17 make storing safer
 first.
 
-1. Dev version only: catch-ups and the separate database, for one channel. Nothing
-   is moved to the real saves. Compare with Twitch's files after the end.
+1. Dev version only: catch-ups and the separate database, for one channel, **with the
+   Dev page's tab**. Nothing is moved to the real saves. Compare with Twitch's files
+   after the end.
 2. The end of the stream: Twitch's message, the API as a fallback, and the last
    catch-up. Measure how often it comes before the deletion.
 3. Sorting, cleaning up, and the choice of the channels.
 4. The limit, full storage, sleep, crashes, two tabs.
-5. The switch, its warning and the menu, the texts in every language, the privacy page and the store texts.
+5. The switch, its two modes and its warning, the menu, the texts in every language, the
+   privacy page and the store texts.
 6. A week of real use on the channels that lose the most, then decide.
 
 #### Still to find out
