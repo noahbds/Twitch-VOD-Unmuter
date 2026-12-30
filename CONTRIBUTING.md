@@ -8,6 +8,8 @@ Thanks for wanting to help! You can write in any language.
 For a problem, the quickest way is the extension's menu: *Help*, then *Report a
 problem* (version 3.3.2 or later). It fills in the technical details for you.
 
+What may come next is in [docs/IDEAS.md](docs/IDEAS.md).
+
 Found a security problem? Don't open an issue: see [SECURITY.md](SECURITY.md).
 
 ## Changing the code
