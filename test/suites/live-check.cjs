@@ -24,7 +24,7 @@ module.exports = {
       if (s.panel) sawPanel = true;
       if (/\s\/\s/.test(s.c || '')) {
         final = s.c;
-        break;
+        if (sawPending && sawPanel) break;
       }
     }
     t.ok(sawPending, 'grey "not checked yet" parts on the seek bar during the check');
