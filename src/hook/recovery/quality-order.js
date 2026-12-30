@@ -2,7 +2,7 @@
 // check (donorDirs) and for saving (saveDirs, saveOrder: smaller files first
 // while they pay off on this VOD).
 
-import { known, renditions, settings } from '../base/hook-state.js';
+import { known, mp4Dirs, renditions, settings } from '../base/hook-state.js';
 import { perVod } from '../base/per-vod-notes.js';
 import { FALLBACK_DIRS, SUFFIXES } from '../../common/twitch-files.js';
 import { expectedBytes } from './request-limits.js';
@@ -19,15 +19,30 @@ export const allDirs = (job) => renditions.get(job.vodBase) || FALLBACK_DIRS;
  */
 const NEVER_LEFT = /^160p/;
 /**
- * Once Source has lost a part, 480p never had it either: 0 of 865 (the same
- * VODs) and 0 of 164 (32 other VODs), where 720p, 360p, audio_only and 1080p
- * each had some. So it isn't asked after Source. It stays for saving, and for
- * borrowing when you watch another quality: a 480p file is ~2 MB, Source ~10.
+ * Once Source has lost a part, 480p nearly never has it: 0 of 1,029 (101 VODs,
+ * 2026-12-12), then 3 of 1,050 that were left in 480p only (2026-12-30). So
+ * after Source it is asked once the bigger ones are refused, before the low
+ * qualities. When you watch another quality it stays first: a 480p file is
+ * ~2 MB, Source ~10.
  */
-const NOT_AFTER_SOURCE = /^480p/;
-/** The other qualities a part's sound can be borrowed from (see NOT_AFTER_SOURCE). */
-export const donorDirs = (job) =>
-  soundDirs(job).filter((d) => d !== job.dir && !(job.dir === 'chunked' && NOT_AFTER_SOURCE.test(d)));
+const LATE_AFTER_SOURCE = /^480p/;
+/** The other qualities a part's sound can be borrowed from (see LATE_AFTER_SOURCE). */
+export const donorDirs = (job) => {
+  const dirs = soundDirs(job).filter((d) => d !== job.dir);
+  if (job.dir !== 'chunked') return dirs;
+  const late = (d) => (d === 'audio_only' || height(d) > 480 ? 0 : LATE_AFTER_SOURCE.test(d) ? 1 : 2);
+  return dirs.sort((a, b) => late(a) - late(b));
+};
+/**
+ * A VOD with `.mp4` files (HEVC/AV1). Those keep "-unmuted" backups (33 of 39
+ * VODs), the `.ts` ones don't: 0 of 107 VODs, 0 of 346 requests (2026-12-29).
+ * So the backup is asked before audio_only's original on the first, after it
+ * on the others.
+ */
+export const hasMp4 = (job) => !!job.mp4 || !!(mp4Dirs.get(job.vodBase) || new Set()).size;
+/** The audio_only files, the likeliest first (see hasMp4). */
+export const audioSources = (job) =>
+  hasMp4(job) ? ['audio_only/-unmuted.ts', 'audio_only/.ts'] : ['audio_only/.ts', 'audio_only/-unmuted.ts'];
 /** The qualities a check asks, as the panel lists them. */
 export const checkedDirs = (job) => {
   const others = donorDirs(job);
@@ -132,8 +147,8 @@ export function smallerFirst(seg, dir, dirs = saveDirs(seg.job), urlOf = null, p
  * before the smaller originals (it is often there when they are gone).
  */
 const AUDIO_BACKUP = ['audio_only', '-unmuted.ts'];
-/** Whether to try AUDIO_BACKUP first for a part whose check found `dir`'s original. */
-export const backupFirst = (seg, dir, sfx, dirs = saveDirs(seg.job), proven = false) =>
+/** Whether to try AUDIO_BACKUP for a part whose check found `dir`'s original. */
+export const backupWorthIt = (seg, dir, sfx, dirs = saveDirs(seg.job), proven = false) =>
   sfx === '.ts' &&
   dir !== 'audio_only' &&
   dirs.includes('audio_only') &&
@@ -141,7 +156,7 @@ export const backupFirst = (seg, dir, sfx, dirs = saveDirs(seg.job), proven = fa
 
 /**
  * The files to download a part's sound from, in order: audio_only's backup
- * (backupFirst) and the smaller qualities worth a try (smallerFirst), then the file its check found (it is on
+ * (backupWorthIt; after its original on a `.ts` VOD: hasMp4) and the smaller qualities worth a try (smallerFirst), then the file its check found (it is on
  * Twitch), then every quality of saveDirs, in case that file is gone
  * since. Each entry is [dir, suffix, smaller] (suffix: '.ts' or
  * '-unmuted.ts'; smaller: tried only because it is smaller).
@@ -157,7 +172,10 @@ export function saveOrder(seg, dirs = saveDirs(seg.job), reserve = false) {
   const first = slash < 0 ? [seg.job.dir, src] : [src.slice(0, slash), src.slice(slash + 1)];
   if (!dirs.includes(first[0])) return all;
   const smaller = smallerFirst(seg, first[0], dirs, null, false, first[1]).map((d) => [d, first[1], true]);
-  if (backupFirst(seg, first[0], first[1], dirs)) smaller.unshift([...AUDIO_BACKUP, true]);
+  if (backupWorthIt(seg, first[0], first[1], dirs)) {
+    const original = smaller.length && smaller[0][0] === 'audio_only' && !hasMp4(seg.job);
+    smaller.splice(original ? 1 : 0, 0, [...AUDIO_BACKUP, true]);
+  }
   if (reserve) for (const [d, x] of smaller) noteSmallerStart(seg.job, d + '/' + x);
   const head = [...smaller, first];
   return [...head, ...all.filter(([d, s]) => !head.some(([hd, hs]) => hd === d && hs === s))];

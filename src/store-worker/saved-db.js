@@ -105,9 +105,11 @@ export async function loadRecord(vod, num) {
 }
 
 /**
- * Adds a segment (or replaces it, for compression). Returns the VOD's
- * record with its totals, undefined when it was already saved (and not
- * `replace`), or { quotaExceeded } when storage is full. `notify` false:
+ * Adds a segment, or replaces it (`replace`, for compression): then only while
+ * it is still saved, so a part deleted during its compression stays deleted.
+ * Returns the VOD's record with its totals, undefined when nothing was written
+ * (already saved, or nothing left to replace), or { quotaExceeded } when storage
+ * is full. `notify` false:
  * the caller tells the other tabs once it's done with a batch (savedChanged).
  * `totals`: false to leave out the VOD's segments and bytes (they read every
  * part entry of the VOD: compression, which writes each part in turn, asks
@@ -121,7 +123,7 @@ export async function putRecord(vod, num, rec, replace, notify = true, totals = 
     const res = await idb(['audio', 'parts', 'vods'], 'readwrite', (audio, parts, vods, out) => {
       const old = parts.get(key);
       old.onsuccess = () => {
-        if (old.result !== undefined && !replace) return;
+        if ((old.result !== undefined) !== !!replace) return;
         delta = bytes - (old.result ? old.result.bytes : 0);
         audio.put(rec, key);
         parts.put(partEntry(rec), key);
@@ -398,15 +400,28 @@ export async function makeRoom(vod, incoming, maxMB) {
   return { ok: total <= limit, deleted };
 }
 
+/** Whether a part is saved. */
+const isSaved = (vod, num) =>
+  idb('parts', 'readonly', (parts, out) => {
+    const k = parts.getKey(vod + '|' + num);
+    k.onsuccess = () => {
+      out.value = k.result !== undefined;
+    };
+  }).catch(() => false);
+
 /**
  * Saves one part within the storage limit (`maxMB`, 0 = none): makes room,
  * then writes, as one step. Several Twitch tabs can save at once, each with
  * its own worker: a lock shared by all of them (Web Locks) makes them take
  * turns, so together they can't go past the limit. Returns { record }
  * (putRecord's answer) or { limitReached }, plus `deleted` (see makeRoom).
+ * A part already saved (by another tab, or by this same request before the
+ * worker stopped: hook/saved-audio/store-client.js) needs no room and isn't
+ * written again: `record` is then the VOD's record as it is.
  */
 export function saveRecord(vod, num, rec, maxMB) {
   const run = async () => {
+    if (await isSaved(vod, num)) return { record: await vodTotals(vod), deleted: [] };
     const room = await makeRoom(vod, recBytes(rec), maxMB);
     if (!room.ok) return { limitReached: true, deleted: room.deleted };
     return { record: await putRecord(vod, num, rec, false), deleted: room.deleted };

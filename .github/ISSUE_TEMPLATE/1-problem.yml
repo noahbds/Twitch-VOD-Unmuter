@@ -71,7 +71,7 @@ body:
     attributes:
       label: Version of the extension
       description: In your browser's list of extensions, under Twitch VOD Unmuter.
-      placeholder: 3.3.2
+      placeholder: 3.4.0
     validations:
       required: true
   - type: input

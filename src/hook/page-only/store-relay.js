@@ -3,27 +3,84 @@
 // answers the player workers' storage requests (saved-audio/store-client.js) on
 // this tab's own BroadcastChannel. On www.twitch.tv it also keeps the
 // extension's copy of the saved list up to date (startSavedListCopy).
-import { callStore, connectStore, onSavedChange, onStoreDirect, STORE_CHANNEL } from '../saved-audio/store-client.js';
+// When the storage worker dies, it starts another one.
+import {
+  callStore,
+  connectStore,
+  loseStore,
+  onSavedChange,
+  onStoreDirect,
+  reconnectStore,
+  STORE_CHANNEL,
+} from '../saved-audio/store-client.js';
 import { log } from '../base/hook-log.js';
 import { RESTRICTED } from '../base/hook-state.js';
 import { PAGE_SAVED_LIST, postToBridge } from '../../common/messages.js';
 
+/** Restarts allowed within RESTART_WINDOW_MS: past them, storage is given up until a reload. */
+const MAX_RESTARTS = 3;
+const RESTART_WINDOW_MS = 10 * 60e3;
+/** When the storage worker was started again. */
+let restartedAt = [];
+
+/** The storage worker died: starts another one, unless it keeps dying. */
+function restartStoreWorker(why) {
+  const now = Date.now();
+  restartedAt = restartedAt.filter((t) => now - t < RESTART_WINDOW_MS);
+  if (restartedAt.length < MAX_RESTARTS) {
+    restartedAt.push(now);
+    log('warn', `the saved-audio worker stopped (${why}): started again, nothing already saved is lost`);
+    startStoreWorker(true);
+    return;
+  }
+  log('warn', `the saved-audio worker keeps stopping (${why}): saving is off in this tab until it is reloaded`);
+  loseStore();
+  try {
+    const ch = new BroadcastChannel(STORE_CHANNEL);
+    ch.postMessage({ lost: true });
+    ch.close();
+  } catch (e) {}
+}
+
 /**
  * - "__vodUnmuterHooked": hook/page-only/worker-injection.js leaves it alone
  *   (it isn't Twitch's player, it must not get the hook).
+ * - The browser says nothing when a worker dies (out of memory, closed). So it
+ *   holds a lock all its life (store-worker.js) that the page waits for: the
+ *   page gets it at once when the worker is gone, even in a background tab.
+ * - An error before it held the lock: it couldn't start.
  */
-function startStoreWorker() {
+function startStoreWorker(again = false) {
+  const lock = STORE_CHANNEL;
+  let alive = false,
+    over = false;
   try {
     const code = '/* __vodUnmuterHooked */\n' + __VU_STORE_WORKER__;
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
     const worker = new Worker(url);
-    worker.addEventListener('error', (e) => log('warn', 'the saved-audio worker failed to start', e.message || ''));
+    const died = (why) => {
+      if (over) return;
+      over = true;
+      worker.terminate();
+      restartStoreWorker(why);
+    };
+    worker.addEventListener('error', (e) => {
+      if (alive) log('warn', 'error in the saved-audio worker', e.message || '');
+      else died(`it failed to start: ${e.message || 'no reason given'}`);
+    });
     const ch = new MessageChannel();
-    worker.postMessage({ type: 'vod-unmuter-store', channel: STORE_CHANNEL }, [ch.port1]);
-    connectStore(ch.port2);
+    worker.postMessage({ type: 'vod-unmuter-store', channel: STORE_CHANNEL, lock, again }, [ch.port1]);
+    if (again) reconnectStore(ch.port2);
+    else connectStore(ch.port2);
+    ch.port2.addEventListener('message', (ev) => {
+      if (!ev.data || !ev.data.alive || alive) return;
+      alive = true;
+      navigator.locks.request(lock, () => died('it crashed or was closed')).catch(() => {});
+    });
   } catch (e) {
     log('info', "saved audio is unavailable here: the page can't start a worker", e);
-    connectStore(null);
+    if (again) loseStore();
+    else connectStore(null);
   }
 }
 

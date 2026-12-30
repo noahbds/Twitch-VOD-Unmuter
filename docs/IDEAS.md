@@ -23,7 +23,9 @@ Nothing here is promised. What was released is in [CHANGELOG.md](../CHANGELOG.md
 ## Planned for 3.4.0
 
 Ideas 1, 2 and 17: they protect saved audio, which can't be downloaded again once
-Twitch has deleted it. And idea 24: it finds sound that is missed today.
+Twitch has deleted it. And ideas 24 and 25: the first finds sound that is missed today,
+the second saves requests in the same code. All five are written (2026-12-30), not
+released yet.
 
 ## Fixes
 
@@ -79,7 +81,7 @@ that *Small files* still never downloads the big ones.
 | 10 | Test more things done at the same time | Two tabs saving one VOD, a backup import during auto-save, a delete during a save. Idea 1 was found this way | idea | M | |
 | 11 | Keep tests with damaged media files | 400,000 damaged files were tried once (2026-12-30) with no crash or freeze: worth keeping as a test | idea | S | |
 | 18 | Test the next database change on a full copy of today's | The database is at version 4. Before a version 5: old saves, an update cut in the middle, two tabs open. Only the older updates have tests | idea | S | |
-| 25 | On `.ts` VODs, ask for the originals before the `-unmuted` backups | The backup was there on 0 of 107 `.ts` VODs, and 0 of 346 times in the export: asked first, it is nearly always a lost request. On `.mp4` VODs it is the right one to ask first. Change the order only, never skip it (idea 24). Measured in [idea 21](#21-save-the-sound-while-the-stream-is-live) | measured | S | |
+| 25 | On `.ts` VODs, ask for the originals before the `-unmuted` backups | The backup was there on 0 of 107 `.ts` VODs, and 0 of 346 times in the export: asked first, it is nearly always a lost request. On `.mp4` VODs it is the right one to ask first. Change the order only, never skip it (idea 24). Measured in [idea 21](#21-save-the-sound-while-the-stream-is-live) | measured | S | 3.4.0 |
 
 ## Features
 

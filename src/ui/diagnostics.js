@@ -61,6 +61,8 @@ export async function buildDiag() {
     notes.push('embedded player or mobile site: Twitch only gives the original sound to www.twitch.tv');
   if (all.some((i) => i.aac === false))
     notes.push("this browser can't compress saved audio (no AAC encoder): saves stay lossless");
+  const restarts = Math.max(0, ...all.map((i) => (i.store && i.store.restarts) || 0));
+  if (restarts) notes.push(`the saved-audio worker stopped and was started again (${restarts})`);
   const st = ui.state || {};
   const reasons = st.reasons
     ? Object.entries(st.reasons)

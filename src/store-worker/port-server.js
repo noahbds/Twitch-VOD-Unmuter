@@ -27,9 +27,11 @@ export function serve(port, api = storeApi) {
 /**
  * Serve player-worker requests directly over this tab's BroadcastChannel so
  * background-tab main-thread throttling never stalls storage IPC. (In Node,
- * for the tests, the channel doesn't keep the process alive.)
+ * for the tests, the channel doesn't keep the process alive.) `again`: the
+ * worker before this one died: the player workers are told from when their
+ * requests are heard again (store-client.js sends the earlier ones again).
  */
-export function serveChannel(name, api = storeApi) {
+export function serveChannel(name, api = storeApi, again = false) {
   if (typeof BroadcastChannel === 'undefined' || typeof name !== 'string' || !name) return false;
   let ch;
   try {
@@ -68,5 +70,6 @@ export function serveChannel(name, api = storeApi) {
       } catch (x) {}
     }
   });
+  if (again) ch.postMessage({ restarted: Date.now() });
   return true;
 }

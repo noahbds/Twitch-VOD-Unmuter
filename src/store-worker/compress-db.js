@@ -226,7 +226,8 @@ async function compressOne(vod, kbps, lanes, onProgress) {
           full = true;
           return;
         }
-        if (res) info = res;
+        if (!res) continue;
+        info = res;
         freed += recBytes(rec) - recBytes(next);
         count.aac++;
       } else {
