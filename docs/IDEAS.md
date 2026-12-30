@@ -79,6 +79,7 @@ that *Small files* still never downloads the big ones.
 | 10 | Test more things done at the same time | Two tabs saving one VOD, a backup import during auto-save, a delete during a save. Idea 1 was found this way | idea | M | |
 | 11 | Keep tests with damaged media files | 400,000 damaged files were tried once (2026-12-30) with no crash or freeze: worth keeping as a test | idea | S | |
 | 18 | Test the next database change on a full copy of today's | The database is at version 4. Before a version 5: old saves, an update cut in the middle, two tabs open. Only the older updates have tests | idea | S | |
+| 25 | On `.ts` VODs, ask for the originals before the `-unmuted` backups | The backup was there on 0 of 107 `.ts` VODs, and 0 of 346 times in the export: asked first, it is nearly always a lost request. On `.mp4` VODs it is the right one to ask first. Change the order only, never skip it (idea 24). Measured in [idea 21](#21-save-the-sound-while-the-stream-is-live) | measured | S | |
 
 ## Features
 
@@ -133,10 +134,26 @@ On 2026-12-30, on real streams, without an account. The export is the one of
 So waiting for the muting can't work on many VODs, however fast auto-save is: the
 sound must be there **before**.
 
+**It depends on the kind of recording.** On 146 muted VODs of 68 channels, up to 6
+days old, a few parts of each were asked:
+
+| Recording | VODs | Audio-only backup (`-unmuted`) still there |
+|---|---|---|
+| `.mp4` | 39 | On 33, for every part asked. The other 6 are from 2 channels, and have none |
+| `.ts` | 107 | On none |
+
+The export says the same: 0 parts lost of 2,461 on its `.mp4` VODs, 564 of 2,227 on
+its `.ts` ones (VODs with requests in its log). No channel had both kinds, and all
+the VODs of a channel met the same fate (44 channels of 44 with several).
+
 **Limits of these numbers:** one hour of one night, and only 7 muted streams.
 
 #### How it works
 
+0. **Only where it is needed.** The kind of recording is known as soon as the stream
+   starts. A `.mp4` channel whose backups were found before is left to today's
+   auto-save: its sound isn't in danger. In the export, `.mp4` VODs are 127 of 229
+   hours of stream. One muted VOD is enough to know a channel.
 1. **Quick catch-ups, not a recording.** The recording can be read from its start at
    any time, so nothing has to run all along. Every 10 minutes, the parts that
    appeared since the last time are downloaded (60 parts, a few seconds).
@@ -168,6 +185,18 @@ work for nothing. Only the video-file wrapping is removed.
   it to today's auto-save. Never delete a muted part that isn't in the real saves.
 - **Copy first, delete after.** A crash in between leaves a part twice, never zero
   times.
+
+#### Looked at, and not worth it
+
+- **Skipping silent parts:** 6 of 1,050 parts were nearly silent (0.6%).
+- **Guessing which parts will be muted, from the music:** the sound must be
+  downloaded first, so it saves no download. Twitch mutes blocks of about 3 minutes,
+  with the talking around the music, so a wrong guess loses sound. At most, a way to
+  choose what to delete first when the space is full.
+- **Compressing during the stream:** about 96% would be compressed for nothing.
+- **Smaller lists of parts:** reading the list again every 10 minutes is under 1% of
+  the downloads. Its address works without asking for access again (55 minutes
+  tested), so a catch-up needs one request before the parts.
 
 #### When something goes wrong
 
