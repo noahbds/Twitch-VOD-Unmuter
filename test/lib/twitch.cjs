@@ -112,7 +112,9 @@ async function findVods() {
         'query($a: Cursor) { streams(first: 30, after: $a) { edges { cursor node { broadcaster { login videos(first: 3, type: ARCHIVE) { edges { node { id createdAt lengthSeconds status } } } } } } } }',
         { a: findVods.after },
       )
-    ).data.streams.edges;
+    ).data.streams?.edges;
+    // Twitch sometimes answers with no list at all: asked again at the next turn.
+    if (!page) continue;
     if (!page.length) break;
     findVods.after = page[page.length - 1].cursor;
     const list = page.flatMap(({ node }) =>

@@ -53,6 +53,8 @@ export function whyText(why) {
     timeout: () => t('the Twitch tab did not answer'),
   }[why];
   if (known) return known();
+  const channel = /^its channel is (\w+)$/.exec(why);
+  if (channel) return reasonText(channel[1]);
   const failed = /catch-ups in a row failed: (.*)$/.exec(why);
   return failed ? t('too many downloads failed ({why})', { why: whyText(failed[1]) }) : shownError(why);
 }

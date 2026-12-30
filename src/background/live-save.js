@@ -226,6 +226,8 @@ const ORDER = { end: 0, muted: 1, waited: 3 };
  * - In automatic, a stream begun is followed to its end even if its channel is
  *   no longer chosen, unless space gets short (placesFor). Channels ticked by
  *   the user are never left out.
+ * - One left because of a setting is taken up when its channel is chosen again.
+ *   Until then, it says why its channel isn't chosen now, not what it was before.
  */
 function choose(state, settings, autoState, channels) {
   state.choices = chooseLive(settings, autoState, channels);
@@ -270,15 +272,24 @@ function choose(state, settings, autoState, channels) {
     else if (settings.liveSave === 'auto' && !c.live && now.some((s) => s.stopped === LIVE_KEPT))
       Object.assign(c, { chosen: false, reason: 'lasts' });
   }
+  for (const s of Object.values(state.streams)) {
+    const c = by.get(s.channel);
+    if (s.live && c && !c.chosen && leftBySetting(s)) s.stopped = `its channel is ${c.reason}`;
+  }
   const old = Object.values(state.streams)
     .filter((s) => (s.stopped || s.final) && !holds(s))
     .sort((a, b) => b.followedAt - a.followedAt)
     .slice(STREAMS_KEPT);
   for (const s of old) delete state.streams[s.vodId];
 }
-/** Whether a stream left before is taken up: after a pause, or ticked by the user though Twitch keeps its sound. */
+/** Whether a stream was left because of a setting: its mode, a tick, a pause, or the auto-save list. */
+const leftBySetting = (s) => s.stopped === OFF || /^its channel /.test(s.stopped || '');
+/**
+ * Whether a stream left before is taken up, if its channel is chosen again: when
+ * a setting left it, or ticked by the user though Twitch keeps its sound.
+ */
 const canFollow = (s, c) =>
-  [OFF, FOUND].includes(s.stopped) || (s.stopped === LIVE_KEPT && !!c && c.reason === 'ticked');
+  leftBySetting(s) || s.stopped === FOUND || (s.stopped === LIVE_KEPT && !!c && c.reason === 'ticked');
 /** Why streams stop when live saving is turned off: turned on again, they are taken up. */
 const OFF = 'live saving was turned off';
 /** Why a stream is left when space gets short. */

@@ -285,6 +285,39 @@ test('paused, or by hand and not ticked: left', async () => {
   assert.match(stream().stopped, /unticked/);
 });
 
+test('left by a setting (ticks, a pause, the list): taken up when its channel is chosen again', async () => {
+  const back = async (left, why) => {
+    start();
+    await liveTick();
+    await report();
+    const before = structuredClone(stores.sync);
+    Object.assign(stores.sync, left);
+    await liveTick();
+    assert.match(stream().stopped, why);
+    stores.sync = before;
+    now += 11 * MIN;
+    await liveTick();
+    assert.equal(stream().stopped, undefined);
+    assert.equal(tab.sent.length, 2, 'caught up with again');
+    await report();
+  };
+  await back({ liveSave: 'manual' }, /unticked/);
+  await back({ channelRules: { loses: { paused: true } } }, /paused/);
+  await back({ autoChannels: ['fine'] }, /left auto-save/);
+});
+
+test('left by hand, then not chosen by automatic: says why now, not that it is unticked', async () => {
+  start({ liveSave: 'manual', channelRules: { fine: { live: true } } });
+  await liveTick();
+  await report();
+  stores.sync.channelRules = {};
+  await liveTick();
+  assert.equal(stream('51').stopped, 'its channel is unticked');
+  stores.sync.liveSave = 'auto';
+  await liveTick();
+  assert.equal(stream('51').stopped, 'its channel is unmuted');
+});
+
 /** `n` channels live at once; the first loses the most. */
 const many = (n, more) => {
   const names = Array.from({ length: n }, (_, i) => `chan${i}`);
