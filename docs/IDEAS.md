@@ -405,18 +405,24 @@ The three ends (the end was seen by the API, 40 to 68 seconds after it):
   first version counted 0 rescued on the first two streams. It now asks again 10
   minutes later (tested, but not seen yet on a real muted stream).
 
-With Twitch's message (step 2), the same day, 10 streams followed at once:
+With Twitch's message (step 2), the same day: 10 `.ts` streams followed at once for 85
+minutes, 41 hours of sound. 163 catch-ups, none failed; the connection never broke. 5 ended:
 
-| Stream | Last sound stored after the message | The API said it | Muting seen after the message | Muted parts stored | Twitch's files then |
+| Stream | Last sound stored after the message | The API said it | Muting first seen after the message | Muted parts stored | Twitch's files then |
 |---|---|---|---|---|---|
-| 1 | 0.4 second | 11 seconds later | 1 min 41 s: 72 parts. 7 min 41 s: 180 | 180 of 180 | All 40 asked still there, both times |
-| 2 | 0.4 second | 23 seconds later | 4 min 53 s: 18 parts | 18 of 18 | **All 18 gone** |
+| 1 | 0.4 second | 11 seconds after the message | 1 min 41 s | 180 of 180, in 2 goes | All 40 asked still there, also 10 minutes later |
+| 2 | 0.4 second | 23 seconds | 4 min 53 s | 18 of 18 | **All 18 gone** |
+| 3 | 1.7 seconds | 22 seconds | Not muted | | |
+| 4 | 0.5 second | 12 seconds | 1 min 12 s | 227 of 227, in 2 goes | All 40 asked still there |
+| 5 | 1.0 second | 2 seconds | 1 min 2 s | 36 of 36 | **All 36 gone** |
 
-- **Both last catch-ups were in time,** by a minute or more.
-- **Twitch can mute in several goes:** 12 minutes of stream 1, then 30 a few minutes
-  later. Each was sorted when it was seen.
-- **It isn't needed everywhere.** Auto-save would probably have been enough for stream 1. Stream 2
-  was only saved by this. The week of real use must say how often each happens.
+- **Every last catch-up was in time,** by at least 31 seconds, and all 461 muted parts
+  were stored and moved to the real saves.
+- **Twitch can mute in several goes,** up to 8 minutes apart here. Each was sorted when
+  it was seen.
+- **It isn't needed on every `.ts` stream.** 54 of the 461 parts were gone from Twitch when
+  the muting was seen, on 2 streams of 4. Auto-save would probably have been enough for the
+  other 2. The week of real use must say how often each happens.
 
 What it does otherwise than written above:
 
@@ -489,10 +495,10 @@ first.
 #### Still to find out
 
 - How often the last catch-up arrives in time, over many streams: with Twitch's message,
-  2 of 2 so far.
+  5 of 5 so far.
 - Whether the connection for Twitch's message stays open for hours in Firefox. Left alone
-  for 2 minutes, it did, with the 30-second looks. In Chrome it stayed open for more than
-  half an hour.
+  for 2 minutes, it did, with the 30-second looks. In Chrome it stayed open for the whole
+  85 minutes.
 - How much it saves that auto-save would have missed. If that is very little, it isn't
   worth releasing.
 - Long streams muted while still live: a user of TwitchDownloader
