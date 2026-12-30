@@ -62,9 +62,10 @@ export function contextLanes(lines, from, to, steps = 400) {
 
 /**
  * Twitch's page wraps `fetch` itself, a little after it loads (its protection
- * against robots): that one is no other extension.
+ * against robots): that one is no other extension. Its names change from one
+ * version to the next (`d.$[3]=arguments` until December 2026, then `d.P[3]`).
  */
-export const twitchsOwn = (c) => c.what === 'fetch' && /\.\$\[\d+\]=arguments;for\(/.test(c.code || '');
+export const twitchsOwn = (c) => c.what === 'fetch' && /\.[\w$]+\[\d+\]=arguments;for\(/.test(c.code || '');
 /**
  * This extension's own Worker, under its own: two copies of it run in the page
  * (hook/page-only/worker-injection.js), e.g. the store's and the dev version.

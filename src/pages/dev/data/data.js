@@ -14,6 +14,7 @@ import { ACTION_DEV, ACTION_DEVLOG, ACTION_DEVTRACE } from '../../../common/mess
 //     life (the background's starts and late alarms), history (daily totals
 //     of VODs no longer in the log), answers (the background's API replies, as trace lines),
 //     archive, space, awake (what outlives the log: src/dev/analysis/archive.js, coverage.js),
+//     liveSaves, liveSaving (sound saved during streams: the record, and the state),
 //     snapshots (the State tab at a serious problem), lastExport (the problems it had),
 //     answerTexts(ids) -> { id: text },
 //     query(filter) -> { lines (newest first), more, error } }
@@ -54,6 +55,8 @@ export async function loadLive() {
     devLastExport: null,
     devNotes: {},
     devKnown: {},
+    devLive: {},
+    liveState: null,
   });
   const settings = await api.storage.sync.get(null).catch(() => ({}));
   const reply = await ask(ACTION_DEVLOG, { limit: 40000 }, true);
@@ -84,6 +87,8 @@ export async function loadLive() {
     lastExport: local.devLastExport,
     notes: local.devNotes,
     known: local.devKnown,
+    liveSaves: local.devLive || {},
+    liveSaving: local.liveState,
     page: ok,
     lines: (ok && reply.lines) || [],
     vods: (ok && reply.vods) || [],

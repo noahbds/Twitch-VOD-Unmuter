@@ -29,6 +29,9 @@
 //                         and in the dev version { more: true } when another
 //                         run still compresses in that tab
 //                         AUTO_PING: { busy } (is an auto-save running here?)
+//                         LIVE { task } (live-save.js): answered at once
+//                         ({ accepted } or { busy }), then reported with
+//                         LIVE_DONE { result } (bridge → background)
 export const VU_MENU = 'menu';
 export const VU_STORAGE = 'storage';
 export const VU_AUTOSAVE = 'autosave';
@@ -42,6 +45,8 @@ export const VU_OPEN_MENU = 'openMenu';
 export const VU_SAVE_VODS = 'saveVods';
 export const VU_DELETE_LATER = 'deleteLater';
 export const VU_AUTO_PROGRESS = 'autoProgress';
+export const VU_LIVE = 'live';
+export const VU_LIVE_DONE = 'liveDone';
 
 // 2. STORAGE actions (ACTION_*), answered by the page (page-bridge.js):
 //    LIST, DELETE, PIN, COMPRESS → { vods, quota, compressed? }
@@ -51,6 +56,7 @@ export const VU_AUTO_PROGRESS = 'autoProgress';
 //    AUTOCOMPRESS (after a run) → { freed };
 //    PROGRESS → how far this tab's auto-save is (run-progress.js);
 //    FOLLOWS → { logins, partial? } or { error, loggedOut? }
+//    LIVE { live: task } → its result (page-only/live-recorder.js)
 export const ACTION_LIST = 'list';
 export const ACTION_DELETE = 'delete';
 export const ACTION_DROP_HEARD = 'dropHeard';
@@ -61,6 +67,7 @@ export const ACTION_AUTOSAVE = 'autosave';
 export const ACTION_AUTOCOMPRESS = 'autocompress';
 export const ACTION_FOLLOWS = 'follows';
 export const ACTION_PROGRESS = 'progress';
+export const ACTION_LIVE = 'live';
 /** Which build the page's code is from (common/build-id.js). */
 export const ACTION_BUILD = 'build';
 /**

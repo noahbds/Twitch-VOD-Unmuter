@@ -32,6 +32,7 @@ import {
   VU_STORAGE,
 } from '../../../common/messages.js';
 import { cancelWatchSoon, noteAwake } from './background-watch.js';
+import { waitLiveWatchIdle } from './live-watch.js';
 import { cancelAutoExport } from './background-export.js';
 import { crashOf } from '../../analysis/crash.js';
 import { answerId, answerKind, answerTitle, readAnswer } from '../../analysis/answers.js';
@@ -314,6 +315,7 @@ const KEEP_LOCAL = new Set([
   'compressTab',
   'compressUntil',
   'devSeen',
+  'liveTask',
 ]);
 const CLEAR_LOCAL = [
   'autoState',
@@ -338,6 +340,8 @@ const CLEAR_LOCAL = [
   'devKnown',
   'devRecord',
   'devAutoLast',
+  'devLive',
+  'liveState',
 ];
 /** Clears the dev version's records in storage.local, once every write in progress is done. */
 async function wipeLocal() {
@@ -352,6 +356,7 @@ async function wipeLocal() {
     cancelWatchSoon(),
     waitLeaveAloneIdle(),
     waitMuteWatchIdle(),
+    waitLiveWatchIdle(),
   ]);
   clearDevBuffer();
   const all = await api.storage.local.get(null).catch(() => null);

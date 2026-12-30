@@ -7,6 +7,7 @@ import { storeApi } from '../../../store-worker/store-requests.js';
 import { WITH_PROGRESS } from '../../../common/storage-requests.js';
 import * as devDb from './dev-db.js';
 import { idb } from '../../../store-worker/database.js';
+import { liveClear } from '../../../store-worker/live-db.js';
 import { invalidateSavedTotal, listSaved, loadSavedNums, savedChanged } from '../../../store-worker/saved-db.js';
 import { compressAt } from '../../../store-worker/compress-db.js';
 import { alertsIn } from '../../analysis/aggregate.js';
@@ -261,7 +262,7 @@ async function sampleSound(vod) {
     data: Object.assign(out, { sample: picked, bad }),
   });
 }
-/** Deletes all saved audio (the Dev page's "clear everything"). */
+/** Deletes all saved audio, live saving's too (the Dev page's "clear everything"). */
 async function devClearAll() {
   invalidateSavedTotal();
   const ok = await idb(['audio', 'parts', 'vods', 'gone'], 'readwrite', (audio, parts, vods, gone, out) => {
@@ -272,6 +273,7 @@ async function devClearAll() {
     out.value = true;
   });
   if (!ok) return null;
+  await liveClear();
   invalidateSavedTotal();
   savedChanged();
   cost = { ms: 0, lines: 0, writes: 0, since: Date.now() };

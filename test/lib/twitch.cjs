@@ -130,6 +130,45 @@ async function findVods() {
   fs.writeFileSync(CACHE, JSON.stringify({ at: Date.now(), vods }, null, 1));
   return applyEnv(vods);
 }
+/**
+ * Channels live now, for live saving: [{ login, vodId, hours, container }],
+ * whose recording can be read without an account and has an audio-only file.
+ * `hours`: [least, most] since the stream began. The most watched first, as
+ * far as Twitch lets the list be read without an account.
+ */
+async function findLive(want, { hours = [0.3, 2], container, pages = 8 } = {}) {
+  const out = [];
+  let after = null;
+  for (let i = 0; i < pages && out.length < want; i++) {
+    const list = (
+      await gql(
+        'query($a: Cursor) { streams(first: 30, after: $a) { edges { cursor node { createdAt broadcaster { login videos(first: 1, type: ARCHIVE) { edges { node { id status createdAt } } } } } } } }',
+        { a: after },
+      )
+    ).data?.streams?.edges;
+    if (!list || !list.length) break;
+    after = list[list.length - 1].cursor;
+    const found = await Promise.all(
+      list.map(async ({ node }) => {
+        const v = (node.broadcaster.videos.edges[0] || {}).node;
+        const h = v && (Date.now() - new Date(v.createdAt)) / 36e5;
+        if (!v || v.status !== 'RECORDING' || h < hours[0] || h > hours[1]) return null;
+        const p = await playlist(v.id).catch(() => ({}));
+        if (p.status !== 200 || !/\/audio_only\//.test(p.master)) return null;
+        const audio = p.master.split('\n').find((l) => l.includes('/audio_only/'));
+        const text = await fetch(audio.trim()).then((r) => r.text());
+        return {
+          login: node.broadcaster.login,
+          vodId: v.id,
+          hours: +h.toFixed(1),
+          container: /\.mp4/.test(text) ? 'mp4' : 'ts',
+        };
+      }),
+    );
+    out.push(...found.filter((x) => x && (!container || x.container === container)));
+  }
+  return out.slice(0, want);
+}
 function applyEnv(v) {
   if (process.env.VU_RECENT) v.recent = { id: process.env.VU_RECENT };
   if (process.env.VU_OLD) v.old = { id: process.env.VU_OLD };
@@ -137,4 +176,4 @@ function applyEnv(v) {
   return v;
 }
 
-module.exports = { CLIENT_ID, gql, playlist, findVods, endedHours };
+module.exports = { CLIENT_ID, gql, playlist, findVods, findLive, endedHours };

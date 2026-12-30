@@ -111,6 +111,8 @@ const FIELDS = [
   'awake',
   'snapshots',
   'lastExport',
+  'liveSaves',
+  'liveSaving',
 ];
 /** The export's files. `got`: gather()'s, or null for an opened export. */
 export function filesOfExport(d, got, what = {}) {

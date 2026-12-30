@@ -96,7 +96,17 @@ export function readExport(files, name) {
     if (
       path[0] === 'background' &&
       path.length === 2 &&
-      !['runs', 'log', 'mute-timeline', 'state', 'runs-detailed', 'channels', 'history', 'live-state'].includes(stage)
+      ![
+        'runs',
+        'log',
+        'mute-timeline',
+        'state',
+        'runs-detailed',
+        'channels',
+        'history',
+        'live-state',
+        'live-saving',
+      ].includes(stage)
     )
       for (const e of json(`background/${stage}.json`)) x.bg.push(traceOf(e, stage));
     if (path[0] === 'other') for (const e of json(`other/${stage}.json`)) x.allLines.push(traceOf(e, stage));
@@ -148,6 +158,8 @@ export function readExport(files, name) {
     snapshots: kept.snapshots || [],
     lastExport: kept.lastExport || null,
   });
+  const live = json('background/live-saving.json', {});
+  Object.assign(x, { liveSaves: live.streams || {}, liveSaving: live.state || null });
   missing.push(...broken);
   Object.assign(x, {
     missing,

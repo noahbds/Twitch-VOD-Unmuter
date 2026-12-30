@@ -186,7 +186,8 @@ export async function closeOwnTabLater(delaySeconds) {
 }
 
 /**
- * An auto-save run is going in our tab, or making what it saved smaller.
+ * An auto-save run is going in our tab, or making what it saved smaller, or a
+ * stream is being caught up with there (live-save.js).
  * Past its time, the tab itself is asked: the clock counts a computer's
  * sleep too (seen 2026-12-23: a run that slept 5 h was closed in the middle
  * of saving). A run that hangs still ends: the tab gives up each VOD after
@@ -202,7 +203,7 @@ async function busyInOwnTab(ownTab) {
   if ((autoTab === ownTab && autoBusyUntil > Date.now()) || (compressTab === ownTab && compressUntil > Date.now()))
     return true;
   const r = await ping(ownTab);
-  return !!(r && (r.busy || r.compressing));
+  return !!(r && (r.busy || r.compressing || r.live));
 }
 
 /**
@@ -280,10 +281,10 @@ export async function tabClosed(tabId) {
 /** How long a tab has to say what it is doing. */
 const PING_MS = 5000;
 /**
- * What a Twitch tab is doing: { busy, compressing } (bridge.js), or null
+ * What a Twitch tab is doing: { busy, compressing, live } (bridge.js), or null
  * when it can't be reached or doesn't answer in time.
  */
-function ping(tabId) {
+export function ping(tabId) {
   const asked = api.tabs.sendMessage(tabId, { vu: VU_AUTO_PING }, { frameId: 0 }).catch(() => null);
   return Promise.race([asked, sleep(PING_MS).then(() => null)]);
 }

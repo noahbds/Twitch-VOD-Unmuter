@@ -147,6 +147,111 @@ async function step(name, url, run) {
 /** A response's body, as text (given up on when it stops coming). */
 const bodyText = async (r) => new TextDecoder().decode(await readBody(r));
 
+/**
+ * A VOD's list of qualities, with the viewer's access: { master (its text),
+ * masterUrl, viaTns (opened with TwitchNoSub) }. Throws why when Twitch
+ * refuses. `note(step, extra)`: told each step.
+ * - Subscriber-only VODs need the viewer's Twitch login, exactly like the
+ *   player sends it. It only ever goes to Twitch.
+ * - Subscriber-only (or no access at all): TwitchNoSub, if installed, can still
+ *   build the VOD's playlist.
+ */
+export async function openVod(vodId, note) {
+  const login = twitchLogin();
+  const reply = await step('access token', 'https://gql.twitch.tv/gql', () =>
+    askPlaybackToken(vodId, 'web', { token: login, fetchImpl: timedFetch }).then((r) => r.json()),
+  );
+  const tok = reply && reply.data && reply.data.videoPlaybackAccessToken;
+  note('GQL videoPlaybackAccessToken', {
+    loggedIn: !!login,
+    gotToken: !!tok,
+    errors: reply && reply.errors ? reply.errors.map((e) => e.message) : undefined,
+    tokenFields: tok
+      ? (() => {
+          try {
+            const v = JSON.parse(tok.value);
+            return {
+              vod_id: v.vod_id,
+              expires: v.expires,
+              chansub: v.chansub ? { restricted_bitrates: v.chansub.restricted_bitrates } : undefined,
+              privileged: v.privileged,
+              https_required: v.https_required,
+            };
+          } catch (e) {
+            return 'unparsed';
+          }
+        })()
+      : undefined,
+  });
+  let masterUrl,
+    mr,
+    viaTns = false;
+  if (tok) {
+    masterUrl = usherPlaylistUrl(vodId, tok);
+    let tm = Date.now();
+    mr = await step('VOD playlist', masterUrl, () => timedFetch(masterUrl));
+    note('usher master playlist (v2, av1/h265/h264)', {
+      url: masterUrl,
+      status: mr.status,
+      ms: msSince(tm),
+      headers: headersOf(mr),
+    });
+    if (!mr.ok && mr.status !== 403) {
+      masterUrl = usherPlaylistUrl(vodId, tok, false);
+      tm = Date.now();
+      mr = await step('VOD playlist', masterUrl, () => timedFetch(masterUrl));
+      note('usher master playlist (v1 fallback)', {
+        url: masterUrl,
+        status: mr.status,
+        ms: msSince(tm),
+        headers: headersOf(mr),
+      });
+    }
+  }
+  let master = mr && mr.ok ? await step('VOD playlist', masterUrl, () => bodyText(mr)) : null;
+  if (!master && (!tok || mr.status === 403)) {
+    const patchUrl = twitchNoSubPatch();
+    if (patchUrl) {
+      masterUrl = usherPlaylistUrl(vodId, null);
+      const tn = Date.now();
+      const r = await fetchWithTwitchNoSub(patchUrl, masterUrl);
+      note('TwitchNoSub worker', {
+        patch: patchUrl,
+        status: r ? r.status : null,
+        error: r ? r.error : 'no answer (60 s)',
+        ms: msSince(tn),
+        isMaster: !!(r && r.text && r.text.includes('#EXT-X-STREAM-INF')),
+      });
+      if (r && r.status === 200 && r.text.includes('#EXT-X-STREAM-INF')) {
+        master = r.text;
+        if (devHooks.answer) devHooks.answer(masterUrl, new Response(r.text), tn);
+        viaTns = true;
+        log('info', '@auto-save', `VOD ${vodId}: subscriber-only, opened with TwitchNoSub`);
+      } else {
+        log(
+          'info',
+          '@auto-save',
+          `VOD ${vodId}: TwitchNoSub could not open it`,
+          r ? `(${r.status}${r.error ? ': ' + r.error : ''})` : '(no answer)',
+        );
+        throw new Error('subscriber-only: TwitchNoSub is installed but could not open this VOD');
+      }
+    } else if (oldTwitchNoSub()) {
+      note('TwitchNoSub: old version', { patch: 'loaded from the web (jsDelivr): not run' });
+      throw new Error(OLD_TNS_ERROR);
+    }
+  }
+  if (!master) {
+    if (!tok) throw new Error('Twitch did not give access to this VOD');
+    throw new Error(
+      mr.status === 403
+        ? 'subscriber-only: log in to Twitch with an account subscribed to this channel, or install TwitchNoSub'
+        : `Twitch answered ${mr.status}`,
+    );
+  }
+  return { master, masterUrl, viaTns };
+}
+
 /** A part as downloaded, before compression (audio_only: ~250 KB). */
 const PART_BYTES = 260e3;
 
@@ -160,10 +265,6 @@ const PART_BYTES = 260e3;
  *   at once. In the extension's own tab: full speed.
  * - The dev version's log gets the auto-save run it is part of, and its trace
  *   each step's time.
- * - Subscriber-only VODs need the viewer's Twitch login, exactly like the
- *   player sends it. It only ever goes to Twitch.
- * - Subscriber-only (or no access at all): TwitchNoSub, if installed, can still
- *   build the VOD's playlist.
  * - Fetched straight from the video servers (no usher), muted parts are listed
  *   under their "-unmuted" name, which is refused: TwitchNoSub renames them to
  *   "-muted" for its player, do the same here.
@@ -199,98 +300,7 @@ async function autoSave(vodId, meta) {
   const steps = [];
   const note = (step, extra) => steps.push(Object.assign({ step, atMs: msSince(t0) }, extra));
   try {
-    const login = twitchLogin();
-    const reply = await step('access token', 'https://gql.twitch.tv/gql', () =>
-      askPlaybackToken(vodId, 'web', { token: login, fetchImpl: timedFetch }).then((r) => r.json()),
-    );
-    const tok = reply && reply.data && reply.data.videoPlaybackAccessToken;
-    note('GQL videoPlaybackAccessToken', {
-      loggedIn: !!login,
-      gotToken: !!tok,
-      errors: reply && reply.errors ? reply.errors.map((e) => e.message) : undefined,
-      tokenFields: tok
-        ? (() => {
-            try {
-              const v = JSON.parse(tok.value);
-              return {
-                vod_id: v.vod_id,
-                expires: v.expires,
-                chansub: v.chansub ? { restricted_bitrates: v.chansub.restricted_bitrates } : undefined,
-                privileged: v.privileged,
-                https_required: v.https_required,
-              };
-            } catch (e) {
-              return 'unparsed';
-            }
-          })()
-        : undefined,
-    });
-    let masterUrl,
-      mr,
-      viaTns = false;
-    if (tok) {
-      masterUrl = usherPlaylistUrl(vodId, tok);
-      let tm = Date.now();
-      mr = await step('VOD playlist', masterUrl, () => timedFetch(masterUrl));
-      note('usher master playlist (v2, av1/h265/h264)', {
-        url: masterUrl,
-        status: mr.status,
-        ms: msSince(tm),
-        headers: headersOf(mr),
-      });
-      if (!mr.ok && mr.status !== 403) {
-        masterUrl = usherPlaylistUrl(vodId, tok, false);
-        tm = Date.now();
-        mr = await step('VOD playlist', masterUrl, () => timedFetch(masterUrl));
-        note('usher master playlist (v1 fallback)', {
-          url: masterUrl,
-          status: mr.status,
-          ms: msSince(tm),
-          headers: headersOf(mr),
-        });
-      }
-    }
-    let master = mr && mr.ok ? await step('VOD playlist', masterUrl, () => bodyText(mr)) : null;
-    if (!master && (!tok || mr.status === 403)) {
-      const patchUrl = twitchNoSubPatch();
-      if (patchUrl) {
-        masterUrl = usherPlaylistUrl(vodId, null);
-        const tn = Date.now();
-        const r = await fetchWithTwitchNoSub(patchUrl, masterUrl);
-        note('TwitchNoSub worker', {
-          patch: patchUrl,
-          status: r ? r.status : null,
-          error: r ? r.error : 'no answer (60 s)',
-          ms: msSince(tn),
-          isMaster: !!(r && r.text && r.text.includes('#EXT-X-STREAM-INF')),
-        });
-        if (r && r.status === 200 && r.text.includes('#EXT-X-STREAM-INF')) {
-          master = r.text;
-          if (devHooks.answer) devHooks.answer(masterUrl, new Response(r.text), tn);
-          viaTns = true;
-          log('info', '@auto-save', `VOD ${vodId}: subscriber-only, opened with TwitchNoSub`);
-        } else {
-          log(
-            'info',
-            '@auto-save',
-            `VOD ${vodId}: TwitchNoSub could not open it`,
-            r ? `(${r.status}${r.error ? ': ' + r.error : ''})` : '(no answer)',
-          );
-          throw new Error('subscriber-only: TwitchNoSub is installed but could not open this VOD');
-        }
-      } else if (oldTwitchNoSub()) {
-        note('TwitchNoSub: old version', { patch: 'loaded from the web (jsDelivr): not run' });
-        throw new Error(OLD_TNS_ERROR);
-      }
-    }
-    if (!master) {
-      if (!tok) throw new Error('Twitch did not give access to this VOD');
-      throw new Error(
-        mr.status === 403
-          ? 'subscriber-only: log in to Twitch with an account subscribed to this channel, or install TwitchNoSub'
-          : `Twitch answered ${mr.status}`,
-      );
-    }
+    const { master, masterUrl, viaTns } = await openVod(vodId, note);
     readMaster(master, masterUrl);
     const first = master
       .split('\n')

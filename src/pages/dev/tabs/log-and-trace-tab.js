@@ -19,6 +19,7 @@ export const STAGES = {
   'auto-save': 'auto-save: VOD selection (background), token, playlists, timings',
   'mute-watch':
     "mute watch (background): Twitch's muted seconds every 2 min, the runs it asked for, what their checks found",
+  live: 'sound saved during streams (background): channels followed, catch-ups, the end, the muting, the comparison with Twitch',
   sleep: 'the computer asleep, as noted by the storage worker',
   crash: "uncaught errors in the extension's own code",
   tool: 'what was asked from this page: checks, benchmark, sound and storage checks',

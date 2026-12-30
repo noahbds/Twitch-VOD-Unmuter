@@ -9,7 +9,7 @@ import { inParallel } from '../common/timing.js';
 import { minutes } from '../common/format.js';
 import { GQL_MAX_FIELDS, gqlJson } from '../common/twitch-names.js';
 import { api, log, updateState } from './background-state.js';
-import { coveredSeconds, isLagging, mutedSecondsOf } from './channel-vods.js';
+import { coveredSeconds, isLagging, mutedRangesOf, mutedSecondsOf } from './channel-vods.js';
 import { activeList, getFollowed } from './followed-channels.js';
 
 /** The alarm of the 2-minute look. */
@@ -50,7 +50,7 @@ const MAX_LEFT_OUT = 5;
 /**
  * Listeners for each look and each run started (the dev version records
  * them): ({ type: 'look', at, vodId, channel, live, mutedSec, endedAt,
- * before: { at, live, mutedSec } | null }) and ({ type: 'asked', at, vods:
+ * before: { at, live, mutedSec } | null, ranges: [[start, duration]] | null }) and ({ type: 'asked', at, vods:
  * [{ vodId, channel, mutedSec, endedAt }], result, ran }).
  */
 export const watchListeners = [];
@@ -142,7 +142,17 @@ async function tick(requestCheck, soon) {
       const endedAt = live ? null : new Date(v.createdAt).getTime() + (Number(v.lengthSeconds) || 0) * 1000;
       const before = rec.watchAt ? { at: rec.watchAt, live: !!rec.live, mutedSec: rec.mutedSeconds ?? null } : null;
       Object.assign(rec, { live, endedAt, mutedSeconds: mutedSec, watchAt: now });
-      emit({ type: 'look', at: now, vodId: String(id), channel: rec.channel || '', live, mutedSec, endedAt, before });
+      emit({
+        type: 'look',
+        at: now,
+        vodId: String(id),
+        channel: rec.channel || '',
+        live,
+        mutedSec,
+        endedAt,
+        before,
+        ranges: mutedRangesOf(v),
+      });
       const fresh =
         mutedSec === null
           ? !rec.done && !live && before && before.live && !rec.watchAskedFor
@@ -207,7 +217,7 @@ async function askTwitchAboutVods(ids) {
     const fields = batch
       .map(
         (id, i) =>
-          `v${i}: video(id: ${JSON.stringify(String(id))}) { id status createdAt lengthSeconds muteInfo { mutedSegmentConnection { nodes { duration } } } }`,
+          `v${i}: video(id: ${JSON.stringify(String(id))}) { id status createdAt lengthSeconds muteInfo { mutedSegmentConnection { nodes { offset duration } } } }`,
       )
       .join('\n');
     try {

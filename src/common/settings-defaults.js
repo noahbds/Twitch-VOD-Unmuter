@@ -19,13 +19,14 @@ export const DEFAULTS = Object.freeze({
   autoDownloads: 'all',
   deleteHeard: 'never',
   deleteHeardAfter: 1,
+  liveSave: 'off',
   autoChannels: [],
   leftOut: [],
   channelRules: {},
 });
 /**
  * The ones about channels: the popup's Auto-save tab edits them.
- * `channelRules`: login -> { paused?: true, keepDays? }, only for channels
+ * `channelRules`: login -> { paused?: true, keepDays?, live?: true }, only for channels
  * with a rule (browsers keep at most 8 KB per synced setting).
  */
 const CHANNEL_LISTS = ['autoChannels', 'leftOut', 'channelRules'];
@@ -61,6 +62,7 @@ const CHOICES = {
   autoDownloads: ['all', 'small'],
   deleteHeard: ['never', 'parts', 'all', 'end'],
   deleteHeardAfter: [0, 1, 3, 7],
+  liveSave: ['off', 'auto', 'manual'],
 };
 
 /** Channel rules from outside the menu, or after a change: only valid ones that say something, sorted. */
@@ -72,6 +74,7 @@ export function cleanRules(rules) {
     const rule = {};
     if (r.paused === true) rule.paused = true;
     if (CHOICES.keepDays.includes(r.keepDays)) rule.keepDays = r.keepDays;
+    if (r.live === true) rule.live = true;
     if (Object.keys(rule).length) out[login] = rule;
   }
   return out;

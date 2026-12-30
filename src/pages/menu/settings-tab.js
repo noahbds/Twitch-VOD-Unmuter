@@ -32,12 +32,14 @@ const settingsLoaded = new Promise((resolve) => {
 });
 /**
  * Shows the saved settings and saves each change. A changed number reloads
- * the saved list (old saves may be removed).
+ * the saved list (old saves may be removed). A setting without a control here
+ * (liveSave: auto-save/live-save-dev.js) is left alone.
  */
 export async function loadSettings() {
   const settings = await api.storage.sync.get(DEFAULTS);
   for (const key of SETTING_KEYS) {
     const el = $(key);
+    if (!el) continue;
     if (el.type === 'checkbox') el.checked = !!settings[key];
     else el.value = String(settings[key]);
     el.addEventListener('change', async () => {

@@ -24,6 +24,7 @@ import { speedTab } from './tabs/speed-tab.js';
 import { ssaiTab } from './tabs/ssai-tab.js';
 import { compressTab } from './tabs/compress-tab.js';
 import { stateTab } from './tabs/state-tab.js';
+import { liveTab } from './tabs/live-tab.js';
 import { logTab, traceTab } from './tabs/log-and-trace-tab.js';
 import { channelPage } from './tabs/channel-tab.js';
 import { coverageTab } from './tabs/coverage-tab.js';
@@ -61,6 +62,7 @@ const TABS = {
   story: ['Story', storyTab],
   vods: ['VODs', vodsTab],
   runs: ['Auto-save runs', runsTab],
+  live: ['Live saving', liveTab],
   ssai: ['SSAI', ssaiTab],
   race: ['Race', raceTab],
   coverage: ['Coverage', coverageTab],
@@ -619,6 +621,7 @@ $('clear').addEventListener('click', async () => {
     devRuns: [],
     devMuteWatch: {},
     devSelections: [],
+    devLive: {},
     devAlerts: {},
     devLife: null,
     devSnapshots: [],
@@ -813,6 +816,8 @@ const FIELDS = {
   devSnapshots: ['snapshots', []],
   devNotes: ['notes', {}],
   devKnown: ['known', {}],
+  devLive: ['liveSaves', {}],
+  liveState: ['liveSaving', null],
 };
 let drawTimer = null;
 // The background's state changed: drawn again (auto-save's records and the
@@ -829,6 +834,7 @@ api.storage.onChanged.addListener((changes, area) => {
   if (changes.devFaults) faultBanner();
   if (app.d !== d) return;
   if (changes.autoState || changes.devMuteWatch) use(d);
+  if ((changes.devLive || changes.liveState) && shown.view && shown.view.liveSaving) shown.view.refresh();
   if (changes.devBgLog && shown.view && shown.view.add) {
     const from = old.length ? old[old.length - 1].t : 0;
     shown.view.add(

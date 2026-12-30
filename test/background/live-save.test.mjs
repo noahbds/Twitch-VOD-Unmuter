@@ -1,0 +1,259 @@
+// src/background/live-save.js (with its Dev record, live-watch.js), in a fake
+// browser: which stream is followed, when it is caught up with, the end, the
+// muting, and what happens without a tab or after the computer slept.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../helpers/env.mjs';
+
+const MIN = 6e4;
+let now = Date.UTC(2026, 11, 30, 12);
+Date.now = () => now;
+const stores = { sync: {}, local: {}, session: {} };
+const area = (s) => ({
+  get: async (d) => {
+    const from = stores[s],
+      out = d === null ? structuredClone(from) : {};
+    for (const [k, v] of Object.entries(d || {})) out[k] = structuredClone(k in from ? from[k] : v);
+    return out;
+  },
+  set: async (p) => void Object.assign(stores[s], structuredClone(p)),
+});
+const noop = { addListener() {} };
+/** The Twitch tab: open or not, what it was sent, whether it is still at it. */
+const tab = { open: true, sent: [], busy: false, accept: true };
+globalThis.browser = {
+  runtime: { onMessage: noop, getManifest: () => ({ version: '1' }) },
+  permissions: { contains: async () => true },
+  alarms: { create() {}, clear() {} },
+  storage: { sync: area('sync'), local: area('local'), session: area('session') },
+  tabs: {
+    query: async ({ url }) =>
+      tab.open && !String(url).includes('robots')
+        ? [{ id: 7, url: 'https://www.twitch.tv/x', status: 'complete' }]
+        : [],
+    get: async () => null,
+    create: async () => null,
+    remove: async () => {},
+    sendMessage: async (id, m) => {
+      if (m.vu === 'live') {
+        if (tab.accept) tab.busy = true;
+        tab.sent.push(m.task);
+        return { accepted: tab.accept };
+      }
+      if (m.action === 'build') return { build: BUILD };
+      return { busy: false, compressing: false, live: tab.busy };
+    },
+  },
+};
+for (const k of ['log', 'info', 'warn']) console[k] = () => {};
+const { BUILD } = await import('../../src/common/build-id.js');
+const { setDevMode } = await import('../../src/background/background-state.js');
+const { dueFor, liveDone, liveTick } = await import('../../src/background/live-save.js');
+const { waitLiveWatchIdle } = await import('../../src/dev/collect/background/live-watch.js');
+const { watchListeners } = await import('../../src/background/stream-end-watch.js');
+setDevMode(true);
+
+const start = (more = {}) => {
+  stores.sync = Object.assign({ saveAudio: true, liveSave: 'auto', autoChannels: ['loses', 'fine'] }, more);
+  stores.local = {
+    autoState: {
+      channels: {},
+      vods: {
+        1: { channel: 'loses', endedAt: 1, lastRun: 2, muted: 9, restorable: 1 },
+        50: { channel: 'loses', live: true, createdAt: new Date(now - 60 * MIN).toISOString(), title: 'Now' },
+        51: { channel: 'fine', live: true, createdAt: new Date(now).toISOString() },
+      },
+    },
+  };
+  stores.session = {};
+  Object.assign(tab, { open: true, sent: [], busy: false, accept: true });
+};
+/** The tab reports: `r` over a catch-up that went well. */
+const report = async (r = {}) => {
+  tab.busy = false;
+  const task = tab.sent[tab.sent.length - 1];
+  await liveDone(
+    Object.assign(
+      {
+        act: task.act,
+        vodId: task.vodId,
+        startedAt: now,
+        ms: 1000,
+        there: 100,
+        had: 0,
+        added: 100,
+        failed: 0,
+        gone: 0,
+        bytes: 5e6,
+        storedBytes: 4e6,
+        ended: false,
+        space: { bytes: 4e6, room: 1e9, vods: [] },
+      },
+      r,
+    ),
+  );
+  await waitLiveWatchIdle();
+};
+const stream = (id = 50) => stores.local.liveState.streams[id];
+const events = (id = 50) => stores.local.devLive[id].events.map((e) => e.type);
+const look = async (e) => {
+  watchListeners.forEach((fn) =>
+    fn(
+      Object.assign(
+        {
+          type: 'look',
+          at: now,
+          vodId: '50',
+          channel: 'loses',
+          live: true,
+          mutedSec: 0,
+          endedAt: null,
+          before: { at: now - 2 * MIN },
+        },
+        e,
+      ),
+    ),
+  );
+  await new Promise((r) => setTimeout(r, 30));
+  await waitLiveWatchIdle();
+};
+
+test('off: nothing is followed, nothing is asked', async () => {
+  start({ liveSave: 'off' });
+  await liveTick();
+  assert.equal(tab.sent.length, 0);
+  assert.equal(stores.local.liveState, undefined);
+});
+
+test('automatic: the channel that lost sound is caught up with at once, then every 10 minutes', async () => {
+  start();
+  await liveTick();
+  assert.deepEqual(
+    tab.sent.map((t) => [t.vodId, t.act, t.why, t.channel]),
+    [['50', 'catchUp', 'first', 'loses']],
+  );
+  await liveTick();
+  assert.equal(tab.sent.length, 1, 'one task at a time');
+  await report();
+  assert.equal(stream().stored, 100);
+  now += 2 * MIN;
+  await liveTick();
+  assert.equal(tab.sent.length, 1);
+  for (let i = 0; i < 4; i++) {
+    now += 2 * MIN;
+    await liveTick();
+  }
+  assert.equal(tab.sent[1].why, '10 minutes');
+  assert.equal(stream(51), undefined, 'a channel that never lost sound is left alone');
+  assert.equal(stores.local.liveState.choices.find((c) => c.login === 'fine').reason, 'unknown');
+  await report({ had: 100, added: 60, there: 160 });
+});
+
+test('the computer slept: a hole is noted, and the stream caught up with on waking', async () => {
+  now += 90 * MIN;
+  await liveTick();
+  assert.equal(tab.sent[2].why, 'awake again');
+  await report();
+  assert.ok(events().includes('hole'));
+});
+
+test('the end: a last catch-up at once, again until Twitch closes the list, then the comparison once muted', async () => {
+  now += 3 * MIN;
+  await look({ live: false, endedAt: now - 30e3 });
+  assert.equal(tab.sent[3].why, 'end');
+  await report({ ended: false });
+  assert.equal(stream().final, undefined);
+  await liveTick();
+  assert.equal(tab.sent.length, 4, 'not again at once');
+  now += MIN + 1;
+  await liveTick();
+  assert.equal(tab.sent.length, 5);
+  await report({ ended: true });
+  assert.ok(stream().final);
+  now += MIN;
+  await look({ live: false, endedAt: now - 3 * MIN, mutedSec: 180, ranges: [[60, 180]] });
+  assert.equal(tab.sent[5].act, 'compare');
+  assert.deepEqual(tab.sent[5].ranges, [[60, 180]]);
+  await report({ act: 'compare', muted: 18, stored: 18, missing: 0, parts: [], left: {} });
+  await liveTick();
+  assert.equal(tab.sent.length, 6, 'asked once per muting');
+  await look({ live: false, endedAt: now - 3 * MIN, mutedSec: 360, ranges: [[60, 360]] });
+  assert.equal(tab.sent[6].act, 'compare', 'again when more is muted');
+  await report({ act: 'compare', muted: 36, stored: 36, missing: 0, parts: [], left: {} });
+  assert.deepEqual(
+    events().filter((t) => !['catchUp', 'hole'].includes(t)),
+    ['follow', 'ended', 'muted', 'compare', 'muted', 'compare'],
+  );
+});
+
+test('no Twitch tab: said once however often, and done as soon as there is one', async () => {
+  start({ autoOpenTab: false });
+  tab.open = false;
+  await liveTick();
+  now += 2 * MIN;
+  await liveTick();
+  await waitLiveWatchIdle();
+  const skip = stores.local.devLive[50].events.filter((e) => e.type === 'skip');
+  assert.equal(skip.length, 1);
+  assert.equal(skip[0].why, 'no Twitch tab');
+  assert.equal(skip[0].times, 2);
+  tab.open = true;
+  await liveTick();
+  assert.equal(tab.sent.length, 1);
+});
+
+test('a tab closed in the middle: the task is given to one again', async () => {
+  tab.busy = false;
+  now += 2 * MIN;
+  await liveTick();
+  assert.equal(tab.sent.length, 2);
+  await waitLiveWatchIdle();
+  assert.match(stores.local.devLive[50].events.pop().why, /closed or reloaded/);
+  await report();
+});
+
+test('turned off: left; turned on again: taken up', async () => {
+  stores.sync.liveSave = 'off';
+  await liveTick();
+  assert.equal(stream().stopped, 'live saving was turned off');
+  stores.sync.liveSave = 'auto';
+  now += 20 * MIN;
+  await liveTick();
+  assert.equal(stream().stopped, undefined);
+  assert.equal(tab.sent.length, 3);
+  await report();
+});
+
+test('six failures in a row: the stream is left to auto-save', async () => {
+  for (let i = 0; i < 6; i++) {
+    now += 11 * MIN;
+    await liveTick();
+    await report({ error: 'no answer' });
+  }
+  assert.match(stream().stopped, /6 catch-ups in a row failed: no answer/);
+  assert.equal(stream().stored, 100, 'what it has stays counted');
+});
+
+test('paused, or by hand and not ticked: left', async () => {
+  start();
+  await liveTick();
+  await report();
+  stores.sync.liveSave = 'manual';
+  await liveTick();
+  assert.match(stream().stopped, /unticked/);
+});
+
+test('one stream at a time: the other says so', async () => {
+  start({ liveSave: 'manual', channelRules: { loses: { live: true }, fine: { live: true } } });
+  await liveTick();
+  const c = Object.fromEntries(stores.local.liveState.choices.map((x) => [x.login, x]));
+  assert.equal(c.loses.chosen, true);
+  assert.deepEqual([c.fine.chosen, c.fine.reason, c.fine.wanted], [false, 'over', 'ticked']);
+  await report();
+});
+
+test('what is due', () => {
+  assert.equal(dueFor({ live: true, lastAt: now - MIN }, now, false), null);
+  assert.equal(dueFor({ live: true, stopped: 'x' }, now, false), null);
+  assert.equal(dueFor({ live: false, final: 1, mutedSec: 5, comparedSec: 5 }, now, false), null);
+});

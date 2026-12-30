@@ -17,6 +17,7 @@ import {
   ACTION_DEV,
   ACTION_DIAG,
   ACTION_FOLLOWS,
+  ACTION_LIVE,
   ACTION_PROGRESS,
   fromPage,
   PAGE_ADD_AUTO_CHANNEL,
@@ -37,6 +38,8 @@ import {
   VU_AUTOSAVE_COMPRESSED,
   VU_AUTOSAVE_DONE,
   VU_AUTOSAVE_FINISHED,
+  VU_LIVE,
+  VU_LIVE_DONE,
   VU_OPEN_MENU,
   VU_STORAGE,
   VU_VOD_NEWS,
@@ -233,6 +236,19 @@ function askPage(request, timeoutMs) {
 let autoBusy = false;
 /** Runs whose parts are being made smaller. */
 let compressing = 0;
+/** A stream is being caught up with in this tab (background/live-save.js). */
+let liveBusy = false;
+/** How long a catch-up may take: the first one of a long stream has hours to download. */
+const LIVE_MS = 60 * 60 * 1000;
+
+/** Does a LIVE task in the page, then reports its result. */
+async function runLive(task) {
+  const result = await askPage({ action: ACTION_LIVE, live: task }, LIVE_MS);
+  liveBusy = false;
+  api.runtime
+    .sendMessage({ vu: VU_LIVE_DONE, result: Object.assign({ vodId: task.vodId, act: task.act }, result) })
+    .catch(() => {});
+}
 
 /** How long the page gets to answer a STORAGE request. */
 const storageTimeout = (action) =>
@@ -342,6 +358,7 @@ async function autoProgress() {
  *   the newest lines, unfiltered).
  * - AUTO_PING: is an auto-save running here?
  * - AUTO_PROGRESS: how far it is (autoProgress).
+ * - LIVE (the background: catch up with a stream): the same way (runLive).
  * - AUTOSAVE (the background: save these VODs): answered at once, then saved
  *   (runAutoSave), unless one is already running here.
  */
@@ -370,7 +387,15 @@ function onExtensionMessage(msg, sender, sendResponse) {
   }
 
   if (msg.vu === VU_AUTO_PING) {
-    sendResponse({ busy: autoBusy, compressing: compressing > 0 });
+    sendResponse({ busy: autoBusy, compressing: compressing > 0, live: liveBusy });
+    return undefined;
+  }
+
+  if (msg.vu === VU_LIVE) {
+    sendResponse(liveBusy ? { accepted: false, busy: true } : { accepted: true });
+    if (liveBusy) return undefined;
+    liveBusy = true;
+    runLive(msg.task);
     return undefined;
   }
 

@@ -3,6 +3,7 @@
 import { findings, totals } from './findings/rules.js';
 import { RESULTS, vodList } from './findings/vods.js';
 import { sleepsOf } from './findings/runs.js';
+import { liveStreams, liveTotals, marginText } from './live.js';
 import { span } from './findings/words.js';
 import { markSleep } from './awake.js';
 import { ssaiBad as isSsaiBad } from './signals.js';
@@ -101,6 +102,25 @@ export const runReport = (d, r, lines) =>
     lines,
   );
 
+/** Sound saved during streams, one line per stream, when there is any. */
+function liveReport(d) {
+  const streams = liveStreams(d),
+    t = liveTotals(streams);
+  if (!streams.length) return [];
+  return [
+    '## Sound saved during streams',
+    '',
+    `- ${t.streams} streams, ${t.hours.toFixed(1)} h, ${mb(t.bytes)} downloaded, ${mb(t.storedBytes)} stored. ${t.muted} muted: ${n(t.storedMuted)} of ${n(t.mutedParts)} muted parts stored, about ${n(t.rescued)} of them gone at Twitch, about ${n(t.lost)} in neither place. The muting came first on ${t.late} of ${t.margins}`,
+    ...streams
+      .slice(0, 15)
+      .map(
+        (s) =>
+          `- ${s.channel} ${s.vodId} (${s.container || '?'}): ${s.stopped || s.state}, ${s.stored} of ${s.there} parts, ${s.catchUps.length} catch-ups${s.margin ? `, last part stored ${marginText(s.margin)} the muting` : ''}`,
+      ),
+    '',
+  ];
+}
+
 /**
  * The whole log on a page: facts, problems by cause, distinct errors with a
  * line each, and where the rest is in an export.
@@ -146,6 +166,7 @@ export function summaryReport(d, lines, { note = '' } = {}) {
       : '',
     `- Auto-save runs: ${n(d.runs.length)}`,
     '',
+    ...liveReport(d),
     '## Why sound was lost',
     '',
     ...lossCauses(recs, offTime(d)).map(

@@ -22,6 +22,7 @@ import { raceOf } from '../../../dev/analysis/race.js';
 import { daysOf } from '../../../dev/analysis/perf.js';
 import { testFileOf } from '../../../dev/analysis/vod-test.js';
 import { archiveOf } from '../../../dev/analysis/archive.js';
+import { dueAt, liveStreams, liveText } from '../../../dev/analysis/live.js';
 import { wasteOf } from '../../../dev/analysis/waste.js';
 import { summaryReport } from '../../../dev/analysis/report.js';
 import { reportPage } from './report-page.js';
@@ -285,6 +286,8 @@ export function exportFiles(d) {
     archive: d.archive || {},
     space: d.space || [],
     awake: d.awake || [],
+    liveSaves: d.liveSaves || {},
+    liveSaving: d.liveSaving || null,
     vods: (d.page && d.page.vods) || [],
     stats: withoutSleep([...foldAll(traces.concat((d.page && d.page.lines) || [])).values()]),
     page: !!d.page,
@@ -608,6 +611,7 @@ export function exportFiles(d) {
       ),
     ),
   );
+  part('live/', () => liveFiles(all, add, time));
   const waste = wasteOf(all.stats);
   part('tables/files-asked.csv', () =>
     add(
@@ -757,6 +761,69 @@ export function exportFiles(d) {
   return files;
 }
 
+/** What live saving did: a file per stream (its numbers, then its events), a table, and both as stored. */
+function liveFiles(all, add, time) {
+  const streams = liveStreams(all);
+  if (!streams.length && !all.liveSaving) return;
+  add('background/live-saving.json', JSON.stringify({ streams: all.liveSaves, state: all.liveSaving }, null, 1) + '\n');
+  for (const s of streams) {
+    const { events, catchUps, skips, holes, failedCatchUps, final, ...numbers } = s;
+    add(
+      `live/${safe([s.channel, day(s.streamedAt || s.followedAt), s.vodId].join('_'))}.json`,
+      JSON.stringify(
+        {
+          numbers,
+          events: events.map((e) => Object.assign({ time: stamp(e.at), what: liveText(e) }, e)),
+        },
+        null,
+        1,
+      ) + '\n',
+    );
+  }
+  add(
+    'tables/live.csv',
+    csv(
+      [
+        ['vod_id', (s) => s.vodId],
+        ['channel', (s) => s.channel],
+        ['title', (s) => s.title],
+        ['container', (s) => s.container],
+        ['streamed', (s) => time(s.streamedAt)],
+        ['followed', (s) => time(s.followedAt)],
+        ['ended', (s) => time(s.endedAt)],
+        ['end_seen', (s) => time(s.endSeenAt)],
+        ['last_part_stored', (s) => time(s.safeAt)],
+        ['muting_seen', (s) => time(s.mutedAt)],
+        ['margin_least_ms', (s) => s.margin && s.margin.least],
+        ['margin_most_ms', (s) => s.margin && s.margin.most],
+        ['state', (s) => s.stopped || s.state],
+        ['hours', (s) => s.hours.toFixed(2)],
+        ['catch_ups', (s) => s.catchUps.length],
+        ['failed_catch_ups', (s) => s.failedCatchUps.length],
+        ['skipped', (s) => s.skips.reduce((n, e) => n + (e.times || 1), 0)],
+        ['parts', (s) => s.there],
+        ['stored', (s) => s.stored],
+        ['missing', (s) => s.absent],
+        ['muted_parts', (s) => s.compare && s.compare.muted],
+        ['muted_stored', (s) => s.compare && s.compare.stored],
+        ['muted_asked', (s) => s.compare && s.compare.asked],
+        ['rescued_of_asked', (s) => s.compare && s.compare.rescued],
+        ['lost_of_asked', (s) => s.compare && s.compare.lost],
+        ['downloaded_bytes', (s) => s.bytes],
+        ['stored_bytes', (s) => s.storedBytes],
+        ['ms', (s) => s.ms],
+        ['download_ms', (s) => s.steps.download],
+        ['unpack_ms', (s) => s.steps.unpack],
+        ['store_ms', (s) => s.steps.store],
+        ['samples_same', (s) => s.samples.same],
+        ['samples_different', (s) => s.samples.differ.length],
+        ['to_delete', (s) => time(dueAt(s))],
+      ],
+      streams,
+    ),
+  );
+}
+
 /**
  * The totals kept while it ran, against those counted again from the traces:
  * where they differ, lines were dropped (or a summary is wrong).
@@ -846,7 +913,11 @@ tables/         for a spreadsheet: vods.csv (also those only auto-save's records
                 computer's sleep, except where asleep_ms is next to them;
                 gone_before_first_check: parts Twitch had already deleted.
                 archive.csv (every VOD ever seen, with what each check found left),
-                files-asked.csv (which file names were ever found)
+                files-asked.csv (which file names were ever found), live.csv (sound
+                saved during streams: one line per stream; margin: from the last part
+                stored to the muting, below 0 when the muting came first)
+live/           sound saved during streams: one file per stream, its numbers, then
+                what happened in order (as stored: background/live-saving.json)
 background/     the extension's background: log.txt and log.json; runs.json (every
                 auto-save run; "gap" = ms since the previous one) and
                 runs-detailed.json (each VOD's phases, and why VODs were taken or

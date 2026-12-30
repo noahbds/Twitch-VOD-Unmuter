@@ -115,6 +115,12 @@ export function sliceOf(d, lines, { from = 0, to = Infinity, vods = null, name }
         ];
       }),
   );
+  const liveSaves = Object.fromEntries(
+    Object.entries(d.liveSaves || {})
+      .filter(([id]) => about(id))
+      .map(([id, s]) => [id, Object.assign({}, s, { events: s.events.filter((e) => e.at <= to) })])
+      .filter(([, s]) => s.events.some((e) => e.at >= from)),
+  );
   const state = d.autoState || {},
     look = (id) => ((archive[id] && archive[id].n) || []).slice(-1)[0];
   const autoState = Object.assign({}, state, {
@@ -182,6 +188,8 @@ export function sliceOf(d, lines, { from = 0, to = Infinity, vods = null, name }
     snapshots: (d.snapshots || []).filter((s) => inside(s.at)),
     notes: d.notes,
     known: d.known,
+    liveSaves,
+    liveSaving: d.liveSaving || null,
     lastExport: null,
     liveState: null,
     requests: {},

@@ -14,6 +14,7 @@ import {
   ACTION_DROP_HEARD,
   ACTION_FOLLOWS,
   ACTION_LIST,
+  ACTION_LIVE,
   ACTION_PIN,
   ACTION_PROGRESS,
   CHANNEL,
@@ -27,6 +28,7 @@ import { BUILD } from '../../common/build-id.js';
 import { callStore } from '../saved-audio/store-client.js';
 import { dropHeard } from '../saved-audio/saved-parts.js';
 import { RESTRICTED } from '../base/hook-state.js';
+import { runLiveTask } from './live-recorder.js';
 import { followProgress, progressNow } from './run-progress.js';
 import { cookieAuth } from '../player/ssai-token.js';
 
@@ -87,6 +89,7 @@ export function startPageBridge() {
         ? window.__vodUnmuterDiag()
         : { text: "The extension's page script is not loaded.", problems: ['page script not loaded'] };
     }
+    if (request.action === ACTION_LIVE) return runLiveTask(request.live || {});
     const auto = window.__vodUnmuterAuto;
     if (request.action === ACTION_AUTOSAVE) {
       const meta = request.meta || { title: request.title };

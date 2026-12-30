@@ -80,7 +80,7 @@ export function mutedSecondsOf(v) {
  * Where Twitch's API says a VOD is muted: [[start, duration], ...] in seconds,
  * or null when nothing is, or it didn't say.
  */
-function mutedRangesOf(v) {
+export function mutedRangesOf(v) {
   const nodes = (v.muteInfo && v.muteInfo.mutedSegmentConnection && v.muteInfo.mutedSegmentConnection.nodes) || [];
   const ranges = nodes
     .filter((n) => n && Number.isFinite(n.offset) && n.duration > 0)

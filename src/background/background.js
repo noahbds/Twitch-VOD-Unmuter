@@ -6,6 +6,7 @@ import { api, devLastRuns, devRun, devRunUpdate, log, setDevMode, updateState } 
 import { ALARM, catchUp, schedule } from './auto-save-schedule.js';
 import { check, compressed, finished, isRunning, stillBusy } from './auto-save-run.js';
 import { endWatchTick, SOON_ALARM, WATCH_ALARM } from './stream-end-watch.js';
+import { liveDone, liveTick } from './live-save.js';
 import { startMuteWatch } from '../dev/collect/background/mute-watch.js';
 import { closeStrayWorkTabs, onCloseAlarm, runProgress, tabClosed } from './work-tab.js';
 import { recordResult, refreshBadge } from './run-results.js';
@@ -27,6 +28,7 @@ import {
   VU_AUTO_CHECK_NOW,
   VU_AUTO_PROGRESS,
   VU_DELETE_LATER,
+  VU_LIVE_DONE,
   VU_MENU,
   VU_OPEN_MENU,
   VU_SAVE_VODS,
@@ -54,7 +56,7 @@ import {
 // save), work-tab.js (where to run), run-results.js (results, badge, notifications),
 // menu-requests.js (the popup's saved-audio requests, sent to a Twitch page),
 // followed-channels.js (the channels the viewer follows), stream-end-watch.js (streams live
-// or just ended).
+// or just ended), live-save.js (the sound saved while a stream is live).
 
 // First install: explain what the extension can and can't do, before anyone
 // is disappointed by an old VOD that stays muted.
@@ -101,7 +103,7 @@ api.runtime.onInstalled.addListener(() => takeOldSwitch().catch(() => {}));
 /** A run for channels whose stream just ended. */
 const checkEnded = (channels) => check(false, 'end-watch', channels);
 api.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === SOON_ALARM) devStarted.then(() => endWatchTick(checkEnded, true));
+  if (alarm.name === SOON_ALARM) devStarted.then(() => endWatchTick(checkEnded, true)).then(liveTick);
   if (alarm.name === DELETE_ALARM) deleteDue();
   if (alarm.name === ALARM) {
     check(false, 'alarm');
@@ -110,6 +112,7 @@ api.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === WATCH_ALARM)
     devStarted
       .then(() => endWatchTick(checkEnded))
+      .then(liveTick)
       .then(() => catchUp(isRunning, () => check(false, 'alarm')))
       .catch((e) => log('warn', `auto-save: catching up an overdue run failed: ${(e && e.message) || e}`));
 });
@@ -165,6 +168,7 @@ api.storage.onChanged.addListener(async (changes, area) => {
     is = { channelRules: (rules && rules.newValue) || {} };
   const resumed = Object.keys(was.channelRules).some((c) => isPaused(was, c) && !isPaused(is, c));
   if (rules) refreshBadge();
+  if (rules || changes.liveSave) devStarted.then(liveTick);
   if (all || back || resumed || (changes.autoFollowed && changes.autoFollowed.newValue)) check(true);
 });
 api.runtime.onStartup.addListener(refreshBadge);
@@ -200,6 +204,10 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       r.compress = { outcome: msg.outcome, freed: msg.freed, error: msg.error, more: !!msg.more || undefined };
     });
     if (!msg.more) compressed(sender);
+    return undefined;
+  }
+  if (msg.vu === VU_LIVE_DONE) {
+    devStarted.then(() => liveDone(msg.result)).catch(() => {});
     return undefined;
   }
   if (msg.vu === VU_AUTO_CHECK_NOW) {

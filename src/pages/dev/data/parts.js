@@ -2,12 +2,14 @@
 // export share. Nothing here needs the browser.
 import { matcher } from '../../../dev/analysis/signals.js';
 import { foldAll } from '../../../dev/analysis/aggregate.js';
+import { liveLines } from '../../../dev/analysis/live.js';
 import { markSleep, withoutSleep } from '../../../dev/analysis/awake.js';
 import { sleepsOf } from '../../../dev/analysis/findings/runs.js';
 
 /**
  * The background's lines that match. Its traces know a VOD by its Twitch id,
- * the page's by its folder: both are looked for.
+ * the page's by its folder: both are looked for. Live saving keeps its own
+ * record, read as lines here.
  */
 export function bgLines(d, f) {
   const { vodExact, ...rest } = f;
@@ -15,7 +17,7 @@ export function bgLines(d, f) {
   const ids = [vodExact, v && v.vodId].filter(Boolean);
   const match = matcher(rest);
   return d.bg
-    .concat(d.answers || [])
+    .concat(d.answers || [], liveLines(d))
     .filter((l) => match(l) && (!vodExact || ids.some((id) => JSON.stringify(l.data || l.text).includes(id))));
 }
 /** Sorts lines newest first. */
@@ -58,6 +60,8 @@ export function fromParts(x) {
       snapshots: [],
       lastExport: null,
       liveState: null,
+      liveSaves: {},
+      liveSaving: null,
     },
     x,
     {

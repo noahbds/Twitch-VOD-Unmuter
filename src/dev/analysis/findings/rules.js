@@ -6,6 +6,7 @@ import { regressions } from '../failures.js';
 import { NEVER_TITLE } from '../never.js';
 import { ssaiBad } from '../signals.js';
 import { asleepMs } from '../sleep.js';
+import { LIVE_RULES } from './live-rules.js';
 import { clockOf, plural, span } from './words.js';
 import { compressOf, GAP_MS, runsOf, sleepsOf } from './runs.js';
 import { vodList } from './vods.js';
@@ -720,6 +721,7 @@ export const RULES = [
         : [];
     },
   },
+  ...LIVE_RULES,
 ];
 /** The VODs whose steps stalled in `stages`. */
 function stuckIn(d, want, stages) {
