@@ -9,6 +9,7 @@ import { reasonOf } from './ui-updates.js';
 import { answers, MAX_PARALLEL, probe } from './request-limits.js';
 import { DEAD_AFTER, isDead, noteDead, skipDead } from './refused-kinds.js';
 import {
+  audioSources,
   donorDirs,
   noteSmallerAnswer,
   noteSmallerSkip,
@@ -29,12 +30,10 @@ import { describeInit } from '../../dev/collect/hook/trace-info.js';
 
 /**
  * Other qualities: original file name, plus audio_only's "-unmuted" backup
- * first (99%+ hit rate and ~260 KB, whereas audio_only original is often 403).
+ * (audioSources: which of its two files first).
  */
 export function donorSources(seg, dirs) {
-  return (dirs || donorDirs(seg.job)).flatMap((dir) =>
-    dir === 'audio_only' ? ['audio_only/-unmuted.ts', 'audio_only/.ts'] : [dir + '/.ts'],
-  );
+  return (dirs || donorDirs(seg.job)).flatMap((dir) => (dir === 'audio_only' ? audioSources(seg.job) : [dir + '/.ts']));
 }
 
 /**
@@ -155,11 +154,12 @@ export async function donorUrlFor(seg, source) {
  * `tried` (optional) gets each file asked: { source, found, remembered,
  * tries, ms } (remembered: answered from memory or the deleted-files cache,
  * no request; tries: the HTTP status of each try; ms: time spent on them).
+ * `always`: even a kind refused for the VOD's other parts (skipDead).
  */
-async function askFile(seg, source, tried) {
+async function askFile(seg, source, tried, always) {
   const url = source.includes('/') ? await donorUrlFor(seg, source) : urlFor(seg, source);
   const remembered = known.has(url);
-  if (!remembered && skipDead(seg.job, source)) {
+  if (!remembered && !always && skipDead(seg.job, source)) {
     if (tried) tried.push({ source, url, found: false, skipped: true, remembered: false, tries: [], ms: 0 });
     return false;
   }
@@ -228,16 +228,32 @@ async function findDonor(seg, dirs, tried) {
 }
 
 /**
+ * Before a part is called deleted: asks once for each file passed over
+ * (skipDead, and audio_only's original: see findDonor). Few and tiny requests,
+ * only for parts found nowhere else; the answers are remembered. The file that
+ * was found counts for the VOD's other parts too (noteDead).
+ */
+async function askPassedOver(seg, tried) {
+  for (const source of new Set([...SUFFIXES, ...donorSources(seg)])) {
+    if (known.has(await donorUrlFor(seg, source))) continue;
+    const at = tried.findIndex((t) => t.source === source && t.skipped);
+    if (at >= 0) tried.splice(at, 1);
+    const found = await askFile(seg, source, tried, true);
+    if (found) return source;
+    if (found === null) seg.unknown = true;
+  }
+  return null;
+}
+
+/**
  * Auto-save only (the player needs the Source or own-quality file to play):
  * the audio_only files are asked first. Any file will do, and they are the
  * smallest by far (~250 KB a part; Source up to 8.7 MB) with the same sound.
  * Probed even when the master playlist omits audio_only (e.g. TwitchNoSub):
  * tryAudioFirst limits the probe to SMALLER_TRIES parts if the CDN has none.
  */
-const AUDIO_FIRST = ['audio_only/-unmuted.ts', 'audio_only/.ts'];
-/** The audio_only files worth asking first (auto-save only). */
 const audioFirst = (job) =>
-  job.auto && job.dir !== 'audio_only' ? AUDIO_FIRST.filter((source) => smallerPromising(job, source)) : [];
+  job.auto && job.dir !== 'audio_only' ? audioSources(job).filter((source) => smallerPromising(job, source)) : [];
 /** The first of `sources` that has the part's file, or nothing. */
 async function askAudio(seg, sources, tried) {
   for (const source of sources) {
@@ -273,7 +289,8 @@ export function setResult(seg, source) {
  * scattered way (holes inside kept stretches and survivors inside deleted
  * ones), so guessing from a few segments was wrong on real VODs.
  * Order: saved copy, same quality, other qualities (auto-save: audio_only
- * before them, see AUDIO_FIRST).
+ * before them, see audioFirst), then the files passed over
+ * (askPassedOver).
  * `report` (optional) gets what was found, to be logged with the check's
  * summary (see check-order.js); without it, it is logged at once.
  * - A saved copy is enough: no need to ask Twitch (see checkAll).
@@ -286,7 +303,7 @@ export async function resolveSegment(s, report) {
   else setResult(s, (await askAudio(s, audioFirst(s.job), tried)) || (await findOwn(s, tried)));
   if (!s.confirmed && !s.source) {
     if (s.job.saved.has(s.num)) setResult(s, 'saved');
-    else setResult(s, await findDonor(s, undefined, tried));
+    else setResult(s, (await findDonor(s, undefined, tried)) || (s.unknown ? null : await askPassedOver(s, tried)));
   }
   const entry = {
     seg: s,

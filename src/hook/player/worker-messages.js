@@ -25,6 +25,7 @@ import {
   expireSaved,
   invalidateSavedTotal,
   loadSavedNums,
+  clearStorageFull,
   storageFull,
   updateVodInfo,
 } from '../saved-audio/saved-parts.js';
@@ -32,7 +33,7 @@ import { setResult } from '../recovery/sound-sources.js';
 import { currentJob, isCurrent, jobs } from '../recovery/recovery-state.js';
 import { countReasons, scheduleResult, sendResult, sendState } from '../recovery/ui-updates.js';
 import { noteVodTotals, recheckSaved } from '../recovery/check-order.js';
-import { dropBehind, maybeSaveAll } from '../recovery/save-parts.js';
+import { dropBehind, maybeSaveAll, roomAgain } from '../recovery/save-parts.js';
 import { forgetHeard, hearParts, notePlayed, plannedDeletion } from '../recovery/heard-parts.js';
 import { compressJob } from '../recovery/compress-requests.js';
 import { AHEAD_MIN_PLAY } from '../recovery/player-position.js';
@@ -83,11 +84,8 @@ function onSettings(m) {
   settingsLoaded = true;
   if (IS_PAGE) expireSaved(Number(settings.keepDays) || 0, settings.channelRules).catch(() => {});
   for (const job of jobs) {
-    if (settings.saveAudio && !before.saveAudio) job.savedAll = false;
-    if (Number(settings.maxStorageMB) !== Number(before.maxStorageMB)) {
-      job.limitReached = false;
-      job.savedAll = false;
-    }
+    if ((settings.saveAudio && !before.saveAudio) || Number(settings.maxStorageMB) !== Number(before.maxStorageMB))
+      roomAgain(job.vodKey);
     if (job.finished && isCurrent(job)) {
       sendResult(job);
       maybeSaveAll(job);
@@ -247,7 +245,10 @@ async function onSavedChanged(m) {
   }
 }
 
-/** saveNow: "Save it again" (or save it whole) on the VOD's page. */
+/**
+ * saveNow: "Save it again" (or save it whole) on the VOD's page. Stopped by
+ * full storage or the limit before: tried again (deleting it made room).
+ */
 function onSaveNow(m) {
   for (const job of jobs) {
     if (job.vodKey !== m.vodKey) continue;
@@ -255,6 +256,7 @@ function onSaveNow(m) {
     if (m.forceWhole) job.forceSave = true;
     forgetHeard(job);
     job.savedAll = false;
+    roomAgain(job.vodKey);
   }
   for (const job of jobs) {
     if (job.vodKey !== m.vodKey || !isCurrent(job)) continue;
@@ -287,6 +289,7 @@ async function onChannelMessage(ev) {
   else if (m.type === 'diag-request' && m.id) await onDiagRequest(m);
   else if (m.type === 'savedChanged' && m.vodKey) await onSavedChanged(m);
   else if (m.type === 'saveNow' && m.vodKey) onSaveNow(m);
+  else if (m.type === 'storageRoom') clearStorageFull();
   else if ((m.type === 'pinSaved' || m.type === 'pinState') && m.vodKey) await onPin(m);
 }
 

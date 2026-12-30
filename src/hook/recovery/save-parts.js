@@ -1,7 +1,7 @@
 // Saving step 1: download the sound of every muted part that can still be
 // unmuted, and store it (compress-requests.js then makes it smaller).
 
-import { handOff, known, saveMode, savingOn, settings } from '../base/hook-state.js';
+import { handOff, known, post, saveMode, savingOn, settings } from '../base/hook-state.js';
 import { log, msSince, trace, tracing } from '../base/hook-log.js';
 import { readBody } from '../base/timed-fetch.js';
 import { describeFrames, describeTsAudio, ranges } from '../../dev/collect/hook/trace-info.js';
@@ -9,7 +9,7 @@ import { extractAudio } from '../../media/transport-stream.js';
 import { KBPS } from '../../common/aac-config.js';
 import { aacSupported } from '../base/aac-support.js';
 import { markMissing } from '../saved-audio/deleted-files.js';
-import { deleteSavedSegments, saveRecord } from '../saved-audio/saved-parts.js';
+import { deleteSavedSegments, clearStorageFull, saveRecord, storageFull } from '../saved-audio/saved-parts.js';
 import { renditionExt, urlFor } from './sound-sources.js';
 import { isCurrent, jobOf, jobs } from './recovery-state.js';
 import { scheduleResult, sendResult } from './ui-updates.js';
@@ -34,7 +34,7 @@ import {
 } from './request-limits.js';
 import { clock } from '../../common/format.js';
 import {
-  backupFirst,
+  backupWorthIt,
   noteSmallerAnswer,
   noteSmallerSkip,
   saveDirs,
@@ -118,7 +118,8 @@ const serially = (task) => {
 
 /**
  * The browser's storage for twitch.tv is full (see putRecord): every
- * quality of this VOD stops saving, and its panel says why.
+ * quality of this VOD stops saving, and its panel says why. Tried again every
+ * minute (retryWhenRoom).
  */
 export function storageFullFor(vod) {
   for (const j of jobs)
@@ -127,6 +128,69 @@ export function storageFullFor(vod) {
       j.storageFull = true;
       scheduleResult(j);
     }
+  retryWhenRoom(vod);
+}
+
+/** This VOD may be saved again: what stopped it is over, or worth another try. */
+export function roomAgain(vod) {
+  let wasFull = false;
+  for (const j of jobs)
+    if (j.vodKey === vod) {
+      wasFull = wasFull || !!j.storageFull;
+      j.limitReached = false;
+      j.storageFull = false;
+      j.unsaved = null;
+      j.savedAll = false;
+    }
+  if (wasFull || storageFull) {
+    clearStorageFull();
+    post({ type: 'storageRoom' });
+  }
+}
+
+/** How often a VOD stopped by full storage tries again. */
+const RETRY_FULL_MS = 60e3;
+/** VOD key -> its next try's timer. */
+const fullTimers = new Map();
+/**
+ * Full storage: the part that couldn't be written (job.unsaved) is written
+ * again every RETRY_FULL_MS, with no request to Twitch; once it fits, saving
+ * goes on. The browser's own estimate isn't asked: Chrome's says there is room
+ * on a full disk. Not for auto-save: its next run does it.
+ */
+function retryWhenRoom(vod) {
+  const open = () => jobs.filter((j) => j.vodKey === vod && !j.auto && j.storageFull && savingOn(j));
+  if (fullTimers.has(vod) || !open().length) return;
+  const timer = setTimeout(async () => {
+    fullTimers.delete(vod);
+    const job = open().find((j) => j.unsaved) || open()[0];
+    if (!job) return;
+    if (job.unsaved && !job.saved.has(job.unsaved.num)) {
+      const { num, rec } = job.unsaved;
+      const { record } = await serially(() => saveRecord(job, num, rec));
+      if (!job.storageFull) return;
+      if (!record) {
+        retryWhenRoom(vod);
+        return;
+      }
+      noteAdded(job, num, record);
+      log('info', `${jobName(job)}: the browser's storage has room again: saving goes on`);
+    }
+    roomAgain(vod);
+    for (const j of jobs) if (j.vodKey === vod && isCurrent(j)) maybeSaveAll(j);
+  }, RETRY_FULL_MS);
+  if (timer && timer.unref) timer.unref();
+  fullTimers.set(vod, timer);
+}
+
+/** A part was written: every quality of its VOD counts it. */
+function noteAdded(job, num, info) {
+  for (const j of jobs)
+    if (j.vodKey === job.vodKey) {
+      j.saved.add(num);
+      j.savedAdds = (j.savedAdds || 0) + 1;
+    }
+  noteSaved(job, info);
 }
 
 /**
@@ -220,6 +284,7 @@ export async function saveFromBytes(seg, bytes, dir, isMp4, timing) {
       scheduleResult(job);
       return null;
     }
+    if (job.storageFull) job.unsaved = { num: seg.num, rec };
     return saved.record;
   });
   if (ev)
@@ -231,13 +296,7 @@ export async function saveFromBytes(seg, bytes, dir, isMp4, timing) {
         : `part ${seg.num} not saved${ev.limitReached ? ': storage limit' : ': already saved or limit reached'}`,
       Object.assign(ev, { ms: msSince(t0) }),
     );
-  if (!info) return;
-  for (const j of jobs)
-    if (j.vodKey === job.vodKey) {
-      j.saved.add(seg.num);
-      j.savedAdds = (j.savedAdds || 0) + 1;
-    }
-  noteSaved(job, info);
+  if (info) noteAdded(job, seg.num, info);
 }
 
 /**
@@ -279,7 +338,10 @@ function takeFromCheck(url, response) {
   if (smallOnly(job) && !saveDirs(job).includes(m[1])) return false;
   const needProven = expectedBytes(job, m[1]) < 5e6;
   const smaller = smallerFirst(seg, m[1], undefined, (d) => urlFor(seg, d + '/' + sfx), needProven, sfx);
-  if (backupFirst(seg, m[1], sfx, undefined, needProven) && known.get(urlFor(seg, 'audio_only/-unmuted.ts')) !== false)
+  if (
+    backupWorthIt(seg, m[1], sfx, undefined, needProven) &&
+    known.get(urlFor(seg, 'audio_only/-unmuted.ts')) !== false
+  )
     smaller.unshift('audio_only/-unmuted.ts');
   if (smaller.length) {
     trace(
@@ -456,8 +518,9 @@ export async function maybeSaveAll(job) {
    * - Track every reserved smaller-quality trial so early returns or errors
    *   always release untried candidates instead of poisoning smallerOdds.
    * - "Small files": kinds of file always refused in this VOD are asked
-   *   less often (refused-kinds.js). When Twitch refused every small file, the
-   *   part is only in a big one: left there (job.tooBig), not failed.
+   *   less often (refused-kinds.js), but all of them before a part is left.
+   *   When Twitch refused every small file, the part is only in a big one: left
+   *   there (job.tooBig), not failed.
    */
   const saveOne = (seg) =>
     saveLimited(async () => {
@@ -472,7 +535,7 @@ export async function maybeSaveAll(job) {
       let sure = true;
       const reserved = new Set(order.filter(([, , smaller]) => smaller).map(([d, s]) => d + '/' + s));
       try {
-        for (const [dir, sfx, smaller] of order) {
+        for (const [dir, sfx, smaller, last] of order) {
           const key = dir + '/' + sfx;
           const ext = await renditionExt(job, dir);
           const url = urlFor(seg, key, ext);
@@ -481,8 +544,9 @@ export async function maybeSaveAll(job) {
             trace('save', seg, `part ${seg.num}: ${key} known as deleted, skipped`, { url });
             continue;
           }
-          if (small && skipDead(job, key)) {
+          if (small && !last && skipDead(job, key)) {
             if (smaller && reserved.delete(key)) noteSmallerSkip(job, key);
+            order.push([dir, sfx, false, true]);
             continue;
           }
           const tRoom = Date.now();

@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.4.0 (in progress: not released yet)
+
+- **Fixed: audio you deleted could come back** when you deleted it while it was
+  being compressed.
+- **Fixed: saving stopped until the page was reloaded** when the part of the
+  extension that stores the audio crashed. It now starts again by itself, and
+  what wasn't written yet is sent again.
+- **Fixed: a VOD stayed stopped on "storage is full"** after you made room, until
+  the page was reloaded. It now tries again every minute and goes on once there
+  is room; *Save it again* works too.
+- **Fixed: a few parts were called deleted while Twitch still had their sound**,
+  in a file the extension had given up asking for (480p, or a kind of file
+  refused for the VOD's other parts). Every such file is now asked for once
+  before a part is called deleted.
+- Fewer lost requests: on most VODs, audio-only's original file is asked for
+  before its backup, which is nearly never there.
+
 ## 3.3.2 (2026-12-29)
 
 - **New: *Report a problem* does the work for you.** In the menu's *Help* tab

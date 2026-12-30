@@ -12,7 +12,7 @@ import { callStore } from '../saved-audio/store-client.js';
 import { listSaved, noteStorageFull, updateVodInfo } from '../saved-audio/saved-parts.js';
 import { jobs } from './recovery-state.js';
 import { scheduleResult } from './ui-updates.js';
-import { maybeSaveAll, noteSaved, storageFullFor } from './save-parts.js';
+import { maybeSaveAll, noteSaved, roomAgain, storageFullFor } from './save-parts.js';
 import { jobName } from '../base/log-names.js';
 
 /** Compresses the job's saves 15 s from now (pushed back by each new save). */
@@ -127,8 +127,7 @@ async function runCompress(job, kbps) {
     );
   }
   if (job.limitReached && res.freed > 0) {
-    job.limitReached = false;
-    job.savedAll = false;
+    roomAgain(job.vodKey);
     maybeSaveAll(job);
   }
 }

@@ -129,6 +129,7 @@ export const fromBridge = (ev, win) => ev.source === win && !!ev.data && ev.data
 //    UI → hook   hello (with tab and vodId), master, played, position,
 //                saveNow, pinSaved (panel buttons)
 //    page → all  settings, deleteSaved, pinState, savedChanged
+//    hook → all  storageRoom (the browser's full storage has room again)
 //    diag-request → diag-reply (the diagnostic report asks every instance)
 // Plus a window event, WORK_EVENT, from the hook to the work tab's page.
 export const CHANNEL = 'vod-unmuter';

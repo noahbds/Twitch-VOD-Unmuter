@@ -11,7 +11,7 @@ import { twitchLogin } from './twitch-login.js';
 import { readFollows } from './follows-reader.js';
 import { evictVodState } from '../recovery/recovery-state.js';
 import { forgetHeard, isHeardOut } from '../recovery/heard-parts.js';
-import { maybeSaveAll } from '../recovery/save-parts.js';
+import { maybeSaveAll, roomAgain } from '../recovery/save-parts.js';
 import { compressPending, markToCompress, storageTight } from '../recovery/compress-requests.js';
 import { readMaster, rewritePlaylist } from '../player/playlists.js';
 import { markAnnounced } from '../player/early-muting.js';
@@ -389,8 +389,7 @@ async function autoSave(vodId, meta) {
       note('save', { ms: msSince(tw), saved: job.saved.size, bytes: job.savedBytes || 0 });
       await markToCompress(job);
       if ((tight || job.limitReached) && (await compressNow(job.vodKey)) > 0 && job.limitReached) {
-        job.limitReached = false;
-        job.savedAll = false;
+        roomAgain(job.vodKey);
         await maybeSaveAll(job);
         await markToCompress(job);
       }

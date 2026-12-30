@@ -4,7 +4,7 @@
 // answer `undefined` and callers fall back as if nothing were saved.
 import { IS_PAGE, TAB, INSTANCE } from '../base/hook-state.js';
 import { log } from '../base/hook-log.js';
-import { CHANGES, LONG } from '../../common/storage-requests.js';
+import { CHANGES, LONG, SETUP } from '../../common/storage-requests.js';
 
 /** Longest wait for the host to be connected. */
 const WAIT_MS = 6000;
@@ -25,7 +25,7 @@ export const STORE_CHANNEL = 'vod-unmuter-store:' + TAB;
 export const storeWatch = { done: null };
 /** Tells storeWatch (dev version) how a storage call ended. */
 const over = (w, outcome, error) => {
-  if (storeWatch.done) storeWatch.done({ fn: w.fn, ms: Date.now() - w.at, outcome, error });
+  if (storeWatch.done) storeWatch.done({ fn: w.q.fn, ms: Date.now() - w.q.at, outcome, error });
 };
 
 /** (message, onAnswer) once connected */
@@ -35,10 +35,14 @@ let unavailable = false;
 let queue = [];
 /** The next request's id. */
 let nextId = 1;
-/** Requests waiting for their answer: id -> { resolve, reject, onProgress, at }. */
+/** Requests waiting for their answer: id -> { q (the request, see callStore), sentAt, timer }. */
 const waiting = new Map();
 /** Longest answer so far, in ms (diagnostic report). */
 let slowest = 0;
+/** How many times the storage worker was started again (diagnostic report). */
+let restarts = 0;
+/** The page's last SETUP requests: name -> arguments. */
+const setup = new Map();
 
 /** Called when the storage worker answers player workers directly. */
 let onDirectChannel = null;
@@ -56,20 +60,20 @@ function answer(data) {
   const w = data && waiting.get(data.id);
   if (!w) return;
   if (data.progress) {
-    if (w.onProgress) w.onProgress(...data.progress);
+    if (w.q.onProgress) w.q.onProgress(...data.progress);
     return;
   }
   waiting.delete(data.id);
   clearTimeout(w.timer);
-  slowest = Math.max(slowest, Date.now() - w.at);
+  slowest = Math.max(slowest, Date.now() - w.q.at);
   if ('error' in data && data.error !== undefined) {
     const e = new Error(data.error);
     if (data.name) e.name = data.name;
     over(w, 'error', String(data.error));
-    w.reject(e);
+    w.q.reject(e);
   } else {
     over(w, 'answered');
-    w.resolve(data.result);
+    w.q.resolve(data.result);
   }
 }
 
@@ -96,11 +100,62 @@ export function connectStore(port) {
     return;
   }
   unavailable = false;
+  listenTo(port);
+  for (const q of queue) dispatch(q);
+  queue = [];
+}
+
+/** Page: requests go through `port` from now on. */
+function listenTo(port) {
   port.onmessage = (ev) => answer(ev.data);
   if (port.start) port.start();
   send = (msg) => port.postMessage(msg);
-  for (const q of queue) dispatch(q);
-  queue = [];
+}
+
+/**
+ * Page: the storage worker died and a new one was started: connects to its
+ * `port`, sets it up like the one before (SETUP), and sends again what had no
+ * answer.
+ */
+export function reconnectStore(port) {
+  listenTo(port);
+  for (const [fn, args] of setup) callStore(fn, args).catch(() => {});
+  sendAgain(Infinity);
+}
+
+/**
+ * The storage worker died: the requests sent before `before` got no answer
+ * and won't. They are sent again, once: every one of them can be done twice
+ * with the same result, in case it was written just before. Not the long ones
+ * (LONG): they fail, as compressing may be what stopped it, and the next run
+ * takes them up; and one that was there for two crashes answers "unavailable".
+ */
+function sendAgain(before) {
+  restarts++;
+  for (const [id, w] of [...waiting]) {
+    if (w.sentAt >= before) continue;
+    waiting.delete(id);
+    clearTimeout(w.timer);
+    if (LONG.has(w.q.fn) || w.q.again) over(w, 'none');
+    if (LONG.has(w.q.fn)) w.q.reject(new Error('the storage worker stopped'));
+    else if (w.q.again) w.q.resolve(undefined);
+    else dispatch(Object.assign(w.q, { again: true }));
+  }
+}
+
+/**
+ * The storage worker keeps dying: storage is unavailable until the page is
+ * reloaded, instead of every request waiting for its time limit.
+ */
+export function loseStore() {
+  send = null;
+  unavailable = true;
+  for (const [id, w] of [...waiting]) {
+    waiting.delete(id);
+    clearTimeout(w.timer);
+    if (LONG.has(w.q.fn)) w.q.reject(new Error('the storage worker stopped'));
+    else w.q.resolve(undefined);
+  }
 }
 
 if (!IS_PAGE) {
@@ -114,7 +169,11 @@ if (!IS_PAGE) {
     // Node (tests): don't keep the process alive
     if (typeof ch.unref === 'function') ch.unref();
     ch.addEventListener('message', (ev) => {
-      if (ev.data && ev.data.to === INSTANCE) answer(ev.data);
+      const d = ev.data;
+      if (!d) return;
+      if (d.to === INSTANCE) answer(d);
+      else if (d.restarted) sendAgain(d.restarted);
+      else if (d.lost) loseStore();
     });
     send = (msg) => ch.postMessage(Object.assign({ from: INSTANCE }, msg));
   } else unavailable = true;
@@ -133,7 +192,7 @@ if (!IS_PAGE) {
  */
 function dispatch(q) {
   const id = nextId++;
-  const w = { fn: q.fn, resolve: q.resolve, reject: q.reject, onProgress: q.onProgress, at: q.at };
+  const w = { q, sentAt: Date.now() };
   if (!LONG.has(q.fn)) {
     w.timer = setTimeout(() => {
       waiting.delete(id);
@@ -162,6 +221,7 @@ export function onSavedChange(fn) {
  * when storage is unavailable. `onProgress(done, total)`: for long tasks.
  */
 export function callStore(fn, args = [], onProgress) {
+  if (IS_PAGE && SETUP.has(fn)) setup.set(fn, args);
   return new Promise((done, reject) => {
     const resolve = (v) => {
       done(v);
@@ -185,4 +245,5 @@ export const storeStatus = () => ({
   queued: queue.length,
   waiting: waiting.size,
   slowestMs: slowest,
+  restarts,
 });

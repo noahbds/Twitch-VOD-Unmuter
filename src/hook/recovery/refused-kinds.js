@@ -13,7 +13,8 @@ import { perVod } from '../base/per-vod-notes.js';
  * again, for good (Twitch also deletes in a scattered way: a kind that has
  * some files left is worth asking). Replayed on those requests: 26% fewer
  * checks, 4 parts of 7,436 not found (720p60 files found only after a long
- * run of refusals). Kept by the page or player only: a new page asks again
+ * run of refusals). So before a part is called deleted, each kind passed over
+ * is asked for it once (sound-sources.js askPassedOver). Kept by the page or player only: a new page asks again
  * from the start.
  */
 export const DEAD_AFTER = 10;
