@@ -32,6 +32,8 @@
 //                         LIVE { task } (live-save.js): answered at once
 //                         ({ accepted } or { busy }), then reported with
 //                         LIVE_DONE { result } (bridge → background)
+//                         LIVE_ASK { act: progress | space | remove, vodIds? }
+//                         (menu → background, live-save.js liveAsk)
 export const VU_MENU = 'menu';
 export const VU_STORAGE = 'storage';
 export const VU_AUTOSAVE = 'autosave';
@@ -47,6 +49,7 @@ export const VU_DELETE_LATER = 'deleteLater';
 export const VU_AUTO_PROGRESS = 'autoProgress';
 export const VU_LIVE = 'live';
 export const VU_LIVE_DONE = 'liveDone';
+export const VU_LIVE_ASK = 'liveAsk';
 
 // 2. STORAGE actions (ACTION_*), answered by the page (page-bridge.js):
 //    LIST, DELETE, PIN, COMPRESS → { vods, quota, compressed? }
@@ -56,7 +59,8 @@ export const VU_LIVE_DONE = 'liveDone';
 //    AUTOCOMPRESS (after a run) → { freed };
 //    PROGRESS → how far this tab's auto-save is (run-progress.js);
 //    FOLLOWS → { logins, partial? } or { error, loggedOut? }
-//    LIVE { live: task } → its result (page-only/live-recorder.js)
+//    LIVE { live: task, or what LIVE_ASK asks } → its result
+//                         (page-only/live-recorder.js)
 export const ACTION_LIST = 'list';
 export const ACTION_DELETE = 'delete';
 export const ACTION_DROP_HEARD = 'dropHeard';

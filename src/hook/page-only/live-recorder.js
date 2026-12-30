@@ -15,6 +15,9 @@ import { backOff, isBusy, saveLimited, setGentle } from '../recovery/request-lim
 import { callStore } from '../saved-audio/store-client.js';
 import { openVod } from './auto-save-runner.js';
 
+/** The task going on, for the menu: { vodId, act, done, todo } (parts), or null. */
+let going = null;
+
 /** Parts stored in one write: what a crash can lose. */
 const STORE_AT_ONCE = 8;
 /** Parts asked for one after the other without a single answer: the network is down, the rest waits. */
@@ -285,7 +288,12 @@ async function catchUp(task, out) {
     ready.push([p.num, rec]);
     if (ready.length >= STORE_AT_ONCE) await write();
   };
-  await inParallel(todo, saveLimited.limit(), (p) => saveLimited(() => one(p)));
+  going.todo = todo.length;
+  await inParallel(todo, saveLimited.limit(), (p) =>
+    saveLimited(() => one(p)).finally(() => {
+      if (going) going.done++;
+    }),
+  );
   await write();
   if (task.why === 'end') {
     const kept = parts.filter((p) => !p.muted && !out.gone.includes(p.num) && !out.failed.includes(p.num));
@@ -364,6 +372,23 @@ async function compare(task, out) {
 }
 
 /**
+ * The menu's requests (background/live-save.js liveAsk): { act: 'progress' }
+ * gives { going }; 'space' what is stored; 'remove' deletes the sound of
+ * `vodIds`, then gives what is left: { space } or { error }.
+ */
+export async function answerLive({ act, vodIds }) {
+  if (act === 'progress') return { going };
+  try {
+    if (act === 'remove' && (await callStore('liveRemove', [vodIds])) === null)
+      return { error: 'the storage did not answer' };
+    const space = await callStore('liveSpace');
+    return space ? { space } : { error: 'the storage did not answer' };
+  } catch (e) {
+    return { error: String((e && e.message) || e) };
+  }
+}
+
+/**
  * Does a task of the background: { act: 'catchUp' | 'compare', vodId, channel,
  * title, streamedAt, why, ranges }. Always answers; `error` says what stopped
  * it, `space` what the waiting sound takes afterwards. Lists of parts are sent
@@ -373,11 +398,13 @@ export async function runLiveTask(task) {
   const out = { act: task.act, vodId: String(task.vodId), startedAt: Date.now() };
   const gentle = scope.location.pathname !== '/robots.txt';
   setGentle(gentle);
+  going = { vodId: out.vodId, act: task.act, done: 0, todo: 0 };
   try {
     await (task.act === 'compare' ? compare : catchUp)(task, out);
   } catch (e) {
     out.error = String((e && e.message) || e);
   }
+  going = null;
   for (const k of ['gone', 'failed', 'missing'])
     if (out[k]) Object.assign(out, { [k]: out[k].length, [`${k}Parts`]: stretches(out[k]).slice(0, 50) });
   out.space = (await callStore('liveSpace').catch(() => null)) || null;

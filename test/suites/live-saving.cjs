@@ -1,5 +1,5 @@
 // Dev version: saving the sound during the stream (docs/IDEAS.md, 21), on a
-// channel that is live now: turned on in the menu, the first catch-up, the
+// channel that is live now: turned on in the menu's Live tab, the first catch-up, the
 // next one only for the new parts, what is stored against Twitch's files, and
 // the Dev page's Live saving tab. (A stream's end can't be made to happen:
 // VU_LIVE_END=1 tells the extension it is over, so that the last catch-up and
@@ -40,18 +40,28 @@ module.exports = {
       await until(async () => (((await local('autoState')) || {}).vods || {})[live.vodId], 60),
       'auto-save knows the stream',
     );
-    await pop.click('#autoOptions summary');
-    await pop.waitForSelector('#liveSaveMode');
-    t.ok((await pop.inputValue('#liveSaveMode')) === 'off', 'off by default');
-    await pop.selectOption('#liveSaveMode', 'manual');
+    await pop.click('[data-tab="live"]');
+    await t.sleep(500);
+    t.ok((await pop.textContent('#liveTitle')) === 'Off', 'the Live tab, off');
+    if (SHOTS) await pop.screenshot({ path: path.join(SHOTS, 'menu-off.png'), fullPage: true });
+    t.ok((await pop.inputValue('#liveMode')) === 'off', 'off by default');
+    await pop.selectOption('#liveMode', 'manual');
     const warning = await pop.textContent('dialog.confirm');
     t.ok(/Downloads/.test(warning) && /Your computer must be on/.test(warning), 'turning it on warns first');
     await pop.click('dialog.confirm button:not(.danger-fill)');
     await t.sleep(300);
-    t.ok((await pop.inputValue('#liveSaveMode')) === 'off', 'cancelled: still off');
-    await pop.selectOption('#liveSaveMode', 'manual');
+    t.ok((await pop.inputValue('#liveMode')) === 'off', 'cancelled: still off');
+    await pop.selectOption('#liveMode', 'manual');
     await pop.click('dialog.confirm .danger-fill');
+    await t.sleep(500);
+    if (SHOTS) await pop.screenshot({ path: path.join(SHOTS, 'menu-choose.png'), fullPage: true });
     await pop.click(`[data-live="${live.login}"]`);
+    const busy = await until(async () => {
+      const said = await pop.textContent('#liveDetail');
+      return /^[\d,]+ of [\d,]+ parts$/.test(said) && said;
+    }, 60);
+    t.ok(busy, `the tab says how far the download is: ${busy}`);
+    if (SHOTS) await pop.screenshot({ path: path.join(SHOTS, 'menu-busy.png'), fullPage: true });
 
     const first = await until(async () => {
       const s = await stream();
@@ -65,7 +75,12 @@ module.exports = {
     );
     t.ok(!one.failed && !one.error, `nothing failed${one.why === 'first' ? '' : ` (${one.why})`}`);
 
-    await t.sleep(25000);
+    await t.sleep(1500);
+    const row = await pop.textContent(`[data-vod="${live.vodId}"]`);
+    t.ok(/of sound · [\d.]+ [MG]B/.test(row) && /Next download in/.test(row), `its row: ${row.slice(-90)}`);
+    t.ok(/Stored up to/.test(await pop.textContent('#liveDetail')), 'and the card, up to when it is stored');
+    if (SHOTS) await pop.screenshot({ path: path.join(SHOTS, 'menu-saving.png'), fullPage: true });
+    await t.sleep(23000);
     await pop.evaluate(async (id) => {
       const { liveState } = await chrome.storage.local.get('liveState');
       liveState.streams[id].lastAt -= 6e5;
@@ -113,12 +128,27 @@ module.exports = {
     t.ok(/catch-up \(first\)/.test(await dev.textContent('#main')), 'its steps are in the Trace tab, under "live"');
 
     await pop.bringToFront();
-    await pop.selectOption('#liveSaveMode', 'off');
+    const total = (await local('liveState')).space.bytes;
+    await pop.selectOption('#liveMode', 'off');
     const left = await until(async () => {
       const s = await stream();
       return (s.stopped || s.final) && ((await local('liveState')) || {}).mode === 'off' && s;
     }, 30);
     t.ok(left && left.stored >= first.stored, 'turned off: no longer followed, what is stored stays');
+    await pop.click(`[data-vod="${live.vodId}"] [data-act="more"]`);
+    await pop.click('.row-menu >> text=Details…');
+    const details = await pop.textContent('dialog.sheet');
+    t.ok(
+      /First download: \d+ parts? added/.test(details) && !/undefined|NaN/.test(details),
+      'its details, with what happened',
+    );
+    if (SHOTS) await pop.screenshot({ path: path.join(SHOTS, 'menu-details.png') });
+    await pop.click('dialog.sheet .detail-actions .danger');
+    await pop.click('dialog.confirm:not(.sheet) .danger-fill');
+    const emptied = await until(async () => (await local('liveState')).space.bytes === 0, 30);
+    t.ok(emptied, `deleted from the menu: ${(total / 1e6).toFixed(0)} MB freed`);
+    await t.sleep(500);
+    t.ok(!(await pop.$(`[data-vod="${live.vodId}"]`)), 'and gone from the list');
     t.ok(!errors.length, `no error in the pages ${errors.join(' | ')}`);
   },
 };

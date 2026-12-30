@@ -60,3 +60,18 @@ test('emptied by the Dev page only', async () => {
   assert.equal(s.parts, 0);
   assert.deepEqual(s.vods, []);
 });
+
+test('one VOD deleted: the others stay, and twice is the same', async () => {
+  await db.liveClear();
+  await db.liveAdd(about, [[0, rec(10)]]);
+  await db.liveAdd(Object.assign({}, about, { vod: 'abc_chan_1_23', vodId: 79 }), [[0, rec(20)]]);
+  assert.equal(await db.liveRemove([77]), 1);
+  assert.equal(await db.liveRemove(['77']), 0);
+  const space = await db.liveSpace();
+  assert.equal(space.bytes, 20);
+  assert.deepEqual(
+    space.vods.map((v) => v.vodId),
+    ['79'],
+  );
+  assert.equal(await db.liveGet(about.vod, 0), undefined);
+});

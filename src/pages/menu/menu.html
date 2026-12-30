@@ -38,6 +38,9 @@
         Settings
       </button>
       <button type="button" role="tab" id="tab-auto" aria-controls="panel-auto" data-tab="auto">Auto-save</button>
+      <button type="button" role="tab" id="tab-live" aria-controls="panel-live" data-tab="live" translate="no" hidden>
+        Live
+      </button>
       <button type="button" role="tab" id="tab-saved" aria-controls="panel-saved" data-tab="saved">
         Saved <span id="savedCount" class="count"></span>
       </button>
@@ -221,9 +224,55 @@
             Channels are checked every 20 minutes. While one is live and for 3 hours after, Twitch is asked every 2
             minutes, and new muting is saved at once.
           </p>
-          <div id="liveSaveDev" translate="no" hidden></div>
         </details>
       </div>
+    </section>
+
+    <!-- Live saving: the dev version's prototype (live-tab.js) -->
+    <section role="tabpanel" id="panel-live" aria-labelledby="tab-live" translate="no" hidden>
+      <div class="row live-switch">
+        <label for="liveMode"><strong>Save during the stream</strong><small id="liveModeHelp"></small></label>
+        <select id="liveMode">
+          <option value="off">Off</option>
+          <option value="auto">Automatic</option>
+          <option value="manual">I choose</option>
+        </select>
+      </div>
+      <div class="card">
+        <b id="liveTitle" role="status"></b>
+        <div
+          id="liveBar"
+          class="meter"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-label="Download"
+          hidden
+        >
+          <div id="liveFill"></div>
+        </div>
+        <small id="liveDetail"></small>
+      </div>
+      <p id="liveSaid" class="note" role="status" hidden></p>
+      <div id="liveStored">
+        <h2>Stored</h2>
+        <div class="storage">
+          <div class="line">
+            <b id="liveRoom"></b>
+            <div class="meter" aria-hidden="true"><div id="liveRoomFill"></div></div>
+          </div>
+          <small id="liveRoomSub"></small>
+        </div>
+        <p id="liveNone" class="muted">Nothing stored yet. Recordings show here as soon as the first one starts.</p>
+        <div id="liveList" class="list"></div>
+        <p id="liveUse" class="note">
+          Prototype: these recordings are kept, but not played yet. Muted VODs still get their sound from auto-save.
+        </p>
+      </div>
+      <details id="liveChoice" class="fold">
+        <summary>Channels saved live <span id="liveChosen" class="count"></span></summary>
+        <div id="liveChannels" class="list"></div>
+      </details>
     </section>
 
     <!-- Saved audio -->

@@ -6,7 +6,7 @@ import { api, devLastRuns, devRun, devRunUpdate, log, setDevMode, updateState } 
 import { ALARM, catchUp, schedule } from './auto-save-schedule.js';
 import { check, compressed, finished, isRunning, stillBusy } from './auto-save-run.js';
 import { endWatchTick, SOON_ALARM, WATCH_ALARM } from './stream-end-watch.js';
-import { liveDone, liveTick } from './live-save.js';
+import { liveAsk, liveDone, liveTick } from './live-save.js';
 import { startMuteWatch } from '../dev/collect/background/mute-watch.js';
 import { closeStrayWorkTabs, onCloseAlarm, runProgress, tabClosed } from './work-tab.js';
 import { recordResult, refreshBadge } from './run-results.js';
@@ -28,6 +28,7 @@ import {
   VU_AUTO_CHECK_NOW,
   VU_AUTO_PROGRESS,
   VU_DELETE_LATER,
+  VU_LIVE_ASK,
   VU_LIVE_DONE,
   VU_MENU,
   VU_OPEN_MENU,
@@ -209,6 +210,12 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.vu === VU_LIVE_DONE) {
     devStarted.then(() => liveDone(msg.result)).catch(() => {});
     return undefined;
+  }
+  if (msg.vu === VU_LIVE_ASK) {
+    devStarted
+      .then(() => liveAsk(msg))
+      .then(sendResponse, (e) => sendResponse({ error: String((e && e.message) || e) }));
+    return true;
   }
   if (msg.vu === VU_AUTO_CHECK_NOW) {
     check(msg.all ? 'all' : true).then(sendResponse);

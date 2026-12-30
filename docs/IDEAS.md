@@ -395,11 +395,15 @@ What it does otherwise than written above:
 - **One stream at a time** (`LIVE_AT_ONCE`), the one that loses the most.
 - **The end is seen by auto-save's look at the API,** every 2 minutes: Twitch's
   message is step 2.
-- **Nothing is deleted** and nothing goes to the real saves (step 3). When it is full, it
-  stops. Only the Dev page's *Clear everything* empties it, with the real saves.
+- **Nothing is deleted by itself** and nothing goes to the real saves (step 3). When it is
+  full, it stops. A recording is deleted by hand in the menu's *Live* tab; a stream still
+  live is then no longer followed.
 - **It leaves 2 GB free** in twitch.tv's storage for the real saves, so the limit can be
   under 4 GB.
-- **Turned on in the dev version's menu** (Auto-save, Options), with the warning.
+- **A tab of its own in the dev version's menu,** *Live*: the switch with its warning, what is
+  happening now (with how far a download is, or why none can start), what is stored and the
+  room left, each recording with what Twitch muted and whether that sound is stored, its
+  history, and why each channel is saved live or not. In English only until step 5.
 
 Not measured yet: `.mp4` recordings, a real sleep of the computer, a slow computer or
 connection, Firefox over a whole stream.

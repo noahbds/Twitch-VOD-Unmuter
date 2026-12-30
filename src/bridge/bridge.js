@@ -377,6 +377,7 @@ function onExtensionMessage(msg, sender, sendResponse) {
         limit: msg.limit,
         since: msg.since,
         dev: msg.dev,
+        live: msg.live,
       },
       storageTimeout(msg.action),
     ).then((reply) => {

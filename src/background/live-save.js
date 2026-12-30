@@ -4,24 +4,41 @@
 // downloads and stores (hook/page-only/live-recorder.js). Nothing goes to the
 // real saves yet, and nothing is deleted.
 import { chooseLive, LIVE_AT_ONCE, LIVE_EVERY_MINUTES } from '../common/live-choice.js';
-import { VU_LIVE } from '../common/messages.js';
+import { ACTION_LIVE, VU_LIVE, VU_STORAGE } from '../common/messages.js';
 import { autoSaveOn, DEFAULTS } from '../common/settings-defaults.js';
 import { api, isDevMode, log, session } from './background-state.js';
 import { autoList, getFollowed } from './followed-channels.js';
 import { watchListeners } from './stream-end-watch.js';
-import { closeOwnTabIfIdle, pickTab, ping, sendTo } from './work-tab.js';
+import { closeOwnTabIfIdle, menuUsedOwnTab, pickTab, ping, sendTo, sendToTab } from './work-tab.js';
 
 // storage.local liveState: { mode, tickAt, choices (live-choice.js), space,
+// waiting ({ at, why }: a download is due but no tab can do it),
 // streams: { vodId: { vodId, channel, title, streamedAt, followedAt, live,
 // endedAt, endSeenAt, mutedSec, ranges, mutedSeenAt, lastAt (the last
 // catch-up), there, stored, container, fails, final (the last catch-up is
-// done), endTries, comparedSec, compareAgainAt, stopped (why) } } }.
+// done), endTries, comparedSec, compareAgainAt, stopped (why),
+// and for the menu: length (seconds of stream), bytes (downloaded), missing
+// (parts), problem, compare ({ at, muted, stored, asked, gone }), steps } } }.
 // session liveTask: what a tab is doing, { act, why, vodId, tabId, at }.
 
 /** Listeners for each step (the dev version records them): ({ type, at, vodId, channel, … }). */
 export const liveListeners = [];
-/** Tells every listener; a listener's problem is ignored. */
+/** Steps kept for each stream, for the menu's details. */
+const STEPS_KEPT = 14;
+/** Adds a step to the stream's own short history. The regular catch-ups in a row are one step. */
+function noteStep(stream, type, data) {
+  const steps = stream.steps || (stream.steps = []);
+  const { why, added, muted, stored, mutedSec, error, ms } = data || {};
+  const last = steps[steps.length - 1];
+  const at = Date.now();
+  if (type === 'catchUp' && last && last.type === type && last.why === why && !last.error && !error)
+    Object.assign(last, { at, added: (last.added || 0) + (added || 0), times: (last.times || 1) + 1 });
+  else steps.push({ type, at, why, added, muted, stored, mutedSec, error, ms: type === 'hole' ? ms : undefined });
+  stream.steps = steps.slice(-STEPS_KEPT);
+}
+/** Notes the step, and tells every listener; a listener's problem is ignored. */
 const emit = (type, stream, data) => {
+  if (type !== 'skip') noteStep(stream, type, data);
   for (const fn of liveListeners)
     try {
       fn(Object.assign({ type, at: Date.now(), vodId: stream.vodId, channel: stream.channel }, data));
@@ -156,6 +173,14 @@ async function taskGoing() {
   return false;
 }
 
+/** Notes why no download can start now, for the menu (null: nothing is in the way). */
+const noteWaiting = (why) =>
+  updateLive((state) => {
+    state.waiting = why
+      ? { why, at: (state.waiting && state.waiting.why === why && state.waiting.at) || Date.now() }
+      : null;
+  });
+
 /** Sends the most urgent task to a Twitch tab. Whether one was sent. */
 async function sendNext(settings, streams, now, slept) {
   const [next] = streams
@@ -181,7 +206,10 @@ async function sendNext(settings, streams, now, slept) {
       liveTask: { act, why, vodId: s.vodId, channel: s.channel, tabId: tab.id, at: now, mutedSec: s.mutedSec },
     });
   const reply = tab && (await sendTo(picked, { vu: VU_LIVE, task }));
-  if (reply && reply.accepted) return true;
+  if (reply && reply.accepted) {
+    await noteWaiting(null);
+    return true;
+  }
   await session.set({ liveTask: null });
   const no = !picked
     ? 'no Twitch tab'
@@ -194,6 +222,7 @@ async function sendNext(settings, streams, now, slept) {
           : "the Twitch tab didn't answer";
   log('info', `live saving: ${s.channel}'s stream can't be caught up with now: ${no}`);
   emit('skip', s, { why: no, act });
+  await noteWaiting(no);
   return false;
 }
 
@@ -228,7 +257,7 @@ async function tick() {
     if (liveState && liveState.mode !== 'off')
       await updateLive((state) => {
         for (const s of following(state)) stop(s, OFF);
-        Object.assign(state, { mode: 'off', choices: [], tickAt: 0 });
+        Object.assign(state, { mode: 'off', choices: [], tickAt: 0, waiting: null });
       });
     return;
   }
@@ -253,13 +282,38 @@ function noteCatchUp(s, r, task) {
     return;
   }
   const whole = !r.error && !r.failed && !r.full;
+  s.problem = r.full ? 'no space left' : r.error || (r.failed && r.why) || null;
+  s.bytes = (s.bytes || 0) + (r.bytes || 0);
   s.fails = whole ? 0 : (s.fails || 0) + 1;
-  if (!r.error) Object.assign(s, { there: r.there, stored: r.had + r.added, container: r.container, vod: r.vod });
+  if (!r.error)
+    Object.assign(s, {
+      there: r.there,
+      stored: r.had + r.added,
+      container: r.container,
+      vod: r.vod,
+      length: r.length,
+      missing: (r.gone || 0) + (r.failed || 0),
+    });
   if (task.why === 'end') {
     s.endTries = (s.endTries || 0) + 1;
     if ((whole && r.ended) || s.endTries >= END_TRIES) s.final = Date.now();
   } else if (s.fails >= MAX_FAILS)
     stop(s, `${MAX_FAILS} catch-ups in a row failed: ${r.error || r.why || 'no space left'}`);
+}
+
+/**
+ * A comparison, in short: `gone`, among the `asked` muted parts that are stored,
+ * those Twitch has in no file any more (null when some questions got no answer).
+ */
+function compared(r) {
+  const kept = r.parts.filter((p) => p[1]);
+  return {
+    at: Date.now(),
+    muted: r.muted,
+    stored: r.stored,
+    asked: kept.length,
+    gone: r.silent ? null : kept.filter((p) => !p[2]).length,
+  };
 }
 
 /** A tab's report of its task (bridge.js runLive): noted, then the next one goes. */
@@ -272,6 +326,7 @@ export async function liveDone(result) {
     if (result.space) state.space = Object.assign({ at: Date.now() }, result.space);
     if (!s) return;
     if (task.act === 'compare') {
+      if (!result.error && result.parts) s.compare = compared(result);
       s.compareTries = result.error ? (s.compareTries || 0) + 1 : 0;
       if (!result.error || s.compareTries >= END_TRIES) {
         s.comparedSec = task.mutedSec;
@@ -298,4 +353,74 @@ export async function liveDone(result) {
   });
   await liveTick();
   if (!(await session.get({ liveTask: null })).liveTask) await closeOwnTabIfIdle();
+}
+
+/** Why a stream isn't followed once its sound was deleted in the menu. */
+export const DELETED = 'you deleted it';
+
+/** Asks a Twitch tab about the waiting sound (page-only/live-recorder.js answerLive). */
+const askTab = (tabId, live) => sendToTab(tabId, { vu: VU_STORAGE, action: ACTION_LIVE, live });
+
+/**
+ * Deletes the sound of streams. One still live is no longer followed: its next
+ * catch-up would download everything again. Refused while a tab is at one of
+ * them, since it would go on storing.
+ */
+async function removeLive(vodIds) {
+  const at = async () => {
+    const { liveTask } = await session.get({ liveTask: null });
+    return !!liveTask && vodIds.includes(liveTask.vodId) && (await taskGoing());
+  };
+  await ticking;
+  if (await at()) return { busy: true };
+  const picked = await pickTab({ open: true, current: true });
+  if (!picked || !picked.tab) return { error: picked && picked.noAccess ? 'no access to twitch.tv' : 'no Twitch tab' };
+  const was = await updateLive((state) => {
+    const before = {};
+    for (const id of vodIds) {
+      const s = state.streams[id];
+      if (!s) continue;
+      before[id] = s.stopped;
+      s.stopped = DELETED;
+    }
+    return before;
+  });
+  await ticking;
+  const busy = await at();
+  const reply = busy ? { busy } : (await askTab(picked.tab.id, { act: 'remove', vodIds })) || { error: 'no answer' };
+  await updateLive((state) => {
+    for (const [id, stopped] of Object.entries(was)) {
+      const s = state.streams[id];
+      if (!s) continue;
+      if (reply.space) {
+        Object.assign(s, { stored: 0, compare: null });
+        emit('stop', s, { why: DELETED });
+      } else s.stopped = stopped;
+    }
+    if (reply.space) state.space = Object.assign({ at: Date.now() }, reply.space);
+  });
+  if (picked.opened) await menuUsedOwnTab();
+  return reply;
+}
+
+/**
+ * The menu's Live tab: { act: 'progress' } → { going } (parts done of the task
+ * going on), 'space' → what is stored, asked only of a Twitch tab already open,
+ * 'remove' { vodIds } → { space }, { busy } or { error }.
+ */
+export async function liveAsk({ act, vodIds }) {
+  if (!isDevMode()) return { error: 'unavailable' };
+  if (act === 'remove') return removeLive((vodIds || []).map(String));
+  if (act === 'progress') {
+    const { liveTask } = await session.get({ liveTask: null });
+    return (liveTask && (await askTab(liveTask.tabId, { act }))) || { going: null };
+  }
+  const picked = await pickTab({ open: false, current: true });
+  if (!picked || !picked.tab) return { noTab: true };
+  const reply = (await askTab(picked.tab.id, { act: 'space' })) || {};
+  if (reply.space)
+    await updateLive((state) => {
+      state.space = Object.assign({ at: Date.now() }, reply.space);
+    });
+  return reply;
 }

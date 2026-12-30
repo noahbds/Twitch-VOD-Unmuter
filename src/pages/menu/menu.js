@@ -6,6 +6,7 @@ import { loadSettings } from './settings-tab.js';
 // These load when their tab is shown.
 import './saved-audio-tab.js';
 import './auto-save-tab.js';
+import './live-tab.js';
 import { showStatus } from './help-tab.js';
 import { $, api } from '../page-parts/background-request.js';
 import { askTwitchAccess, hasTwitchAccess } from '../../common/host-access.js';

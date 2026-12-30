@@ -20,7 +20,7 @@ function showTab(name) {
 document.querySelectorAll('nav [role=tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.querySelector('nav').addEventListener('keydown', (e) => {
   if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-  const tabs = [...document.querySelectorAll('nav [role=tab]')];
+  const tabs = [...document.querySelectorAll('nav [role=tab]:not([hidden])')];
   const i = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
   const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
   showTab(next.dataset.tab);

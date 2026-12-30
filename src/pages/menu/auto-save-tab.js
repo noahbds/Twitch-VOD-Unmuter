@@ -14,7 +14,6 @@ import { channelRows, filterCounts, groupProblems, pickRows } from './auto-save/
 import { channelDetails, channelRow, suggestionChips, suggestions } from './auto-save/channel-list.js';
 import { saveNow } from './auto-save/channel-actions.js';
 import { activityItems, activityRow } from './auto-save/activity.js';
-import { drawLiveSave } from './auto-save/live-save-dev.js';
 import { startStatusCard } from './auto-save/status-card.js';
 
 const SETTINGS = { autoChannels: [], autoFollowed: false, leftOut: [], channelRules: {}, keepDays: 60 };
@@ -175,7 +174,6 @@ async function load() {
   const f = stored.followedChannels;
   rows = channelRows({ settings, followed: (f && f.logins) || [], state: stored.autoState });
   draw();
-  drawLiveSave(rows).catch(() => {});
 }
 
 const drawCard = startStatusCard(() => ({

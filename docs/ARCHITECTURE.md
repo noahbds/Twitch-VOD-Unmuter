@@ -353,7 +353,7 @@ sound of a stream before Twitch mutes it. The background chooses the stream and
 says when (`background/live-save.js`, `common/live-choice.js`), a Twitch tab
 downloads (`hook/page-only/live-recorder.js`), and the storage worker keeps it in
 a database of its own, `vod-unmuter-live` (`store-worker/live-db.js`). It is
-turned on in the menu (`menu/auto-save/live-save-dev.js`). What it did is recorded
+turned on in the menu (its *Live* tab: `menu/live-tab.js`, `menu/live/`). What it did is recorded
 by `collect/background/live-watch.js`, counted by `analysis/live.js`, and shown
 in the *Live saving* tab.
 

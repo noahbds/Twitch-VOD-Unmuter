@@ -161,6 +161,27 @@ export const liveGet = (vod, num) =>
     };
   });
 
+/** Deletes all the sound of these VODs. Done twice, it gives the same result. */
+export async function liveRemove(vodIds) {
+  const ids = vodIds.map(String);
+  const all = await run(['vods'], 'readonly', (vods, out) => {
+    const r = vods.getAll();
+    r.onsuccess = () => {
+      out.value = r.result;
+    };
+  });
+  if (!all) return null;
+  const gone = all.filter((v) => ids.includes(v.vodId));
+  return run(['audio', 'parts', 'vods'], 'readwrite', (audio, parts, vods, out) => {
+    for (const { vod } of gone) {
+      audio.delete(audioRange(vod));
+      parts.delete(audioRange(vod));
+      vods.delete(vod);
+    }
+    out.value = gone.length;
+  });
+}
+
 /** Empties the database (the Dev page's "clear everything"). */
 export const liveClear = () =>
   run(['audio', 'parts', 'vods'], 'readwrite', (audio, parts, vods, out) => {

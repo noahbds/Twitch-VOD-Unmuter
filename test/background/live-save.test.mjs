@@ -20,7 +20,7 @@ const area = (s) => ({
 });
 const noop = { addListener() {} };
 /** The Twitch tab: open or not, what it was sent, whether it is still at it. */
-const tab = { open: true, sent: [], busy: false, accept: true };
+const tab = { open: true, sent: [], asked: [], answer: null, busy: false, accept: true };
 globalThis.browser = {
   runtime: { onMessage: noop, getManifest: () => ({ version: '1' }) },
   permissions: { contains: async () => true },
@@ -41,6 +41,11 @@ globalThis.browser = {
         return { accepted: tab.accept };
       }
       if (m.action === 'build') return { build: BUILD };
+      if (m.action === 'live') {
+        tab.asked.push(m.live);
+        if (m.live.act === 'progress') return { going: { vodId: '50', done: 3, todo: 9 } };
+        return tab.answer || { space: { bytes: 0, limit: 4e9, vods: [] } };
+      }
       return { busy: false, compressing: false, live: tab.busy };
     },
   },
@@ -48,7 +53,7 @@ globalThis.browser = {
 for (const k of ['log', 'info', 'warn']) console[k] = () => {};
 const { BUILD } = await import('../../src/common/build-id.js');
 const { setDevMode } = await import('../../src/background/background-state.js');
-const { dueFor, liveDone, liveTick } = await import('../../src/background/live-save.js');
+const { DELETED, dueFor, liveAsk, liveDone, liveTick } = await import('../../src/background/live-save.js');
 const { waitLiveWatchIdle } = await import('../../src/dev/collect/background/live-watch.js');
 const { watchListeners } = await import('../../src/background/stream-end-watch.js');
 setDevMode(true);
@@ -66,7 +71,7 @@ const start = (more = {}) => {
     },
   };
   stores.session = {};
-  Object.assign(tab, { open: true, sent: [], busy: false, accept: true });
+  Object.assign(tab, { open: true, sent: [], asked: [], answer: null, busy: false, accept: true });
 };
 /** The tab reports: `r` over a catch-up that went well. */
 const report = async (r = {}) => {
@@ -257,6 +262,57 @@ test('one stream at a time: the other says so', async () => {
   assert.equal(c.loses.chosen, true);
   assert.deepEqual([c.fine.chosen, c.fine.reason, c.fine.wanted], [false, 'over', 'ticked']);
   await report();
+});
+
+test('for the menu: what a stream went through, what is in the way, how far a download is', async () => {
+  start();
+  tab.open = false;
+  await liveTick();
+  assert.equal(stores.local.liveState.waiting.why, 'no Twitch tab');
+  tab.open = true;
+  await liveTick();
+  assert.equal(stores.local.liveState.waiting, null, 'no longer waiting');
+  assert.deepEqual(await liveAsk({ act: 'progress' }), { going: { vodId: '50', done: 3, todo: 9 } });
+  await report({ length: 1000 });
+  assert.deepEqual(await liveAsk({ act: 'progress' }), { going: null });
+  for (let i = 0; i < 3; i++) {
+    for (let m = 0; m < 10; m += 2) {
+      now += 2 * MIN;
+      await liveTick();
+    }
+    await report({ had: 100, added: 60, there: 160, length: 1600 });
+  }
+  assert.deepEqual(
+    stream().steps.map((e) => [e.type, e.why, e.added, e.times]),
+    [
+      ['follow', 'lost', undefined, undefined],
+      ['catchUp', 'first', 100, undefined],
+      ['catchUp', '10 minutes', 180, 3],
+    ],
+    'the regular catch-ups are one step',
+  );
+  assert.equal(stream().length, 1600);
+  assert.equal(stream().bytes, 20e6);
+});
+
+test('deleted in the menu: not followed any more, refused during its download, kept when the tab fails', async () => {
+  start();
+  await liveTick();
+  assert.deepEqual(await liveAsk({ act: 'remove', vodIds: ['50'] }), { busy: true });
+  assert.equal(tab.asked.length, 0);
+  await report();
+  tab.answer = { error: 'the storage did not answer' };
+  assert.ok((await liveAsk({ act: 'remove', vodIds: ['50'] })).error);
+  assert.equal(stream().stopped, undefined, 'still followed');
+  assert.equal(stream().stored, 100);
+  tab.answer = null;
+  assert.ok((await liveAsk({ act: 'remove', vodIds: ['50'] })).space);
+  assert.deepEqual(tab.asked.at(-1), { act: 'remove', vodIds: ['50'] });
+  assert.equal(stream().stopped, DELETED);
+  assert.equal(stream().stored, 0);
+  now += 11 * MIN;
+  await liveTick();
+  assert.equal(tab.sent.length, 1, 'not downloaded again');
 });
 
 test('what is due', () => {

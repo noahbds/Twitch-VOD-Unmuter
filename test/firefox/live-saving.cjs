@@ -106,6 +106,10 @@ async function run() {
       'the Live saving tab, up to date by itself',
     );
     ok(/catch-up \(end\)/.test(text), 'with each step');
+    await driver.executeScript("location.href = '/pages/menu/menu.html?tab=live'");
+    await sleep(3000);
+    const menu = await driver.executeScript('return document.querySelector("#panel-live").innerText');
+    ok(/of sound · [\d.]+ [MG]B/.test(menu) && !/undefined|NaN/.test(menu), "the menu's Live tab lists the recording");
   } finally {
     await driver.quit();
   }
