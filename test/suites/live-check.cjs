@@ -22,7 +22,7 @@ module.exports = {
         .catch(() => ({}));
       if (s.pending) sawPending = true;
       if (s.panel) sawPanel = true;
-      if (/ \/ /.test(s.c || '')) {
+      if (/\s\/\s/.test(s.c || '')) {
         final = s.c;
         break;
       }
