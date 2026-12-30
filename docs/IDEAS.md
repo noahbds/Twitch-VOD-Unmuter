@@ -109,7 +109,7 @@ late: in the export of 2026-12-14 (one computer), 4,121 of 10,274 muted parts (4
 were gone when auto-save last checked them.
 
 **Idea.** During the stream, the recording still has all its sound. Keep the sound
-of the chosen channels for a while, wait for the muting, keep the muted parts, and
+of the channels at risk for a while, wait for the muting, keep the muted parts, and
 delete the rest.
 
 #### What was measured
@@ -148,25 +148,64 @@ the VODs of a channel met the same fate (44 channels of 44 with several).
 
 **Limits of these numbers:** one hour of one night, and only 7 muted streams.
 
+**The end of a stream, second by second.** Twitch's site gets a message when a
+stream ends (`wss://hermes.twitch.tv/v1`, topic `video-playback-by-id.<channel id>`,
+type `stream-down`). Followed for 11 minutes on 272 live channels, without an
+account; 6 streams ended:
+
+- The message came 1 to 6 seconds after the end of the recording, and about 1 second
+  before Twitch's API said it had ended.
+- The list of parts was already complete: nothing was added in the next 30 seconds
+  (5 streams of 5 that could be read).
+- One was muted, 45 seconds after the message. At that moment its audio-only, 480p
+  and 720p files were gone for the 8 parts asked. Source had 4 of 8, then 1 of 8
+  six seconds later.
+
+Another project measured the same message in October 2026
+([LurkLoot](https://github.com/jamezrin/lurkloot/pull/768)): 36 ends in 25 minutes
+on 200 channels, all without an account. It isn't documented by Twitch, so it can
+change or stop.
+
+**The work for the computer.** For each part, about 12 ms of processor time (Apple
+M5): 6 to download, 4 to take the sound out and pack it, 2 to store it. That is 5 to
+10 seconds per hour of stream, and several times more on a slow computer. Measured
+in Node, except for storing: the browser adds its own.
+
 #### How it works
 
-0. **Only where it is needed.** The kind of recording is known as soon as the stream
-   starts. A `.mp4` channel whose backups were found before is left to today's
-   auto-save: its sound isn't in danger. In the export, `.mp4` VODs are 127 of 229
-   hours of stream. One muted VOD is enough to know a channel.
+0. **The extension chooses the channels.** Among those auto-save follows: a channel
+   that has already lost sound is saved live from its next stream. Not one whose
+   `-unmuted` backups last (most `.mp4` ones), nor one that is never muted. If its
+   sound starts lasting, it goes back to today's auto-save.
 1. **Quick catch-ups, not a recording.** The recording can be read from its start at
    any time, so nothing has to run all along. Every 10 minutes, the parts that
    appeared since the last time are downloaded (60 parts, a few seconds).
 2. **Always the audio-only file.** Never a video file. If it isn't there, the VOD is
    left to today's auto-save.
 3. **Right after waking up,** or when the browser starts: catch up at once.
-4. **One last catch-up at the end.** The end is looked for every 30 seconds while a
-   chosen channel is live (one small request for all of them; every 2 minutes
-   today). It doesn't wait for the muting, which can come within a minute.
+4. **One last catch-up at the end,** as soon as Twitch's message arrives. It goes
+   before every other download, and doesn't wait for the muting. One connection is
+   enough for all the channels. As the message can stop working, the API is still
+   asked every 30 seconds while such a channel is live (one small request for all).
 5. **Sorting.** When Twitch announces muted parts, they are copied to the real saves
    and compressed as today, with the parts around them for clean joins. The rest
    waits 3 hours, in case more is muted, then is deleted.
 6. **What is missing** (computer off, network) goes to today's auto-save.
+7. **At most 5 streams at once,** those that lose the most first. They share one
+   queue of downloads: more streams make it longer, not heavier. It slows down in a
+   tab the viewer uses, like auto-save.
+
+**The choice of channels, tried on 20 days of the export** (285 streams, 3,914 parts
+lost), as if the computer was always on:
+
+| Rule | Lost parts covered | Downloads a day |
+|---|---|---|
+| Every channel | 100% | 7.6 GB (22 streams at once at most) |
+| After a first loss, 5 at once | 54% | 2.1 GB |
+| After a first loss, 3 at once | 50% | 1.8 GB |
+
+The other 46% is the first loss of each channel, before anything is known about it.
+It happens once per channel, so the share covered should grow with time.
 
 Nothing is compressed before the muting: about 96% is thrown away, so that would be
 work for nothing. Only the video-file wrapping is removed.
@@ -176,10 +215,11 @@ work for nothing. Only the video-file wrapping is removed.
 - **A database of its own** (for example `vod-unmuter-live`), in twitch.tv's
   storage. The real saves keep their database as it is: no update, and a bug here
   can't touch them.
-- **A limit of its own**, 4 GB to start with. It never pushes out a real save, and
-  is shown apart in the menu.
-- **For the 8 channels above:** at most 3.2 GB at once when kept 3 hours, and about
-  1.7 GB of downloads a day (20 days of the export).
+- **A limit of its own**, at most 4 GB, less when the disk has little room. The
+  extension sets it. It never pushes out a real save, and is shown apart in the menu.
+- **For the 8 channels that lose the most:** at most 3.2 GB at once when kept 3
+  hours, and about 1.7 GB of downloads a day. Packed, it may be less: 73% of the
+  files' size on one `.ts` recording.
 - **When it is full:** first delete what waits after its muting was sorted, oldest
   first. Then stop live saving for the channel whose sound lasts longest, and leave
   it to today's auto-save. Never delete a muted part that isn't in the real saves.
@@ -210,15 +250,38 @@ work for nothing. Only the video-file wrapping is removed.
 | Subscriber-only VOD (27 of 194 refused without an account) | Opened as auto-save does, with the viewer's access. Otherwise left out, and said in the menu |
 | Twitch says to slow down (429, 503) | Same limits as auto-save. The last catch-ups go first |
 | The browser closes or crashes | What is stored stays. The next catch-up asks only for the missing parts |
+| Twitch's message doesn't come | The API's answer, up to 30 seconds later |
+| Two streams end together | Both last catch-ups go before the rest. Not seen within a minute on the 8 channels that lose the most (48 streams) |
+| The browser unloads or freezes our tab | Asked not to: `autoDiscardable: false` (Chrome, and Firefox from 116). Chrome doesn't freeze a tab that holds a Web Lock others wait for |
 | The channel is removed, or live saving is turned off | Its waiting sound is deleted, muted parts are kept |
 
 #### What the viewer sees
 
-- A choice per channel, *Save during the stream*, **off by default**, next to its
-  cost: "about 100 MB per hour".
-- The menu suggests it for channels whose sound is often gone (already known:
-  `common/channel-lasting.js`).
-- The space it takes, and what it saved that would have been lost.
+**One switch, off by default:** *Save during the stream*. No list of channels, no
+limit to choose: the extension decides the rest.
+
+Turning it on shows what it implies, to accept or cancel:
+
+> **Save during the stream?**
+>
+> Twitch often deletes the sound as soon as it mutes a VOD. With this on, VOD
+> Unmuter saves the sound while the stream is still live, for channels that often
+> lose it.
+>
+> - **Downloads:** about 100 MB per hour of stream. It can reach several GB a day:
+>   avoid it on a limited connection.
+> - **Space:** up to 4 GB for a few hours. Parts that aren't muted are then deleted.
+> - **Your computer must be on,** with the browser open, during the stream.
+
+- **With the viewer's own numbers** once auto-save has run for a few days: "about 2 GB
+  a day with your channels".
+- **Said once, when it would have helped:** a line in the menu, "12 parts were deleted
+  before they could be saved. Saving during the stream could help." Once dismissed,
+  it doesn't come back.
+- **In the menu while it is on:** which channels are saved live and why, the space it
+  takes, and what it saved that would have been lost.
+- **Turned off:** it stops downloading, and deletes what waits. Muted parts already in
+  the real saves stay.
 
 #### Order of work
 
@@ -227,17 +290,24 @@ first.
 
 1. Dev version only: catch-ups and the separate database, for one channel. Nothing
    is moved to the real saves. Compare with Twitch's files after the end.
-2. The faster look for the end, and the last catch-up. Measure how often it comes
-   before the deletion.
-3. Sorting, and cleaning up.
+2. The end of the stream: Twitch's message, the API as a fallback, and the last
+   catch-up. Measure how often it comes before the deletion.
+3. Sorting, cleaning up, and the choice of the channels.
 4. The limit, full storage, sleep, crashes, two tabs.
-5. The menu, its texts in every language, the privacy page and the store texts.
+5. The switch, its warning and the menu, the texts in every language, the privacy page and the store texts.
 6. A week of real use on the channels that lose the most, then decide.
 
 #### Still to find out
 
-- How often the last catch-up arrives in time. If it often doesn't, only the last
-  minutes are at risk: up to 10 minutes of stream.
+- How often the last catch-up arrives in time. It should: 60 parts take about 2
+  seconds, and the earliest muting seen came about 45 seconds after the end. But only
+  8 muted streams were followed. If it is late, up to 10 minutes of stream are at risk.
+- Whether the connection for Twitch's message stays open. Chrome keeps an extension
+  awake while messages come (from version 116); Firefox isn't known. Only tried from
+  Node so far.
+- Long streams muted while still live: a user of TwitchDownloader
+  [says it happens](https://github.com/lay295/TwitchDownloader/issues/1309). Not seen
+  on 167 recordings; the regular catch-ups would cover most of it.
 - A tab in the background: with no Twitch tab open, a work tab would open every 10
   minutes. Keeping it open during the stream, or catching up less often, may bother
   less.
@@ -246,9 +316,13 @@ first.
 - How the stores see it: whole streams are downloaded, even if most is deleted
   within hours.
 
-**Another option, off by default:** keep the computer awake while a chosen channel
-is live. Chrome should allow it with one more permission, probably not Firefox. To
-check. It can't stop a laptop from sleeping when its lid is closed.
+**Left out:** keeping the computer awake during a stream. Chrome allows it with one
+more permission (`power`), Firefox doesn't seem to, it uses battery, and it can't stop
+a laptop from sleeping when its lid is closed.
+
+**Others do it too:** [twitch-dlp](https://github.com/DmitryScaletta/twitch-dlp)
+downloads recordings from their start while the stream is live, and TwitchDownloader's
+authors see no other way than downloading before Twitch deletes the files.
 
 ### 22. Auto-save on a computer that is always on
 
