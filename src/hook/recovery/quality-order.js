@@ -20,9 +20,9 @@ export const allDirs = (job) => renditions.get(job.vodBase) || FALLBACK_DIRS;
 const NEVER_LEFT = /^160p/;
 /**
  * Once Source has lost a part, 480p nearly never has it: 0 of 1,029 (101 VODs,
- * 2026-12-12), then 3 of 1,050 that were left in 480p only (2026-12-30). So
- * after Source it is asked once the bigger ones are refused, before the low
- * qualities. When you watch another quality it stays first: a 480p file is
+ * 2026-12-12). But two VODs had parts left in 480p only (2026-12-30: 3 parts,
+ * and 11 of the 26 that no bigger quality had). So after Source it is asked
+ * once the bigger ones are refused, before the low qualities. When you watch another quality it stays first: a 480p file is
  * ~2 MB, Source ~10.
  */
 const LATE_AFTER_SOURCE = /^480p/;
