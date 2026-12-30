@@ -358,7 +358,7 @@ prototype is judged.
 recorded, in the background, the page and the storage worker), `src/dev/analysis/live.js`
 (the numbers) and `src/dev/analysis/findings/` (the problems).
 
-#### The prototype (step 1)
+#### The prototype (steps 1 and 3)
 
 Measured on 2026-12-30 with the extension itself, on real streams, without an account.
 Eight `.ts` streams of channels muted before were followed at once in Chrome, with a
@@ -395,15 +395,37 @@ What it does otherwise than written above:
 - **One stream at a time** (`LIVE_AT_ONCE`), the one that loses the most.
 - **The end is seen by auto-save's look at the API,** every 2 minutes: Twitch's
   message is step 2.
-- **Nothing is deleted by itself** and nothing goes to the real saves (step 3). When it is
-  full, it stops. A recording is deleted by hand in the menu's *Live* tab; a stream still
-  live is then no longer followed.
+- **The 4 GB count only sound from before a stream's end.** What waits after the end is
+  deleted within hours, so it doesn't stop a stream being saved. When 4 GB are reached, it
+  stops.
 - **It leaves 2 GB free** in twitch.tv's storage for the real saves, so the limit can be
-  under 4 GB.
+  under 4 GB. When little is left, what remains of streams already sorted goes first.
+- **Turned off, or the channel removed:** the sound isn't deleted at once. It is sorted
+  and cleaned like the rest, so a wrong click loses nothing. If the end isn't known
+  (auto-save no longer looks at the channel), 3 hours after the last thing known of it.
+- **A VOD deleted on Twitch:** its waiting sound goes after 3 refusals, an hour apart.
+- A recording can also be deleted by hand in the menu's *Live* tab; a stream still live is
+  then no longer followed.
 - **A tab of its own in the dev version's menu,** *Live*: the switch with its warning, what is
   happening now (with how far a download is, or why none can start), what is stored and the
   room left, each recording with what Twitch muted and whether that sound is stored, its
   history, and why each channel is saved live or not. In English only until step 5.
+
+How sorting works (built on 2026-12-30):
+
+- As soon as the muting is seen, the muted parts are copied to the real saves 10 at a
+  time, with the frames around each stretch, and deleted from the waiting sound once the copy
+  is written. They are made smaller, count in the *Storage limit*, and play like any save.
+- No room there: they stay, are never deleted by the cleaning, and are tried again every hour.
+- Before the cleaning, 3 hours after the end, the list of parts is read once more: what was
+  muted meanwhile is moved first. Without that list, nothing is deleted.
+- A VOD whose saved sound you deleted, or that you watched whole, gets nothing.
+- What only live saving kept still counts as lost for the automatic choice, or a channel
+  saved well would stop being chosen.
+
+Checked on a real muted VOD (`test/suites/live-sorting.cjs`): 18 muted parts of 18 moved,
+and heard in the player with every original of them refused. Not seen yet: the whole chain, from
+a stream's real end to the cleaning 3 hours later.
 
 Not measured yet: `.mp4` recordings, a real sleep of the computer, a slow computer or
 connection, Firefox over a whole stream.
@@ -415,11 +437,10 @@ first.
 
 1. **Built on 2026-12-30** (on a branch of `dev-debugging`; see *The prototype*). Dev
    version only: catch-ups and the separate database, for one channel, **with the
-   Dev page's tab**. Nothing is moved to the real saves. Compare with Twitch's files
-   after the end.
+   Dev page's tab**. Compare with Twitch's files after the end.
 2. The end of the stream: Twitch's message, the API as a fallback, and the last
    catch-up. Measure how often it comes before the deletion.
-3. Sorting, cleaning up, and the choice of the channels.
+3. **Built on 2026-12-30.** Sorting, cleaning up, and the choice of the channels.
 4. The limit, full storage, sleep, crashes, two tabs.
 5. The switch, its two modes and its warning, the menu, the texts in every language, the
    privacy page and the store texts.

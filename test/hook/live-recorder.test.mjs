@@ -158,3 +158,41 @@ test('no audio-only file: left to auto-save, nothing downloaded', async () => {
   assert.equal(r.left, 'no audio-only file');
   assert.equal(r.added, undefined);
 });
+
+test('the muted parts were moved to the real saves, and are not downloaded again', async () => {
+  T.master = MASTER;
+  const { loadSavedNums, listSaved } = await import(src('hook/saved-audio/saved-parts.js'));
+  assert.deepEqual([...(await loadSavedNums('abc_chan_1_2'))].sort(), [3, 4, 5]);
+  assert.equal((await listSaved())[0].title, 'T');
+  const again = await runLiveTask(task({ act: 'compare', why: 'later' }));
+  assert.deepEqual([again.moved, again.unmoved, again.stored], [0, 0, 3]);
+  const up = await runLiveTask(task());
+  assert.equal(up.had, 29);
+});
+
+test('cleaning: parts muted meanwhile are moved first; without the list, nothing is deleted until Twitch refused often', async () => {
+  const { loadSavedNums } = await import(src('hook/saved-audio/saved-parts.js'));
+  const usher = `${BASE}/audio_only/index-dvr.m3u8`;
+  T.status[usher] = 500;
+  assert.ok((await runLiveTask(task({ act: 'clean', sure: true }))).error, 'no answer: never deleted');
+  T.status[usher] = 404;
+  const no = await runLiveTask(task({ act: 'clean' }));
+  assert.ok(no.error);
+  assert.ok(no.space.parts > 20);
+  delete T.status[usher];
+  T.list = T.list.replace('\n7.ts', '\n7-muted.ts');
+  const r = await runLiveTask(task({ act: 'clean' }));
+  assert.equal(r.error, undefined);
+  assert.deepEqual([r.moved, r.unmoved, r.space.parts], [1, 0, 0]);
+  assert.ok(r.cleaned > 20);
+  assert.ok((await loadSavedNums('abc_chan_1_2')).has(7));
+});
+
+test('a VOD you deleted or watched: nothing goes to the saves', async () => {
+  live(31);
+  await runLiveTask(task({ vodId: '9' }));
+  const r = await runLiveTask(task({ act: 'compare', ranges: [[100, 50]], leave: true }));
+  assert.equal(r.moved, undefined);
+  const c = await runLiveTask(task({ act: 'clean', ranges: [[100, 50]], leave: true }));
+  assert.deepEqual([c.moved, c.space.parts], [undefined, 0]);
+});

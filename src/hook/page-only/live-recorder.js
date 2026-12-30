@@ -1,6 +1,7 @@
 // Page only: catches up with a stream while it is live (docs/IDEAS.md, 21):
 // the parts of its recording not stored yet, from the audio-only file. When
-// Twitch has muted the VOD, says what was kept and what Twitch still has.
+// Twitch has muted the VOD, the muted parts go to the real saves, and it says
+// what was kept and what Twitch still has. Hours later, the rest is deleted.
 // The background asks (background/live-save.js); store-worker/live-db.js stores.
 import { scope } from '../../common/global-scope.js';
 import { inParallel, sleep } from '../../common/timing.js';
@@ -12,6 +13,10 @@ import { extractAudio } from '../../media/transport-stream.js';
 import { readBody, timedFetch } from '../base/timed-fetch.js';
 import { packAdts, packLossless } from '../recovery/part-packing.js';
 import { backOff, isBusy, saveLimited, setGentle } from '../recovery/request-limits.js';
+import { post, settings } from '../base/hook-state.js';
+import { onSavedChanged } from '../player/worker-messages.js';
+import { compressPending, markVodToCompress } from '../recovery/compress-requests.js';
+import { loadRecord } from '../saved-audio/saved-parts.js';
 import { callStore } from '../saved-audio/store-client.js';
 import { openVod } from './auto-save-runner.js';
 
@@ -125,9 +130,9 @@ const namesOf = (p) => [`${p.num}${p.ext}`, `${p.num}-unmuted${p.ext}`];
 
 /** Whether a stored part is, frame for frame, the sound of these bytes: true, false, or null (can't tell). */
 async function sameAsStored(vod, num, bytes, init) {
-  const rec = await callStore('liveGet', [vod, num]);
+  const rec = (await callStore('liveGet', [vod, num])) || (await loadRecord(vod, num));
   const now = await soundOf(bytes, init);
-  if (!rec || !now) return null;
+  if (!rec || !now || rec.fmt !== now.fmt) return null;
   const [a, b] = await Promise.all([rec, now].map(async (x) => (x.packed ? inflate(x.data) : x.data)));
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
@@ -200,7 +205,7 @@ async function catchUp(task, out) {
   const { parts, init: initName, ended } = readParts(list.text, task.ranges);
   const init = initName ? await download(new URL(initName, base).href) : null;
   if (initName && !init) throw new Error("the recording's MP4 header is gone");
-  const have = new Set(stored.nums);
+  const have = new Set([...stored.nums, ...stored.moved]);
   const todo = parts.filter((p) => !have.has(p.num));
   const about = {
     vod,
@@ -296,6 +301,7 @@ async function catchUp(task, out) {
   );
   await write();
   if (task.why === 'end') {
+    await callStore('liveOver', [task.vodId]);
     const kept = parts.filter((p) => !p.muted && !out.gone.includes(p.num) && !out.failed.includes(p.num));
     out.samples = await compareSounds(vod, base, init, spread(kept, SAMPLES));
   }
@@ -317,7 +323,34 @@ async function compareSounds(vod, base, init, parts) {
 }
 
 /**
- * Twitch muted parts of the VOD: which are stored, and which files Twitch
+ * Moves the muted parts of a VOD (`muted`: their numbers, or null: those known
+ * from before) from the waiting sound to the real saves, where they give the
+ * VOD its sound back like any other: open VODs are told, and they are made
+ * smaller later. `out`: `moved` parts, those `unmoved` (no room), and why.
+ */
+async function sortMuted(task, muted, out) {
+  const maxMB = Number(settings.maxStorageMB) || 0;
+  let nums = muted,
+    r;
+  out.moved = 0;
+  do {
+    r = await callStore('liveSort', [task.vodId, nums, maxMB]);
+    if (!r) throw new Error('the storage did not answer');
+    nums = null;
+    out.moved += r.moved;
+    Object.assign(going, { done: out.moved, todo: out.moved + r.left });
+  } while (r.moved && r.left);
+  Object.assign(out, { unmoved: r.left, limitReached: r.limitReached || undefined, full: r.full || undefined });
+  if (!out.moved) return;
+  await markVodToCompress(r.vod);
+  post({ type: 'savedChanged', vodKey: r.vod });
+  await onSavedChanged({ vodKey: r.vod });
+}
+
+/**
+ * Twitch muted parts of the VOD: the stored ones are moved to the real saves
+ * (unless `task.leave`: you deleted or watched this VOD's sound), before
+ * anything is asked. Then which were stored, and which files Twitch
  * still has of them (every quality, both names), asked once.
  * `parts`: [[number, stored (1 or 0), the first file still there or null]] of
  * the ones asked; `left`: how many of them each file is still there for.
@@ -330,8 +363,14 @@ async function compare(task, out) {
   if (list.left) return Object.assign(out, { left: list.left });
   const { base, vod } = foldersOf(list.url);
   const { parts, init: initName } = readParts(list.text, task.ranges);
-  const have = new Set(stored.vod === vod ? stored.nums : []);
+  const have = new Set(stored.vod === vod ? [...stored.nums, ...stored.moved] : []);
   const muted = parts.filter((p) => p.muted);
+  if (stored.vod === vod && !task.leave)
+    await sortMuted(
+      task,
+      muted.map((p) => p.num),
+      out,
+    );
   const asked = spread(muted, ASKED_PARTS);
   const vodBase = base.replace(/[^/]+\/$/, '');
   const qualities = [...list.qualities].sort((a, b) => (b.dir === 'audio_only') - (a.dir === 'audio_only'));
@@ -358,7 +397,7 @@ async function compare(task, out) {
   const askedMs = Date.now() - t0;
   const init = initName ? await download(new URL(initName, base).href).catch(() => null) : null;
   const backed = asked.filter((p) => have.has(p.num) && /^audio_only/.test(first.get(p.num) || ''));
-  return Object.assign(out, {
+  Object.assign(out, {
     vod,
     muted: muted.length,
     stored: muted.filter((p) => have.has(p.num)).length,
@@ -369,6 +408,62 @@ async function compare(task, out) {
     askedMs,
     samples: initName && !init ? [] : await compareSounds(vod, base, init, spread(backed, SAMPLES)),
   });
+  if (out.moved) await compressPending();
+}
+
+/** Twitch answered, and won't give this VOD: deleted, or for subscribers only. */
+const REFUSED = /did not give access|^Twitch answered 4|subscriber-only/;
+
+/**
+ * The muted parts of a VOD, as its list says now: their numbers. Its address
+ * from the stream (`kept`) is read when access isn't given any more.
+ */
+async function mutedNow(task, kept) {
+  let list = null,
+    why = null;
+  try {
+    list = await audioList(task.vodId, null);
+  } catch (e) {
+    why = e;
+  }
+  if (!list || list.left) {
+    const bytes = kept && (await download(kept).catch(() => null));
+    if (!bytes) throw why || new Error(list.left);
+    list = { text: new TextDecoder().decode(bytes) };
+  }
+  return readParts(list.text, task.ranges)
+    .parts.filter((p) => p.muted)
+    .map((p) => p.num);
+}
+
+/**
+ * The stream ended hours ago: what is left of its sound is deleted, after a
+ * last look at what is muted, so that no muted part goes with it.
+ * - Without that look, nothing is deleted, unless `task.sure`: Twitch refused
+ *   the VOD several times. Muted parts already known stay even then.
+ * - Muted parts the real saves have no room for stay here (`unmoved`).
+ */
+async function clean(task, out) {
+  const stored = await callStore('liveNums', [task.vodId]);
+  if (!stored) throw new Error('saved audio is unavailable in this tab');
+  if (task.leave) {
+    await callStore('liveRemove', [[task.vodId]]);
+    return Object.assign(out, { cleaned: stored.nums.length, unmoved: 0 });
+  }
+  let muted = null;
+  if (stored.vod)
+    try {
+      muted = await mutedNow(task, stored.list);
+    } catch (e) {
+      out.refused = REFUSED.test(String(e && e.message));
+      if (!out.refused || !task.sure) throw e;
+    }
+  await sortMuted(task, muted, out);
+  const r = await callStore('liveClean', [task.vodId]);
+  if (!r) throw new Error('the storage did not answer');
+  Object.assign(out, { cleaned: r.parts, freed: r.bytes, unmoved: r.left });
+  if (out.moved) await compressPending();
+  return out;
 }
 
 /**
@@ -389,8 +484,8 @@ export async function answerLive({ act, vodIds }) {
 }
 
 /**
- * Does a task of the background: { act: 'catchUp' | 'compare', vodId, channel,
- * title, streamedAt, why, ranges }. Always answers; `error` says what stopped
+ * Does a task of the background: { act: 'catchUp' | 'compare' | 'clean', vodId,
+ * channel, title, streamedAt, why, ranges, leave, sure }. Always answers; `error` says what stopped
  * it, `space` what the waiting sound takes afterwards. Lists of parts are sent
  * as stretches: after a network cut they can be thousands.
  */
@@ -400,7 +495,7 @@ export async function runLiveTask(task) {
   setGentle(gentle);
   going = { vodId: out.vodId, act: task.act, done: 0, todo: 0 };
   try {
-    await (task.act === 'compare' ? compare : catchUp)(task, out);
+    await { catchUp, compare, clean }[task.act](task, out);
   } catch (e) {
     out.error = String((e && e.message) || e);
   }

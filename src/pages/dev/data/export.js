@@ -797,6 +797,8 @@ function liveFiles(all, add, time) {
         ['margin_least_ms', (s) => s.margin && s.margin.least],
         ['margin_most_ms', (s) => s.margin && s.margin.most],
         ['state', (s) => s.stopped || s.state],
+        ['moved_to_saves', (s) => s.moved],
+        ['not_moved', (s) => s.unmoved],
         ['hours', (s) => s.hours.toFixed(2)],
         ['catch_ups', (s) => s.catchUps.length],
         ['failed_catch_ups', (s) => s.failedCatchUps.length],

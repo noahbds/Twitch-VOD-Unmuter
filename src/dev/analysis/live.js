@@ -110,6 +110,12 @@ export function liveStream(s) {
     mutings: muted.length,
     margin: safeAt && seen ? { least: seen.from ? seen.from - safeAt : null, most: seen.to - safeAt } : null,
     compare,
+    moved: sum(events, 'moved'),
+    unmoved: (events.filter((e) => e.unmoved !== undefined).pop() || {}).unmoved || 0,
+    cleaned:
+      of('clean')
+        .filter((e) => !e.error && !e.unmoved)
+        .pop() || null,
     hours,
     bytes,
     storedBytes,
@@ -218,12 +224,19 @@ export function liveText(e) {
     return `Twitch muted ${span(e.mutedSec * 1000)} of the VOD (${plural(e.ranges, 'stretch', 'stretches')})`;
   if (e.type === 'stop') return `no longer followed: ${e.why}`;
   if (e.type === 'skip')
-    return `${e.act === 'compare' ? 'comparison' : 'catch-up'} not done: ${e.why}${e.times ? ` (${e.times} times, until ${new Date(e.until).toISOString().slice(11, 19)} UTC)` : ''}`;
-  if (e.error) return `${e.type === 'compare' ? 'comparison' : `catch-up (${e.why})`} failed: ${e.error}`;
+    return `${{ compare: 'sorting', clean: 'cleaning' }[e.act] || 'catch-up'} not done: ${e.why}${e.times ? ` (${e.times} times, until ${new Date(e.until).toISOString().slice(11, 19)} UTC)` : ''}`;
+  const moved = [
+    e.moved ? `, ${plural(e.moved, 'part')} moved to the real saves` : '',
+    e.unmoved ? `, ${e.unmoved} not moved: ${e.limitReached ? "the saves' limit is reached" : 'storage is full'}` : '',
+  ].join('');
+  if (e.type === 'clean' && !e.error)
+    return `cleaned: ${plural(e.cleaned, 'part')} left deleted${e.freed ? ` (${mb(e.freed)})` : ''}${moved}`;
+  if (e.error)
+    return `${e.type === 'compare' ? 'sorting' : e.type === 'clean' ? 'cleaning' : `catch-up (${e.why})`} failed: ${e.error}`;
   if (typeof e.left === 'string') return `left to auto-save: ${e.left}`;
   if (e.type === 'compare') {
     const c = compareOf(e);
-    return `${e.why === 'later' ? 'asked again later: ' : ''}${c.stored} of ${plural(c.muted, 'muted part')} stored; of ${c.asked} asked, ${c.rescued} stored here and gone at Twitch, ${c.lost} in neither place`;
+    return `${e.why === 'later' ? 'asked again later: ' : ''}${c.stored} of ${plural(c.muted, 'muted part')} stored; of ${c.asked} asked, ${c.rescued} stored here and gone at Twitch, ${c.lost} in neither place${moved}`;
   }
   return [
     `catch-up (${e.why}): ${plural(e.added, 'part')} added, ${e.had + e.added} of ${e.there} stored, ${mb(e.bytes)} in ${span(e.ms)}`,

@@ -20,7 +20,7 @@ import {
 } from './saved-db.js';
 import { clearGone, goneAdd, goneGet } from './deleted-db.js';
 import { exportSaved, importSaved, readBackupHeader } from './backup-db.js';
-import { liveAdd, liveGet, liveNums, liveRemove, liveSpace } from './live-db.js';
+import { liveAdd, liveClean, liveGet, liveNums, liveOver, liveRemove, liveSort, liveSpace } from './live-db.js';
 import { openDb } from './database.js';
 import { compressVod, compressVods } from './compress-db.js';
 import { setAacEncoder } from './aac/aac-wasm.js';
@@ -60,4 +60,7 @@ export const storeApi = {
   liveAdd,
   liveGet,
   liveRemove,
+  liveOver,
+  liveSort,
+  liveClean,
 };

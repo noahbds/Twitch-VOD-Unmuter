@@ -33,13 +33,9 @@ test('what came of a stream', () => {
   assert.match(say({}, { now: NOW, task: { vodId: '50', act: 'catchUp', why: 'end' } }).text, /last minutes/);
   assert.equal(say({ live: false, final: 1 }).tone, 'ok');
   assert.match(say({ live: false, final: 1, stored: 98 }).text, /2 parts missing/);
-  assert.match(say({ live: false, final: 1, mutedSec: 720 }).text, /Checking/);
+  assert.match(say({ live: false, final: 1, mutedSec: 720 }).text, /to Saved next/);
   const muted = { live: false, final: 1, mutedSec: 720 };
-  assert.deepEqual(say({ ...muted, compare: { muted: 76, stored: 76 } }), {
-    text: 'Twitch muted 12 min: all of that sound is stored',
-    tone: 'ok',
-  });
-  assert.match(say({ ...muted, compare: { muted: 76, stored: 70 } }).text, /70 of 76 parts stored/);
+  assert.match(say({ ...muted, moved: 70, compare: { muted: 76, stored: 70 } }).text, /70 of 76 parts now in Saved/);
   assert.match(say({ problem: 'timeout' }).text, /incomplete \(timeout\)/);
 });
 
@@ -117,4 +113,30 @@ test('room, channels and details', () => {
   const d = liveDetails({ vodId: '50', sec: 1000, bytes: 87e6 }, { streams: { 50: one } }, NOW);
   assert.ok(d.facts.some(([k, v]) => k === "Twitch's own files" && v === '18 of 19 checked parts deleted'));
   assert.equal(d.steps[0].text, '3 downloads: 180 parts added');
+});
+
+test('after the muting: where the sound went, and when the rest is deleted', () => {
+  const over = { live: false, final: 1, endedAt: NOW - 60 * MIN, mutedSec: 720, compare: { muted: 76, stored: 76 } };
+  assert.deepEqual(outcomeOf(s({ ...over, moved: 76 }), about), {
+    text: 'Twitch muted 12 min: that sound is now in Saved. The rest is deleted in 2 h 00 min',
+    tone: 'ok',
+  });
+  assert.match(outcomeOf(s({ ...over, moved: 70, unmoved: 6 }), about).text, /no room in Saved for 6 parts/);
+  assert.match(outcomeOf(s({ live: false, final: 1, endedAt: NOW }), about).text, /It is deleted in 3 h 00 min/);
+  const done = s({ ...over, moved: 76, cleaned: NOW - MIN });
+  const [row] = liveRows({ streams: { 50: done }, space: { bytes: 0, vods: [] } }, about);
+  assert.deepEqual(
+    [row.text, row.facts],
+    ['Twitch muted 12 min: that sound is now in Saved', ['only the muted sound was kept']],
+  );
+  const later = { now: NOW + 49 * 60 * MIN, task: null };
+  assert.deepEqual(liveRows({ streams: { 50: done }, space: { bytes: 0, vods: [] } }, later), []);
+  const d = liveDetails(row, { streams: { 50: done } }, NOW);
+  assert.ok(d.facts.some(([k, v]) => k === 'Moved to Saved' && v === '76 parts, 13 min'));
+});
+
+test('the 4 GB count only sound from before the end', () => {
+  const room = roomOf({ space: { bytes: 5e9, before: 1e9, limit: 4e9, vods: [] } }, NOW);
+  assert.deepEqual([room.text, room.percent, room.full], ['1.00 GB of 4.00 GB', 25, false]);
+  assert.match(room.sub, /4\.00 GB of ended streams not counted/);
 });

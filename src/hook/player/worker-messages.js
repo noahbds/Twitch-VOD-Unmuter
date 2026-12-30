@@ -233,7 +233,7 @@ async function onDiagRequest(m) {
  * savedChanged: audio was imported from a backup: used for parts still muted.
  * Or parts were deleted ("Delete saved audio"): Twitch is asked about them.
  */
-async function onSavedChanged(m) {
+export async function onSavedChanged(m) {
   invalidateSavedTotal();
   for (const job of jobs) {
     if (job.vodKey !== m.vodKey) continue;

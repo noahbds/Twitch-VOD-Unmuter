@@ -99,6 +99,15 @@ async function run() {
       end && end.samples.length === 3 && end.samples.every((x) => x[1] === true),
       `last catch-up: ${end && end.added} parts, compared ${JSON.stringify(end && end.samples)}`,
     );
+    const over = await local('liveState');
+    Object.assign(over.streams[live.vodId], { final: Date.now(), mutedSec: 180, ranges: [[60, 180]] });
+    await call('storage.local.set', [{ liveState: over }]);
+    await look();
+    const moved = await until(async () => (await events('compare'))[0], 90);
+    ok(
+      moved && moved.moved === moved.muted && moved.moved > 15,
+      `told 3 minutes are muted: ${moved && moved.moved} parts moved to the real saves ${(moved && moved.error) || ''}`,
+    );
     await sleep(1500);
     const text = await driver.executeScript('return document.querySelector("#liveSaving").textContent');
     ok(
@@ -109,7 +118,10 @@ async function run() {
     await driver.executeScript("location.href = '/pages/menu/menu.html?tab=live'");
     await sleep(3000);
     const menu = await driver.executeScript('return document.querySelector("#panel-live").innerText');
-    ok(/of sound · [\d.]+ [MG]B/.test(menu) && !/undefined|NaN/.test(menu), "the menu's Live tab lists the recording");
+    ok(
+      /of sound left · [\d.]+ [MG]B/.test(menu) && !/undefined|NaN/.test(menu),
+      "the menu's Live tab lists the recording",
+    );
   } finally {
     await driver.quit();
   }

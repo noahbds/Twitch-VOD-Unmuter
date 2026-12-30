@@ -8,7 +8,7 @@ import { isPaused } from './settings-defaults.js';
 export const LIVE_EVERY_MINUTES = 10;
 /** Streams followed at once. The prototype follows one; the design says 5 in automatic. */
 export const LIVE_AT_ONCE = 1;
-/** The most the waiting sound may take. */
+/** The most the sound of streams not over yet may take. What waits after the end is deleted within hours. */
 export const LIVE_LIMIT_BYTES = 4e9;
 /** Left free in twitch.tv's storage for the real saves and the browser. */
 export const LIVE_KEEP_FREE_BYTES = 2e9;
@@ -29,14 +29,19 @@ export const LIVE_REASONS = {
   full: 'no space left',
 };
 
-/** What auto-save knows of a channel's losses: { vods, muted, lost } (parts), from its state's VODs. */
+/**
+ * What auto-save knows of a channel's losses: { vods, muted, lost } (parts),
+ * from its state's VODs. What only live saving kept counts as lost: without
+ * it, it would be (background/live-save.js tellAutoSave).
+ */
 export function lossesOf(state, login) {
   const out = { vods: 0, muted: 0, lost: 0 };
   for (const v of Object.values((state && state.vods) || {})) {
     if (v.channel !== login || v.live || !v.endedAt) continue;
     out.vods++;
     out.muted += v.muted || 0;
-    if (v.lastRun && !v.error) out.lost += Math.max(0, (v.muted || 0) - (v.restorable || 0));
+    const gone = v.lastRun && !v.error ? Math.max(0, (v.muted || 0) - (v.restorable || 0)) : 0;
+    out.lost += Math.max(gone, v.rescued || 0);
   }
   return out;
 }

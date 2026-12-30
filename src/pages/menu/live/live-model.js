@@ -1,7 +1,7 @@
 // Menu, Live tab. Pure: what the background's record of live saving
 // (background/live-save.js liveState) means, in words. Dev version only, so
 // not translated yet (docs/IDEAS.md, 21, step 5).
-import { LIVE_EVERY_MINUTES, LIVE_LIMIT_BYTES, LIVE_REASONS } from '../../../common/live-choice.js';
+import { LIVE_EVERY_MINUTES, LIVE_LIMIT_BYTES, LIVE_REASONS, LIVE_WAIT_HOURS } from '../../../common/live-choice.js';
 import { cleanRules } from '../../../common/settings-defaults.js';
 
 /** "1 part", "3 parts". */
@@ -23,7 +23,7 @@ export function agoText(at, now) {
   return m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 }
 /** When a time to come is: "in 4 min", "in a moment". */
-const inText = (at, now) => (at - now < 6e4 ? 'in a moment' : `in ${Math.round((at - now) / 6e4)} min`);
+const inText = (at, now) => (at - now < 6e4 ? 'in a moment' : `in ${lengthText((at - now) / 1000)}`);
 
 /** The channel rules with `live` set as `ticks` ({ login: boolean }) say. */
 export function withTicks(rules, ticks) {
@@ -38,6 +38,11 @@ const nextAt = (s) => (s.lastAt || 0) + LIVE_EVERY_MINUTES * 6e4;
 /** Whether a stream still takes the place of the one followed. */
 const isFollowed = (s) => !s.stopped && !s.final;
 
+/** When what is left of a stream is deleted, as background/live-save.js cleanAt; null while that isn't known. */
+const goneAt = (s) => s.cleanAgainAt || (s.endedAt ? s.endedAt + LIVE_WAIT_HOURS * 36e5 : null);
+/** ". The rest is deleted in 2 h 10 min", once the stream is over. */
+const restText = (s, now) => (s.cleaned || !goneAt(s) ? '' : `. The rest is deleted ${inText(goneAt(s), now)}`);
+
 /** What came of a stream: { text, tone: run | ok | bad | '' }. `task`: what a tab is doing now, or null. */
 export function outcomeOf(s, { now, task }) {
   const busy = task && task.vodId === s.vodId;
@@ -45,16 +50,28 @@ export function outcomeOf(s, { now, task }) {
   const muted = s.mutedSec ? `Twitch muted ${lengthText(s.mutedSec)}` : '';
   if (busy && task.act === 'catchUp')
     return { text: task.why === 'end' ? 'Stream over: getting the last minutes…' : 'Downloading now…', tone: 'run' };
-  if (muted && c && c.muted) {
-    if (c.stored >= c.muted) return { text: `${muted}: all of that sound is stored`, tone: 'ok' };
-    return { text: `${muted}: ${c.stored} of ${count(c.muted, 'part')} stored`, tone: 'bad' };
+  if (busy && task.act === 'compare') return { text: `${muted}. Moving that sound to Saved…`, tone: 'run' };
+  if (busy) return { text: 'Deleting what was not muted…', tone: 'run' };
+  if (s.unmoved)
+    return {
+      text: `${muted}: no room in Saved for ${count(s.unmoved, 'part')}. Kept here, tried again every hour`,
+      tone: 'bad',
+    };
+  if (muted && c && c.muted && s.moved) {
+    const rest = restText(s, now);
+    if (c.stored >= c.muted) return { text: `${muted}: that sound is now in Saved${rest}`, tone: 'ok' };
+    return { text: `${muted}: ${c.stored} of ${count(c.muted, 'part')} now in Saved${rest}`, tone: 'bad' };
   }
+  if (muted && c && c.muted && !c.stored) return { text: `${muted}: none of that sound was stored`, tone: 'bad' };
   if (s.stopped) return { text: `No longer followed: ${s.stopped}`, tone: '' };
-  if (muted && s.final) return { text: `${muted}. Checking what is stored…`, tone: 'run' };
+  if (muted && s.final && !c) return { text: `${muted}. Moving that sound to Saved next`, tone: 'run' };
   if (s.final)
     return s.missing || s.stored < s.there
       ? { text: `Stream over: ${count(s.there - s.stored, 'part')} missing`, tone: 'bad' }
-      : { text: 'Stream over, stored whole. Nothing muted so far', tone: 'ok' };
+      : {
+          text: `Stream over, stored whole. ${muted || 'Nothing muted so far'}${restText(s, now).replace('The rest', 'It')}`,
+          tone: 'ok',
+        };
   if (!s.live) return { text: 'Stream over: the last minutes are next', tone: 'run' };
   if (s.problem)
     return { text: `Last download incomplete (${s.problem}). Next ${inText(nextAt(s), now)}`, tone: 'bad' };
@@ -62,13 +79,16 @@ export function outcomeOf(s, { now, task }) {
   return { text: `Being saved. Next download ${inText(nextAt(s), now)}`, tone: 'run' };
 }
 
-/** Seconds of the stream that are stored. */
-const storedSec = (s) => (s.there ? Math.round(((s.length || 0) * s.stored) / s.there) : 0);
+/** Seconds of the stream that `parts` of it last. */
+const secondsOf = (s, parts) => (s.there ? Math.round(((s.length || 0) * parts) / s.there) : 0);
+/** How long a stream is still shown once only its muted sound was kept. */
+const SHOWN_AFTER_MS = 48 * 36e5;
 
 /**
  * The recordings to show: { key, vodId, channel, title, live, at, facts, text,
  * tone, bytes, sec, busy }, those being saved first, then the newest. Streams
- * left with nothing stored are not shown. What is stored without a record any
+ * left with nothing stored are not shown, unless their muted sound went to the
+ * real saves lately. What is stored without a record any
  * more (only the last 40 streams have one) still is: it takes room.
  */
 export function liveRows(state, { now, task }) {
@@ -76,10 +96,10 @@ export function liveRows(state, { now, task }) {
   const streams = Object.values((state && state.streams) || {});
   const known = new Set(streams.map((s) => s.vodId));
   const rows = streams
-    .filter((s) => isFollowed(s) || stored.has(s.vodId))
+    .filter((s) => isFollowed(s) || stored.has(s.vodId) || (s.moved && now - s.cleaned < SHOWN_AFTER_MS))
     .map((s) => {
       const bytes = (stored.get(s.vodId) || {}).bytes || 0;
-      const sec = storedSec(s);
+      const sec = bytes ? secondsOf(s, Math.max(0, s.stored - (s.moved || 0))) : 0;
       return Object.assign(outcomeOf(s, { now, task }), {
         key: s.vodId,
         vodId: s.vodId,
@@ -87,11 +107,16 @@ export function liveRows(state, { now, task }) {
         title: s.title || `${s.channel}'s stream`,
         live: !!s.live,
         first: isFollowed(s),
-        muted: !!s.mutedSec,
+        muted: !!s.unmoved || (!!s.mutedSec && !s.compare),
         at: s.streamedAt || s.followedAt || 0,
         bytes,
         sec,
-        facts: [bytes && sec ? `${lengthText(sec)} of sound` : '', bytes ? sizeText(bytes) : 'nothing stored yet'],
+        facts: s.cleaned
+          ? ['only the muted sound was kept']
+          : [
+              bytes && sec ? `${lengthText(sec)} of sound${s.moved ? ' left' : ''}` : '',
+              bytes ? sizeText(bytes) : 'nothing stored yet',
+            ],
         busy: !!task && task.vodId === s.vodId,
       });
     });
@@ -144,9 +169,12 @@ export function liveCard(state, { mode, on, now, task, going, name }) {
       : 'Reading the list of parts…';
     if (task.act === 'compare')
       return card(
-        `Checking ${name(task.channel)}'s VOD`,
-        'Twitch muted it: which parts are stored, and what Twitch still has.',
+        `Sorting ${name(task.channel)}'s VOD`,
+        'Twitch muted it: the muted sound goes to your saved audio, like any other save.',
+        'run',
       );
+    if (task.act === 'clean')
+      return card(`Cleaning up ${name(task.channel)}'s stream`, 'What was not muted is deleted.', 'run');
     return card(
       task.why === 'first'
         ? `Catching up with ${name(task.channel)}'s stream`
@@ -187,19 +215,30 @@ export function liveCard(state, { mode, on, now, task, going, name }) {
   );
 }
 
-/** What is stored in all: { text, percent, sub, full }. */
+/**
+ * The room taken: { text, percent, sub, full }. Only the sound of streams not
+ * over yet counts against the limit; what waits after the end is said apart.
+ */
 export function roomOf(state, now) {
   const space = (state && state.space) || { bytes: 0, limit: LIVE_LIMIT_BYTES, vods: [] };
   const limit = space.limit || LIVE_LIMIT_BYTES;
-  const left = Math.max(0, limit - space.bytes);
+  const before = space.before ?? space.bytes;
+  const left = Math.max(0, limit - before);
+  const after = space.bytes - before;
   return {
-    text: `${sizeText(space.bytes)} of ${sizeText(limit)}`,
-    percent: Math.min(100, (space.bytes / limit) * 100),
+    text: `${sizeText(before)} of ${sizeText(limit)}`,
+    percent: Math.min(100, (before / limit) * 100),
     full: left < 2e8,
     sub:
       left < 2e8
-        ? 'Nearly full: new sound soon stops being stored. Delete recordings you no longer need.'
-        : `${count((space.vods || []).length, 'stream')} · room for about ${Math.floor(left / 75e6)} h more${space.at ? ` · checked ${agoText(space.at, now)}` : ''}`,
+        ? 'Nearly full: new sound soon stops being stored.'
+        : [
+            `Room for about ${Math.floor(left / 75e6)} h more of live sound`,
+            after > 0 ? `${sizeText(after)} of ended streams not counted` : '',
+            space.at ? `checked ${agoText(space.at, now)}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
   };
 }
 
@@ -243,10 +282,15 @@ export function stepText(e) {
   if (e.type === 'ended') return 'The stream ended';
   if (e.type === 'muted') return `Twitch muted ${lengthText(e.mutedSec)}`;
   if (e.type === 'stop') return `No longer followed: ${e.why}`;
-  if (e.type === 'compare')
-    return e.error
-      ? `Check failed: ${e.error}`
-      : `Checked: ${e.stored || 0} of ${count(e.muted || 0, 'muted part')} stored`;
+  if (e.type === 'compare') {
+    if (e.error) return `Sorting failed: ${e.error}`;
+    const had = `${e.stored || 0} of ${count(e.muted || 0, 'muted part')} stored`;
+    return e.moved ? `${count(e.moved, 'part')} moved to Saved (${had})` : `Checked: ${had}`;
+  }
+  if (e.type === 'clean') {
+    if (e.error) return `Clean-up put off: ${e.error}`;
+    return `${count(e.cleaned || 0, 'part')} not muted: deleted${e.moved ? `. ${count(e.moved, 'more part')} moved to Saved` : ''}`;
+  }
   if (e.error) return `Download failed: ${e.error}`;
   const what =
     { first: 'First download', end: 'Last download' }[e.why] || (e.times > 1 ? `${e.times} downloads` : 'Download');
@@ -265,17 +309,26 @@ export function liveDetails(row, state, now) {
   const s = ((state && state.streams) || {})[row.vodId] || {};
   const c = s.compare;
   const facts = [
-    [
-      'Stored',
-      [row.sec ? lengthText(row.sec) : '', row.bytes ? sizeText(row.bytes) : 'nothing'].filter(Boolean).join(', '),
-    ],
-    s.there ? ['Parts', `${s.stored} of ${s.there}`] : null,
+    s.cleaned
+      ? null
+      : [
+          'Stored here',
+          [row.sec ? lengthText(row.sec) : '', row.bytes ? sizeText(row.bytes) : 'nothing'].filter(Boolean).join(', '),
+        ],
+    s.moved ? ['Moved to Saved', `${count(s.moved, 'part')}, ${lengthText(secondsOf(s, s.moved))}`] : null,
+    s.unmoved ? ['No room in Saved for', count(s.unmoved, 'part')] : null,
+    s.cleaned
+      ? ['The rest', `deleted ${agoText(s.cleaned, now)}`]
+      : goneAt(s) && row.bytes
+        ? ['The rest', `deleted ${inText(goneAt(s), now)}`]
+        : null,
+    s.there ? ['Parts downloaded', `${s.stored} of ${s.there}`] : null,
     s.missing ? ['Missing', count(s.missing, 'part')] : null,
     s.bytes ? ['Downloaded', sizeText(s.bytes)] : null,
     s.lastAt ? ['Last download', agoText(s.lastAt, now)] : null,
     s.endedAt ? ['Stream ended', agoText(s.endedAt, now)] : null,
     s.vodId ? ['Muted by Twitch', s.mutedSec ? lengthText(s.mutedSec) : 'nothing so far'] : null,
-    c && c.muted ? ['Muted parts stored', `${c.stored} of ${c.muted}`] : null,
+    c && c.muted ? ['Muted parts we had', `${c.stored} of ${c.muted}`] : null,
     twitchHas(c) ? ["Twitch's own files", twitchHas(c)] : null,
   ].filter(Boolean);
   const steps = (s.steps || []).map((e) => ({ at: e.at, text: stepText(e), bad: !!e.error })).reverse();

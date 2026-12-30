@@ -91,7 +91,7 @@ export function startPageBridge() {
     }
     if (request.action === ACTION_LIVE) {
       const live = request.live || {};
-      return ['catchUp', 'compare'].includes(live.act) ? runLiveTask(live) : answerLive(live);
+      return ['catchUp', 'compare', 'clean'].includes(live.act) ? runLiveTask(live) : answerLive(live);
     }
     const auto = window.__vodUnmuterAuto;
     if (request.action === ACTION_AUTOSAVE) {

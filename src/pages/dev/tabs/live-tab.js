@@ -54,14 +54,16 @@ function nowPart(app, streams, task) {
       card('Streams followed', `${on.length} of ${LIVE_AT_ONCE}`, `a catch-up every ${LIVE_EVERY_MINUTES} minutes`),
       card(
         'Doing now',
-        task ? (task.act === 'compare' ? 'Comparing with Twitch' : 'Catching up') : 'Nothing',
+        task
+          ? { compare: 'Sorting, comparing with Twitch', clean: 'Cleaning up' }[task.act] || 'Catching up'
+          : 'Nothing',
         task ? `${task.channel}, for ${span(now - task.at)}` : state.tickAt ? `last look ${when(state.tickAt)}` : '',
       ),
       card(
         'Waiting sound',
         space ? size(space.bytes) : 'Not known yet',
         space
-          ? `of ${size(space.limit)}${space.free === null ? '' : `, the browser has ${size(space.free)} left`}`
+          ? `${size(space.before ?? space.bytes)} of ${size(space.limit)} before the end${space.free === null ? '' : `, the browser has ${size(space.free)} left`}`
           : '',
         space && space.room < 5e6 ? 'warn' : '',
       ),
@@ -120,6 +122,8 @@ function spacePart(app, streams) {
         ['Channel', (v) => v.channel],
         ['VOD', (v) => v.vodId],
         ['Parts', (v) => num(v.parts), 'num'],
+        ['Counted in the limit', (v) => (v.over ? 'no: over' : 'yes')],
+        ['Muted, not moved', (v) => num(v.muted || 0), 'num'],
         ['Room', (v) => size(v.bytes), 'num'],
         ['First stored', (v) => when(v.firstAt)],
         ['Last stored', (v) => when(v.lastAt)],
@@ -133,7 +137,9 @@ function spacePart(app, streams) {
       ],
       space.vods,
     ),
-    muted('This prototype deletes nothing by itself (step 3). "Clear everything" empties it.'),
+    muted(
+      'Muted parts go to the real saves as soon as the muting is seen. The rest is deleted 3 hours after the end. "Clear everything" empties it.',
+    ),
   ];
 }
 
@@ -167,6 +173,7 @@ function streamLanes(s, now) {
       { label: 'End', bars: s.events.filter((e) => e.type === 'ended').map((e) => dot(e, 'instant')) },
       { label: 'Muting', bars: s.events.filter((e) => e.type === 'muted').map((e) => dot(e, 'badbar')) },
       { label: 'Comparison', bars: s.events.filter((e) => e.type === 'compare').map((e) => dot(e, 'check')) },
+      { label: 'Cleaning', bars: s.events.filter((e) => e.type === 'clean').map((e) => dot(e, 'instant')) },
     ].filter((r) => r.bars.length),
     { from, to, clock: true },
   );
@@ -204,6 +211,11 @@ function streamPart(app, s) {
       'Muted parts',
       `${num(c.stored)} of ${num(c.muted)} stored${c.missing ? `, missing: ${stretchText(c.missingParts)}` : ''}`,
     ],
+    s.moved + s.unmoved > 0 && [
+      'Moved to the real saves',
+      `${plural(s.moved, 'part')}${s.unmoved ? `, ${num(s.unmoved)} waiting for room` : ''}`,
+    ],
+    s.cleaned && ['The rest', `deleted ${when(s.cleaned.at)}: ${plural(s.cleaned.cleaned, 'part')}`],
     c && [
       'Would have been lost',
       `${c.rescued} of ${c.asked} asked: stored here, and in no file of Twitch's${c.lost ? `. In neither place: ${c.lost}` : ''}`,

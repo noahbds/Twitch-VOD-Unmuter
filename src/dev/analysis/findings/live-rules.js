@@ -103,31 +103,38 @@ export const LIVE_RULES = [
       ),
   },
   {
+    id: 'live-unmoved',
+    title: 'Muted parts could not be moved to the real saves',
+    about: 'Saving during the stream: no room there. They stay in the waiting sound, and are tried again every hour.',
+    find: (d) =>
+      each(d, (s) => (s.unmoved ? { level: 2, at: s.lastAt, text: `${plural(s.unmoved, 'part')} waiting` } : null)),
+  },
+  {
     id: 'live-space',
     title: 'Sound saved during streams takes too much room',
     about:
-      'It is past the time it should wait, or no more fits. The prototype never deletes it: "Clear everything" does.',
+      'It is still there an hour after it should have been deleted, or no more fits. Only streams not over yet count against the limit.',
     find: (d) => {
       const space = d.liveSaving && d.liveSaving.space;
       if (!space || !space.bytes) return [];
       const by = new Map(liveStreams(d).map((s) => [String(s.vodId), s])),
         past = space.vods.filter((v) => {
           const s = by.get(String(v.vodId));
-          return v.parts && s && dueAt(s) && dueAt(s) < d.now;
+          return v.parts && s && dueAt(s) && dueAt(s) + 36e5 < d.now;
         });
       const out = [];
       if (past.length)
         out.push({
           level: 1,
           at: space.at,
-          text: `${plural(past.length, 'stream')} waited over 3 hours after the end: ${(past.reduce((n, v) => n + v.bytes, 0) / 1e6).toFixed(0)} MB`,
+          text: `${plural(past.length, 'stream')} still there over 4 hours after the end: ${(past.reduce((n, v) => n + v.bytes, 0) / 1e6).toFixed(0)} MB`,
           filter: { stages: ['live'] },
         });
       if (space.room < 5e6)
         out.push({
           level: 2,
           at: space.at,
-          text: `no room left: ${(space.bytes / 1e9).toFixed(1)} GB of ${(space.limit / 1e9).toFixed(1)} GB used`,
+          text: `no room left: ${((space.before ?? space.bytes) / 1e9).toFixed(1)} GB of ${(space.limit / 1e9).toFixed(1)} GB used`,
           filter: { stages: ['live'] },
         });
       return out;

@@ -1,12 +1,13 @@
 // Background: saves the sound of a stream while it is live, before Twitch
-// mutes the VOD (docs/IDEAS.md, 21, step 1: a prototype, in the dev version
+// mutes the VOD (docs/IDEAS.md, 21: a prototype, in the dev version
 // only). It chooses the stream and says when to catch up; a Twitch tab
-// downloads and stores (hook/page-only/live-recorder.js). Nothing goes to the
-// real saves yet, and nothing is deleted.
-import { chooseLive, LIVE_AT_ONCE, LIVE_EVERY_MINUTES } from '../common/live-choice.js';
+// downloads and stores (hook/page-only/live-recorder.js). Once Twitch has muted
+// the VOD, the muted parts go to the real saves; the rest is deleted
+// LIVE_WAIT_HOURS after the stream.
+import { chooseLive, LIVE_AT_ONCE, LIVE_EVERY_MINUTES, LIVE_WAIT_HOURS } from '../common/live-choice.js';
 import { ACTION_LIVE, VU_LIVE, VU_STORAGE } from '../common/messages.js';
 import { autoSaveOn, DEFAULTS } from '../common/settings-defaults.js';
-import { api, isDevMode, log, session } from './background-state.js';
+import { api, isDevMode, log, session, updateState } from './background-state.js';
 import { autoList, getFollowed } from './followed-channels.js';
 import { watchListeners } from './stream-end-watch.js';
 import { closeOwnTabIfIdle, menuUsedOwnTab, pickTab, ping, sendTo, sendToTab } from './work-tab.js';
@@ -16,7 +17,10 @@ import { closeOwnTabIfIdle, menuUsedOwnTab, pickTab, ping, sendTo, sendToTab } f
 // streams: { vodId: { vodId, channel, title, streamedAt, followedAt, live,
 // endedAt, endSeenAt, mutedSec, ranges, mutedSeenAt, lastAt (the last
 // catch-up), there, stored, container, fails, final (the last catch-up is
-// done), endTries, comparedSec, compareAgainAt, stopped (why),
+// done), endTries, comparedSec, compareAgainAt, stopped (why), stoppedAt,
+// lookAt (the last look at Twitch's API), moved (muted parts now in the real
+// saves), unmoved (those with no room there), cleaned (when the rest was
+// deleted), cleanAgainAt, refusals (cleanings Twitch didn't allow a look for),
 // and for the menu: length (seconds of stream), bytes (downloaded), missing
 // (parts), problem, compare ({ at, muted, stored, asked, gone }), steps } } }.
 // session liveTask: what a tab is doing, { act, why, vodId, tabId, at }.
@@ -28,12 +32,15 @@ const STEPS_KEPT = 14;
 /** Adds a step to the stream's own short history. The regular catch-ups in a row are one step. */
 function noteStep(stream, type, data) {
   const steps = stream.steps || (stream.steps = []);
-  const { why, added, muted, stored, mutedSec, error, ms } = data || {};
+  const { why, added, muted, stored, mutedSec, moved, unmoved, cleaned, error, ms } = data || {};
   const last = steps[steps.length - 1];
   const at = Date.now();
   if (type === 'catchUp' && last && last.type === type && last.why === why && !last.error && !error)
     Object.assign(last, { at, added: (last.added || 0) + (added || 0), times: (last.times || 1) + 1 });
-  else steps.push({ type, at, why, added, muted, stored, mutedSec, error, ms: type === 'hole' ? ms : undefined });
+  else {
+    const hole = type === 'hole' ? ms : undefined;
+    steps.push({ type, at, why, added, muted, stored, mutedSec, moved, unmoved, cleaned, error, ms: hole });
+  }
   stream.steps = steps.slice(-STEPS_KEPT);
 }
 /** Notes the step, and tells every listener; a listener's problem is ignored. */
@@ -55,6 +62,9 @@ const END_AGAIN_MS = 6e4;
 const MAX_FAILS = 6;
 /** Twitch can delete the files a minute after the muting: compared again this much later. */
 const COMPARE_AGAIN_MS = 10 * 6e4;
+/** Between two tries at deleting what is left of a stream, and how many refusals of Twitch end the wait for its answer. */
+const CLEAN_AGAIN_MS = 60 * 6e4;
+const MAX_REFUSALS = 3;
 /** Streams whose record is kept once they are over. */
 const STREAMS_KEPT = 40;
 
@@ -78,7 +88,7 @@ const following = (state) => Object.values(state.streams).filter((s) => !s.stopp
 
 /** Leaves a stream: what it has stays, nothing more is downloaded. */
 function stop(stream, why) {
-  stream.stopped = why;
+  Object.assign(stream, { stopped: why, stoppedAt: Date.now() });
   log('info', `live saving: ${stream.channel}'s stream is no longer followed: ${why}`);
   emit('stop', stream, { why });
 }
@@ -89,6 +99,7 @@ function noteLook(e) {
   updateLive((state) => {
     const s = state.streams[e.vodId];
     if (!s) return false;
+    s.lookAt = e.at;
     if (s.live && !e.live) {
       Object.assign(s, { live: false, endedAt: e.endedAt, endSeenAt: e.at });
       emit('ended', s, { endedAt: e.endedAt, before: e.before && e.before.at });
@@ -106,18 +117,38 @@ function noteLook(e) {
 }
 watchListeners.push(noteLook);
 
-/** What to do for a stream now: { act, why }, or null. `slept`: the last look was long ago. */
+/** Whether sound of a stream still waits in storage. */
+const holds = (s) => s.stored > 0 && !s.cleaned;
+/**
+ * When what is left of a stream is deleted: LIVE_WAIT_HOURS after its end. Of
+ * one left before its end, whose end may never be known (its channel isn't
+ * looked at any more): as long after the last thing known of it.
+ */
+export const cleanAt = (s) =>
+  s.cleanAgainAt || (s.endedAt || Math.max(s.lookAt || 0, s.lastAt || 0, s.stoppedAt || 0)) + LIVE_WAIT_HOURS * 36e5;
+
+/**
+ * What to do for a stream now: { act, why }, or null. `slept`: the last look
+ * was long ago. A stream left before its end still has its muted parts moved,
+ * and the rest deleted.
+ */
 export function dueFor(s, now, slept) {
-  if (s.stopped) return null;
-  if (!s.live && !s.final) return s.endTries && now - s.lastAt < END_AGAIN_MS ? null : { act: 'catchUp', why: 'end' };
-  if (s.final && s.mutedSec > (s.comparedSec || 0)) return { act: 'compare', why: 'muted' };
-  if (s.final) return s.compareAgainAt && now >= s.compareAgainAt ? { act: 'compare', why: 'later' } : null;
+  if (!s.stopped && !s.live && !s.final)
+    return s.endTries && now - s.lastAt < END_AGAIN_MS ? null : { act: 'catchUp', why: 'end' };
+  if (s.final || s.stopped) {
+    if (!holds(s)) return null;
+    if (!s.live && s.mutedSec > (s.comparedSec || 0)) return { act: 'compare', why: 'muted' };
+    if (s.compareAgainAt && now >= s.compareAgainAt) return { act: 'compare', why: 'later' };
+    return now >= cleanAt(s) ? { act: 'clean', why: 'waited' } : null;
+  }
   if (!s.lastAt) return { act: 'catchUp', why: 'first' };
   if (now - s.lastAt < LIVE_EVERY_MINUTES * 6e4 - EARLY_MS) return null;
   return { act: 'catchUp', why: slept ? 'awake again' : `${LIVE_EVERY_MINUTES} minutes` };
 }
-/** Last catch-ups first, then what Twitch may be deleting, then the rest. */
-const ORDER = { end: 0, muted: 1 };
+/** What each task does to a stream, for the log. */
+const WHAT = { catchUp: 'caught up with', compare: 'sorted', clean: 'cleaned up' };
+/** Last catch-ups first, then what Twitch may be deleting, then the rest, and deletions. */
+const ORDER = { end: 0, muted: 1, waited: 3 };
 
 /**
  * Chooses the streams to follow, among those auto-save knows are live, and
@@ -134,7 +165,7 @@ function choose(state, settings, autoState, channels) {
     else if (c.reason === 'paused' || c.reason === 'unticked') stop(s, `its channel is ${c.reason}`);
   }
   const live = Object.entries((autoState && autoState.vods) || {})
-    .filter(([id, v]) => v.live && !v.skip && (!state.streams[id] || state.streams[id].stopped === OFF))
+    .filter(([id, v]) => v.live && !v.skip && (!state.streams[id] || [OFF, FOUND].includes(state.streams[id].stopped)))
     .map(([id, v]) => ({ id, v, c: by.get(v.channel) }))
     .filter((x) => x.c && x.c.chosen)
     .sort((a, b) => b.c.lost - a.c.lost || a.id.localeCompare(b.id));
@@ -147,6 +178,7 @@ function choose(state, settings, autoState, channels) {
       { vodId: id, channel: v.channel, followedAt: Date.now() },
       state.streams[id],
       { title: v.title || '', streamedAt: Date.parse(v.createdAt) || null, live: true, stopped: undefined },
+      { cleaned: undefined, cleanAgainAt: undefined },
     ));
     log('info', `live saving: following ${v.channel}'s stream (VOD ${id})`);
     emit('follow', s, { why: c.reason, streamedAt: s.streamedAt, title: s.title });
@@ -154,13 +186,37 @@ function choose(state, settings, autoState, channels) {
   for (const c of state.choices)
     c.live = Object.values(state.streams).some((s) => s.channel === c.login && s.live && !s.stopped);
   const old = Object.values(state.streams)
-    .filter((s) => s.stopped || s.final)
+    .filter((s) => (s.stopped || s.final) && !holds(s))
     .sort((a, b) => b.followedAt - a.followedAt)
     .slice(STREAMS_KEPT);
   for (const s of old) delete state.streams[s.vodId];
 }
 /** Why streams stop when live saving is turned off: turned on again, they are taken up. */
 const OFF = 'live saving was turned off';
+/** Why a stream whose sound is stored, but not known here, isn't followed. */
+const FOUND = 'found in storage';
+
+/**
+ * Sound stored for a stream with no record: the extension was installed again
+ * (twitch.tv's storage outlives it). It gets one, so that it is sorted and
+ * deleted like the others.
+ */
+function adoptFound(state) {
+  for (const v of (state.space && state.space.vods) || []) {
+    if (!v.parts || state.streams[v.vodId]) continue;
+    state.streams[v.vodId] = {
+      vodId: v.vodId,
+      channel: v.channel,
+      title: v.title || '',
+      streamedAt: v.streamedAt || null,
+      followedAt: v.firstAt,
+      lastAt: v.lastAt,
+      live: false,
+      stored: v.parts,
+      stopped: FOUND,
+    };
+  }
+}
 
 /** Whether a tab still does the task sent last. One that no longer is lost it: said, and forgotten. */
 async function taskGoing() {
@@ -181,8 +237,12 @@ const noteWaiting = (why) =>
       : null;
   });
 
-/** Sends the most urgent task to a Twitch tab. Whether one was sent. */
-async function sendNext(settings, streams, now, slept) {
+/**
+ * Sends the most urgent task to a Twitch tab. Whether one was sent. `open`:
+ * whether a tab may be opened for it. The sound of a VOD that auto-save leaves
+ * alone (you deleted it, or watched it whole) isn't moved to the saves.
+ */
+async function sendNext({ open, autoState }, streams, now, slept) {
   const [next] = streams
     .map((s) => ({ s, due: dueFor(s, now, slept) }))
     .filter((x) => x.due)
@@ -190,8 +250,10 @@ async function sendNext(settings, streams, now, slept) {
   if (!next) return false;
   const { s, due } = next;
   const { act, why } = due;
-  const picked = await pickTab({ open: settings.autoOpenTab, current: true });
+  const picked = await pickTab({ open, current: true });
   const tab = picked && picked.tab;
+  const known = autoState || {};
+  const leave = [known.deleted, known.finished].some((ids) => ids && ids[s.vodId]);
   const task = {
     act,
     why,
@@ -200,6 +262,8 @@ async function sendNext(settings, streams, now, slept) {
     title: s.title,
     streamedAt: s.streamedAt,
     ranges: s.ranges,
+    leave,
+    sure: (s.refusals || 0) >= MAX_REFUSALS,
   };
   if (tab)
     await session.set({
@@ -220,9 +284,9 @@ async function sendNext(settings, streams, now, slept) {
         : reply && reply.busy
           ? 'the tab is still busy with another one'
           : "the Twitch tab didn't answer";
-  log('info', `live saving: ${s.channel}'s stream can't be caught up with now: ${no}`);
+  log('info', `live saving: ${s.channel}'s stream can't be ${WHAT[act]} now: ${no}`);
   emit('skip', s, { why: no, act });
-  await noteWaiting(no);
+  if (act === 'catchUp') await noteWaiting(no);
   return false;
 }
 
@@ -254,11 +318,16 @@ async function tick() {
   const on = settings.liveSave !== 'off' && autoSaveOn(settings);
   const { autoState, liveState } = await api.storage.local.get({ autoState: null, liveState: null });
   if (!on) {
-    if (liveState && liveState.mode !== 'off')
-      await updateLive((state) => {
+    if (!liveState) return;
+    const left = await updateLive((state) => {
+      if (state.mode !== 'off') {
         for (const s of following(state)) stop(s, OFF);
         Object.assign(state, { mode: 'off', choices: [], tickAt: 0, waiting: null });
-      });
+      }
+      adoptFound(state);
+      return Object.values(state.streams);
+    });
+    if (!(await taskGoing())) await sendNext({ open: false, autoState }, left, Date.now(), false);
     return;
   }
   const channels = autoList(settings, settings.autoFollowed ? await getFollowed() : null);
@@ -267,11 +336,12 @@ async function tick() {
     const hole = state.tickAt && now - state.tickAt > AWAKE_MS ? now - state.tickAt : 0;
     if (hole) for (const s of following(state)) emit('hole', s, { ms: hole });
     choose(state, settings, autoState, channels);
+    adoptFound(state);
     Object.assign(state, { mode: settings.liveSave, tickAt: now });
     return { streams: Object.values(state.streams), slept: hole > 0 };
   });
   if (await taskGoing()) return;
-  await sendNext(settings, streams, now, slept);
+  await sendNext({ open: settings.autoOpenTab, autoState }, streams, now, slept);
 }
 
 /** Notes a finished catch-up in the stream's record. */
@@ -316,15 +386,49 @@ function compared(r) {
   };
 }
 
+/** Notes what was moved to the real saves, and what they had no room for. */
+function noteMoved(s, r) {
+  if (r.moved === undefined) return;
+  s.moved = (s.moved || 0) + r.moved;
+  s.unmoved = r.unmoved || 0;
+}
+
+/**
+ * Notes the end of a cleaning. Tried again later when it failed, or while muted
+ * parts have no room in the real saves.
+ */
+function noteCleaned(s, r) {
+  if (r.refused) s.refusals = (s.refusals || 0) + 1;
+  if (r.error || r.unmoved) s.cleanAgainAt = Date.now() + CLEAN_AGAIN_MS;
+  else Object.assign(s, { cleaned: Date.now(), cleanAgainAt: null });
+}
+
+/**
+ * Tells auto-save what live saving kept of a VOD: `rescued`, the parts Twitch
+ * no longer has, which still count as this channel's losses (live-choice.js),
+ * or saving it live would be what stops it from being saved live. A check that
+ * found parts gone before they were moved is done again.
+ */
+const tellAutoSave = (s, r) =>
+  updateState((state) => {
+    const v = state.vods[s.vodId];
+    if (!v) return;
+    const { asked, gone, stored } = s.compare || {};
+    if (asked && gone) v.rescued = Math.round((gone / asked) * stored);
+    if (r.moved && v.lastRun && !v.running && v.restorable < v.muted)
+      Object.assign(v, { done: false, checkedMutedSeconds: null, runMutedSeconds: null, retryAfter: 0 });
+  });
+
 /** A tab's report of its task (bridge.js runLive): noted, then the next one goes. */
 export async function liveDone(result) {
   const { liveTask: task } = await session.get({ liveTask: null });
   if (!task || !result || String(result.vodId) !== task.vodId || result.act !== task.act) return;
   await session.set({ liveTask: null });
-  await updateLive((state) => {
+  const changed = await updateLive((state) => {
     const s = state.streams[task.vodId];
     if (result.space) state.space = Object.assign({ at: Date.now() }, result.space);
-    if (!s) return;
+    if (!s) return null;
+    noteMoved(s, result);
     if (task.act === 'compare') {
       if (!result.error && result.parts) s.compare = compared(result);
       s.compareTries = result.error ? (s.compareTries || 0) + 1 : 0;
@@ -332,7 +436,8 @@ export async function liveDone(result) {
         s.comparedSec = task.mutedSec;
         s.compareAgainAt = task.why === 'later' ? null : Date.now() + COMPARE_AGAIN_MS;
       }
-    } else noteCatchUp(s, result, task);
+    } else if (task.act === 'clean') noteCleaned(s, result);
+    else noteCatchUp(s, result, task);
     const { space, vodId, act, ...rest } = result;
     emit(
       act,
@@ -344,13 +449,16 @@ export async function liveDone(result) {
         waiting: space && space.bytes,
       }),
     );
+    const moved = result.moved ? `, ${result.moved} moved to the saved audio` : '';
     log(
       'info',
-      act === 'compare'
-        ? `live saving: ${s.channel}'s VOD ${vodId}: ${result.error || `${result.stored} of ${result.muted} muted parts are stored`}`
+      act !== 'catchUp'
+        ? `live saving: ${s.channel}'s VOD ${vodId}: ${result.error || (act === 'clean' ? `${result.cleaned} parts left were deleted` : `${result.stored} of ${result.muted} muted parts were stored`)}${moved}${result.unmoved ? `, ${result.unmoved} not moved: no room` : ''}`
         : `live saving: ${s.channel}'s stream (${task.why}): ${result.error || result.left || `${result.added} parts added, ${s.stored} of ${s.there} stored`}`,
     );
+    return s;
   });
+  if (changed && task.act !== 'catchUp') await tellAutoSave(changed, result);
   await liveTick();
   if (!(await session.get({ liveTask: null })).liveTask) await closeOwnTabIfIdle();
 }
@@ -393,7 +501,7 @@ async function removeLive(vodIds) {
       const s = state.streams[id];
       if (!s) continue;
       if (reply.space) {
-        Object.assign(s, { stored: 0, compare: null });
+        Object.assign(s, { stored: 0, unmoved: 0, compare: null });
         emit('stop', s, { why: DELETED });
       } else s.stopped = stopped;
     }

@@ -17,7 +17,7 @@ import { choiceRows, liveCard, liveDetails, liveRows, roomOf, sizeText, withTick
 const WARNING = [
   'The sound of a live stream is downloaded every 10 minutes and kept in this browser, one stream at a time.',
   'Downloads: about 100 MB per hour of stream. Avoid it on a limited connection.',
-  'Space: up to 4 GB. Nothing is deleted by itself for now: delete recordings here.',
+  'Space: up to 4 GB until the stream ends. Then the muted sound goes to your saved audio, and the rest is deleted 3 hours later.',
   'Your computer must be on, with the browser open, during the stream.',
 ];
 const HELP = {
@@ -75,7 +75,7 @@ const on = {
         `${r.title}: ${sizeText(r.bytes)}. This can't be undone.`,
         r.first ? [el('br'), el('br'), "The stream isn't over: it won't be saved live any more."] : null,
         r.muted
-          ? [el('br'), el('br'), 'Twitch may no longer have the sound of its muted parts: this can be the only copy.']
+          ? [el('br'), el('br'), 'Some of its sound is muted and not in Saved yet: this can be the only copy.']
           : null,
       ]
         .flat()

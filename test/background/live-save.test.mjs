@@ -318,5 +318,99 @@ test('deleted in the menu: not followed any more, refused during its download, k
 test('what is due', () => {
   assert.equal(dueFor({ live: true, lastAt: now - MIN }, now, false), null);
   assert.equal(dueFor({ live: true, stopped: 'x' }, now, false), null);
+  assert.equal(dueFor({ live: true, stopped: 'x', stored: 5, lastAt: now }, now, false), null);
   assert.equal(dueFor({ live: false, final: 1, mutedSec: 5, comparedSec: 5 }, now, false), null);
+});
+
+const HOUR = 60 * MIN;
+/** A stream followed to its end, everything stored. */
+const toTheEnd = async (more) => {
+  start(more);
+  await liveTick();
+  await report();
+  now += MIN;
+  await look({ live: false, endedAt: now });
+  await report({ ended: true });
+};
+
+test('muted: moved once, the rest deleted 3 hours after the end, and auto-save is told', async () => {
+  await toTheEnd();
+  Object.assign(stores.local.autoState.vods[50], { lastRun: now, muted: 18, restorable: 0, done: true });
+  now += MIN;
+  await look({ live: false, endedAt: now - MIN, mutedSec: 180, ranges: [[60, 180]] });
+  assert.equal(tab.sent.at(-1).leave, false);
+  const parts = Array.from({ length: 18 }, (_, i) => [i, 1, i < 9 ? 'chunked/N' : null]);
+  await report({ act: 'compare', muted: 18, stored: 18, moved: 18, unmoved: 0, parts, left: {} });
+  assert.deepEqual([stream().moved, stream().unmoved], [18, 0]);
+  const v = stores.local.autoState.vods[50];
+  assert.deepEqual([v.rescued, v.done], [9, false], 'looked at again: its parts are saved now');
+  now += 2 * HOUR;
+  await liveTick();
+  await report({ act: 'compare', muted: 18, stored: 18, moved: 0, unmoved: 0, parts: [], left: {} });
+  const sent = tab.sent.length;
+  await liveTick();
+  assert.equal(tab.sent.length, sent, 'not before 3 hours');
+  now += HOUR;
+  await liveTick();
+  assert.equal(tab.sent.at(-1).act, 'clean');
+  await report({ act: 'clean', moved: 0, unmoved: 0, cleaned: 82, freed: 1 });
+  assert.equal(stream().cleaned, now);
+  now += HOUR;
+  await liveTick();
+  assert.equal(tab.sent.length, sent + 1, 'once');
+});
+
+test('nothing muted: deleted too; no room in the saves, or no answer: again an hour later', async () => {
+  await toTheEnd();
+  now += 3 * HOUR;
+  await liveTick();
+  assert.deepEqual([tab.sent.at(-1).act, tab.sent.at(-1).sure], ['clean', false]);
+  await report({ act: 'clean', moved: 0, unmoved: 4, cleaned: 96 });
+  assert.deepEqual([stream().cleaned, stream().unmoved], [undefined, 4]);
+  const sent = tab.sent.length;
+  now += 30 * MIN;
+  await liveTick();
+  assert.equal(tab.sent.length, sent);
+  for (let i = 0; i < 3; i++) {
+    now += HOUR;
+    await liveTick();
+    assert.equal(tab.sent.at(-1).sure, false);
+    await report({ act: 'clean', error: 'Twitch did not give access to this VOD', refused: true });
+  }
+  now += HOUR;
+  await liveTick();
+  assert.equal(tab.sent.at(-1).sure, true, 'refused three times');
+});
+
+test('turned off during the stream: its sound is still sorted and deleted, without opening a tab', async () => {
+  start();
+  await liveTick();
+  await report();
+  stores.sync.liveSave = 'off';
+  await liveTick();
+  const sent = tab.sent.length;
+  now += 2 * HOUR;
+  await look({ live: true });
+  now += 2 * HOUR;
+  await liveTick();
+  assert.equal(tab.sent.length, sent, 'still live at the last look: 3 hours from there');
+  await look({ live: false, endedAt: now, mutedSec: 60, ranges: [[0, 60]] });
+  assert.equal(tab.sent.at(-1).act, 'compare');
+  await report({ act: 'compare', muted: 6, stored: 6, moved: 6, unmoved: 0, parts: [], left: {} });
+  now += 3 * HOUR + MIN;
+  await liveTick();
+  await report({ act: tab.sent.at(-1).act, muted: 6, stored: 6, moved: 0, parts: [], left: {} });
+  await liveTick();
+  assert.equal(tab.sent.at(-1).act, 'clean');
+});
+
+test('a VOD you deleted is left alone, and sound found without a record gets one', async () => {
+  await toTheEnd();
+  stores.local.autoState.deleted = { 50: now };
+  const v = { vodId: '60', channel: 'old', parts: 5, bytes: 5, firstAt: now - 9 * HOUR, lastAt: now - 8 * HOUR };
+  stores.local.liveState.space = { bytes: 5, vods: [v] };
+  await look({ live: false, endedAt: now, mutedSec: 60, ranges: [[0, 60]] });
+  assert.equal(tab.sent.at(-1).leave, true);
+  await report({ act: 'compare', muted: 6, stored: 6, parts: [], left: {} });
+  assert.deepEqual([tab.sent.at(-1).act, tab.sent.at(-1).vodId], ['clean', '60']);
 });

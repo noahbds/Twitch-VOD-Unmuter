@@ -60,3 +60,8 @@ test('the setting and the tick survive a backup, wrong values do not', () => {
   assert.equal(cleanSettings({ liveSave: 'manual' }).liveSave, 'manual');
   assert.equal('liveSave' in cleanSettings({ liveSave: 'always' }), false);
 });
+
+test('what only live saving kept still counts as lost', () => {
+  const kept = { vods: { 1: over('loses', 40, 40, { rescued: 38 }) } };
+  assert.equal(lossesOf(kept, 'loses').lost, 38);
+});

@@ -478,6 +478,12 @@ const isSaved = (vod, num) =>
     };
   }).catch(() => false);
 
+/** Runs `save` once no other tab's storage worker is saving (Web Locks). */
+const inTurn = (save) => {
+  const locks = typeof navigator !== 'undefined' && navigator.locks;
+  return locks ? locks.request('vod-unmuter-save', save) : save();
+};
+
 /**
  * Saves one part within the storage limit (`maxMB`, 0 = none): makes room,
  * then writes, as one step. Several Twitch tabs can save at once, each with
@@ -489,14 +495,34 @@ const isSaved = (vod, num) =>
  * written again: `record` is then the VOD's record as it is.
  */
 export function saveRecord(vod, num, rec, maxMB) {
-  const run = async () => {
+  return inTurn(async () => {
     if (await isSaved(vod, num)) return { record: await vodTotals(vod), deleted: [] };
     const room = await makeRoom(vod, recBytes(rec), maxMB);
     if (!room.ok) return { limitReached: true, deleted: room.deleted };
     return { record: await putRecord(vod, num, rec, false), deleted: room.deleted };
-  };
-  const locks = typeof navigator !== 'undefined' && navigator.locks;
-  return locks ? locks.request('vod-unmuter-save', run) : run();
+  });
+}
+
+/**
+ * Saves several parts of a VOD within the storage limit, all or none, as one
+ * step (saveRecord says how): `items` is [[number, record]], `about` what its
+ * record says of it when it is new. Parts already saved stay as they are.
+ * Returns { ok: true } once every one is saved, { limitReached } or
+ * { quotaExceeded }, plus `deleted`. Throws when the database doesn't open.
+ */
+export function saveRecords(vod, items, about, maxMB) {
+  return inTurn(async () => {
+    const saved = await loadSavedNums(vod);
+    const fresh = items.filter(([num]) => !saved.has(num));
+    if (!fresh.length) return { ok: true, deleted: [] };
+    const bytes = fresh.reduce((n, [, rec]) => n + recBytes(rec), 0);
+    const { ok, deleted } = await makeRoom(vod, bytes, maxMB);
+    if (!ok) return { limitReached: true, deleted };
+    const batch = fresh.map(([num, rec]) => ({ key: `${vod}|${num}`, vod, rec }));
+    const { quotaExceeded, added, skipped } = await addRecords(batch, { [vod]: about });
+    if (!quotaExceeded && added + skipped !== batch.length) throw new Error('saved audio is unavailable');
+    return quotaExceeded ? { quotaExceeded, deleted } : { ok: true, deleted };
+  });
 }
 
 /**

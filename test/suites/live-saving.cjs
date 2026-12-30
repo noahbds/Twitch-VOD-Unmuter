@@ -105,6 +105,20 @@ module.exports = {
         end && end.samples.length === 3 && end.samples.every((x) => x[1] === true),
         `told it is over: 3 parts downloaded again are the same as those stored (${JSON.stringify(end && end.samples)})`,
       );
+      await pop.evaluate(async (id) => {
+        const { liveState } = await chrome.storage.local.get('liveState');
+        Object.assign(liveState.streams[id], { final: Date.now(), mutedSec: 180, ranges: [[60, 180]] });
+        await chrome.storage.local.set({ liveState });
+      }, live.vodId);
+      await look();
+      const moved = await until(async () => (await events()).find((e) => e.type === 'compare'), 90);
+      t.ok(
+        moved && moved.moved === moved.muted && moved.moved > 15,
+        `told 3 minutes are muted: ${moved && moved.moved} parts of ${moved && moved.muted} moved to the real saves`,
+      );
+      await t.sleep(1000);
+      const now = await pop.textContent(`[data-vod="${live.vodId}"]`);
+      t.ok(/that sound is now in Saved. The rest is deleted in/.test(now), `its row: ${now.slice(-90)}`);
     }
 
     const dev = await b.ctx.newPage();

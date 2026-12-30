@@ -141,7 +141,11 @@ async function runCompress(job, kbps) {
  * closed leaves nothing behind: the next one compresses it.
  */
 export async function markToCompress(job) {
-  if (job.savedAdds && targetKbps()) await updateVodInfo(job.vodKey, { toCompress: `${Date.now()}-${Math.random()}` });
+  if (job.savedAdds) await markVodToCompress(job.vodKey);
+}
+/** markToCompress, for a VOD without a job: live saving moved parts to its saves (hook/page-only/live-recorder.js). */
+export async function markVodToCompress(vod) {
+  if (targetKbps()) await updateVodInfo(vod, { toCompress: `${Date.now()}-${Math.random()}` });
 }
 
 /** Room to keep free in the browser's own quota, on top of `bytes`. */
