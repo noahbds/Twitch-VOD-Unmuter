@@ -19,7 +19,7 @@ Nothing here is promised. What was released is in [CHANGELOG.md](../CHANGELOG.md
 - *Size* is a guess: **S** is small, **M** needs some design and tests, **L** is
   a project.
 
-## Suggested for 3.3.3
+## Planned for 3.4.0
 
 Ideas 1, 2 and 17: they protect saved audio, which can't be downloaded again once
 Twitch has deleted it. And idea 24: it finds sound that is missed today.
@@ -28,15 +28,19 @@ Twitch has deleted it. And idea 24: it finds sound that is missed today.
 
 | # | What | Why | Sure? | Size | Version |
 |---|---|---|---|---|---|
-| 1 | Deleted audio must not come back when it is being compressed | Compression writes its result without looking whether the part is still there: up to 2 parts came back after a delete (`compress-db.js`, `putRecord` in `saved-db.js`) | tested, in a simulation | S | |
-| 2 | Start the storage worker again when it crashes | Nothing restarts it: saving stops in that tab until a reload, and each request can wait 20 s (`store-relay.js`, `store-client.js`). Writes sent again must not count twice. To test with a real crash, in both browsers | read | M | |
+| 1 | Deleted audio must not come back when it is being compressed | Compression writes its result without looking whether the part is still there: up to 2 parts came back after a delete (`compress-db.js`, `putRecord` in `saved-db.js`) | tested, in a simulation | S | 3.4.0 |
+| 2 | Start the storage worker again when it crashes | Nothing restarts it: saving stops in that tab until a reload, and each request can wait 20 s (`store-relay.js`, `store-client.js`). Writes sent again must not count twice. To test with a real crash, in both browsers | read | M | 3.4.0 |
 | 3 | When a saved copy can't be used, try the other qualities | The part plays muted at once, even if another quality still has its sound (`segments.js`, reason "damaged") | read | S | |
 | 4 | Limit how many samples an MP4 file can announce | A damaged file could fill the memory: 10 million samples took about 950 MB (`readTraf` in `mp4-read.js`). Very unlikely with Twitch's files | tested, with a made-up file | S | |
 | 5 | The copied report must not name other channels | When the browser blocks the GitHub tab, *Report a problem* copies the full report, to paste in a public issue (`diagnostics.js`) | read | S | |
 | 6 | Say so when *Report a problem* fails in the menu | The button only goes back to normal, with no message (`help-tab.js`) | read | S | |
 | 7 | The report must describe the right video | It takes the first video of the page, maybe not the player's (`diagnostics.js`) | read | S | |
-| 17 | Save again once the browser's full storage has room | After "storage full", the open VOD stays stopped and the report still says full, until a reload. *Save again* doesn't restart it either; auto-save does at its next run (`save-parts.js`, `worker-messages.js`) | read | S | |
-| 24 | Ask for every file before calling a part deleted | 480p is never asked once Source is gone (`NOT_AFTER_SOURCE` in `quality-order.js`), and a kind of file refused 10 times is asked for 1 part in 8 only (`refused-kinds.js`). So a part can be called deleted while a file is left. [Details](#24-ask-for-every-file-before-calling-a-part-deleted) | tested on Twitch, with the rules replayed | S | |
+| 17 | Save again once the browser's full storage has room | After "storage full", the open VOD stays stopped and the report still says full, until a reload. *Save again* doesn't restart it either; auto-save does at its next run (`save-parts.js`, `worker-messages.js`) | read | S | 3.4.0 |
+| 24 | Ask for every file before calling a part deleted | 480p is never asked once Source is gone (`NOT_AFTER_SOURCE` in `quality-order.js`), and a kind of file refused 10 times is asked for 1 part in 8 only (`refused-kinds.js`). So a part can be called deleted while a file is left. [Details](#24-ask-for-every-file-before-calling-a-part-deleted) | tested on Twitch, with the rules replayed | S | 3.4.0 |
+
+**Waiting for an answer:** the black screen of
+[issue 27](https://github.com/noahbds/Twitch-VOD-Unmuter/issues/27). 3.3.1 fixed
+a possible cause; the reporter hasn't confirmed it.
 
 ### 24. Ask for every file before calling a part deleted
 
@@ -64,10 +68,6 @@ parts found nowhere else.
 
 **To check.** How many requests it adds on a big VOD where everything is gone, and
 that *Small files* still never downloads the big ones.
-
-**Waiting for an answer:** the black screen of
-[issue 27](https://github.com/noahbds/Twitch-VOD-Unmuter/issues/27). 3.3.1 fixed
-a possible cause; the reporter hasn't confirmed it.
 
 ## Improvements
 
