@@ -217,7 +217,7 @@ with the kind of each recording asked to Twitch. The computer is taken as always
 - **A channel can have both kinds:** 8 of the 60 did. So each stream is looked at when it is
   first followed: its list of parts is read, and an `.mp4` one is left at once.
 - Before, sound that lasted on a channel's `.mp4` recordings kept its `.ts` ones from
-  being saved. Some of those lost sound (Ponce, Domingo).
+  being saved: Ponce lost 33 parts on one of those.
 - Auto-save notes the kind of each VOD it checks (`mp4`), for the menu and its estimates.
 - **Limits:** one user's channels, 20 days. Some of the losses were on streams only
   checked days later, where a prompt auto-save might have been enough. Hence the third column.
