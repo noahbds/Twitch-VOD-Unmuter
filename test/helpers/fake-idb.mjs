@@ -86,11 +86,13 @@ export function createFakeIndexedDB({ quotaBytes = Infinity } = {}) {
     let pending = 0,
       done = false;
     const tx = { error: null };
+    const undos = [];
     const finishLater = () =>
       setImmediate(() => {
         if (done || pending) return;
         done = true;
         if (tx.error) {
+          for (const undo of undos.reverse()) undo(); // like the real thing: all or nothing
           if (tx.onerror) tx.onerror();
         } else if (tx.oncomplete) tx.oncomplete();
       });
@@ -136,6 +138,9 @@ export function createFakeIndexedDB({ quotaBytes = Infinity } = {}) {
               e.name = 'QuotaExceededError';
               throw e;
             }
+            const had = store.rows.has(k),
+              old = store.rows.get(k);
+            undos.push(() => (had ? store.rows.set(k, old) : store.rows.delete(k)));
             store.rows.set(k, structuredClone(value));
             return k;
           }),

@@ -44,7 +44,29 @@ async function playlist(vodId) {
 
 const endedHours = (v) => (Date.now() - new Date(v.createdAt) - v.lengthSeconds * 1000) / 36e5;
 
-// recent: ended < 10 h ago, ≥ 30 muted (originals still on Twitch)
+/** Does Twitch still have the sound of most of this VOD's muted parts? (6 of them asked.) */
+async function stillThere(p) {
+  const nums = [...p.text.matchAll(/^(\d+)-muted\.(ts|mp4)/gm)].map((m) => [m[1], m[2]]);
+  const base = p.media.split('?')[0].replace(/[^/]+\/[^/]+$/, '');
+  const dir = p.media.split('?')[0].split('/').slice(-2)[0];
+  const some = Array.from({ length: 6 }, (_, i) => nums[Math.floor(((i + 0.5) * nums.length) / 6)]);
+  const has = (url) =>
+    fetch(url, { method: 'HEAD' })
+      .then((r) => r.ok)
+      .catch(() => false);
+  const found = await Promise.all(
+    some.map(async ([n, ext]) =>
+      (
+        await Promise.all(
+          [`${dir}/${n}.${ext}`, `audio_only/${n}.ts`, `audio_only/${n}-unmuted.ts`].map((f) => has(base + f)),
+        )
+      ).some(Boolean),
+    ),
+  );
+  return found.filter(Boolean).length >= 4;
+}
+
+// recent: ended < 10 h ago, ≥ 30 muted, the sound still on Twitch
 // old:    ended > 3 days ago, ≥ 100 muted (originals gone)
 // clean:  finished, nothing muted
 async function findVods() {
@@ -71,7 +93,7 @@ async function findVods() {
       if (!want) continue;
       const p = await playlist(v.id);
       if (p.status !== 200) continue;
-      if (!vods.recent && h < 10 && p.muted >= 30)
+      if (!vods.recent && h < 10 && p.muted >= 30 && (await stillThere(p)))
         vods.recent = { id: v.id, channel: login, muted: p.muted, endedHours: +h.toFixed(1) };
       else if (!fallbackRecent && h < 14 && p.muted >= 8)
         fallbackRecent = { id: v.id, channel: login, muted: p.muted, endedHours: +h.toFixed(1) };
@@ -79,6 +101,28 @@ async function findVods() {
         vods.old = { id: v.id, channel: login, muted: p.muted, endedHours: +h.toFixed(1) };
       else if (!vods.clean && p.muted === 0)
         vods.clean = { id: v.id, channel: login, muted: 0, endedHours: +h.toFixed(1) };
+    }
+  }
+  // None of these channels: any that is live now and has streamed today.
+  for (const cursor of vods.recent ? [] : [null, 1, 2, 3]) {
+    if (vods.recent) break;
+    findVods.after = cursor ? findVods.after : null;
+    const page = (
+      await gql(
+        'query($a: Cursor) { streams(first: 30, after: $a) { edges { cursor node { broadcaster { login videos(first: 3, type: ARCHIVE) { edges { node { id createdAt lengthSeconds status } } } } } } } }',
+        { a: findVods.after },
+      )
+    ).data.streams.edges;
+    if (!page.length) break;
+    findVods.after = page[page.length - 1].cursor;
+    const list = page.flatMap(({ node }) =>
+      node.broadcaster.videos.edges.map((e) => ({ v: e.node, login: node.broadcaster.login })),
+    );
+    for (const { v, login } of list) {
+      if (vods.recent || v.status !== 'RECORDED' || endedHours(v) > 14) continue;
+      const p = await playlist(v.id);
+      if (p.status === 200 && p.muted >= 30 && (await stillThere(p)))
+        vods.recent = { id: v.id, channel: login, muted: p.muted, endedHours: +endedHours(v).toFixed(1) };
     }
   }
   if (!vods.recent && fallbackRecent) vods.recent = fallbackRecent;

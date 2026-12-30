@@ -139,10 +139,10 @@ test('saveDirs: audio_only, then 480p and up from the smallest, then the low qua
   const source = makeJob('chunked');
   assert.deepEqual(
     probe.donorDirs(source),
-    ['audio_only', '720p60', '1080p60', '360p30'],
-    'after Source, 480p never has the part',
+    ['audio_only', '720p60', '1080p60', '480p30', '360p30'],
+    'after Source, 480p nearly never has the part: after the bigger ones',
   );
-  assert.deepEqual(probe.checkedDirs(source), ['chunked', '1080p60', '720p60', '360p30', 'audio_only']);
+  assert.deepEqual(probe.checkedDirs(source), ['chunked', '1080p60', '720p60', '480p30', '360p30', 'audio_only']);
   assert.ok(probe.saveDirs(source).includes('480p30'), 'but saving still downloads it: small, with the same sound');
   assert.ok(probe.saveDirs(makeJob('160p30')).includes('160p30'), 'watched in 160p: its own files still count');
   state.renditions.delete(VOD);
@@ -195,16 +195,16 @@ test('saveOrder: smaller qualities worth a try, then the file the check found, t
   assert.equal(own.length, all.length, 'never twice');
   // Found as an original: the smaller qualities' originals.
   assert.deepEqual(ids(probe.saveOrder({ job, source: '.ts' }, dirs)).slice(0, 4), [
-    'audio_only/-unmuted.ts (smaller)',
     'audio_only/.ts (smaller)',
+    'audio_only/-unmuted.ts (smaller)',
     '720p60/.ts (smaller)',
     'chunked/.ts',
   ]);
   // Found in 720p60: only audio_only is smaller.
   const other = probe.saveOrder({ job, source: '720p60/.ts' }, dirs);
   assert.deepEqual(ids(other).slice(0, 3), [
-    'audio_only/-unmuted.ts (smaller)',
     'audio_only/.ts (smaller)',
+    'audio_only/-unmuted.ts (smaller)',
     '720p60/.ts',
   ]);
   assert.equal(other.length, all.length);
@@ -358,11 +358,11 @@ test('resolveSegment: a saved copy is enough (no request), else same quality fir
       a.urls['-unmuted.ts'],
       c.urls['.ts'],
       c.urls['-unmuted.ts'],
-      VOD + 'audio_only/3-unmuted.ts',
       VOD + 'audio_only/3.ts',
+      VOD + 'audio_only/3-unmuted.ts',
       VOD + '720p60/3.ts',
     ],
-    'saved part not asked; audio_only (its "-unmuted" backup first) before 720p60, stops at the first found',
+    'saved part not asked; audio_only (its original first) before 720p60, stops at the first found',
   );
 
   // Answers are remembered; "not found" also goes to the deleted-files cache.
@@ -372,6 +372,50 @@ test('resolveSegment: a saved copy is enough (no request), else same quality fir
   assert.equal(requests.length, 0);
   assert.equal(state.known.get(c.urls['.ts']), false);
   rs.jobs.length = 0;
+});
+
+test('before a part is called deleted, every file passed over is asked for once, 480p included', async () => {
+  const base = VOD.replace('abc123', 'everyfile');
+  const job = makeJob('chunked', { vodKey: 'everyfile', vodBase: base, base: base + 'chunked/' });
+  rs.jobs.push(job);
+  state.renditions.set(base, ['chunked', '720p60', '480p30', '360p30', '160p30', 'audio_only']);
+  const segs = Array.from({ length: 40 }, (_, i) => seg(job, i + 1));
+  answers.set(base + '480p30/20.ts', 200);
+  answers.set(base + '360p30/30.ts', 200);
+  answers.set(base + 'audio_only/35.ts', 200);
+  requests.length = 0;
+  for (const s of segs) await probe.resolveSegment(s);
+  const found = segs.filter((s) => s.source).map((s) => [s.num, s.source]);
+  assert.deepEqual(found, [
+    [20, '480p30/.ts'],
+    [30, '360p30/.ts'],
+    [35, 'audio_only/.ts'],
+  ]);
+  assert.equal(new Set(requests).size, requests.length, 'nothing asked twice');
+  const of = (n) => requests.filter((u) => new RegExp(`/${n}(-unmuted)?\\.ts$`).test(u)).length;
+  assert.equal(of(15), 7, 'a part gone everywhere: its 2 own files, audio_only x2, 720p, 480p, 360p');
+  requests.length = 0;
+  await probe.resolveSegment(segs[14]);
+  assert.equal(requests.length, 0, 'and they are remembered');
+  rs.jobs.length = 0;
+  state.renditions.delete(base);
+});
+
+test('a part with a file that did not answer is retried later, not asked in full now', async () => {
+  const base = VOD.replace('abc123', 'noanswer');
+  const job = makeJob('chunked', { vodKey: 'noanswer', vodBase: base, base: base + 'chunked/' });
+  state.renditions.set(base, ['chunked', '720p60', 'audio_only']);
+  answers.set(base + '720p60/1.ts', 503);
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => realSetTimeout(fn, 0);
+  try {
+    const s = seg(job, 1);
+    await probe.resolveSegment(s);
+    assert.deepEqual([s.source, s.unknown], [null, true]);
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    state.renditions.delete(base);
+  }
 });
 
 test('a server error is "unknown", never remembered as deleted', async () => {
@@ -619,7 +663,7 @@ test('each checked part is logged with its place, verdict and every file asked',
   assert.equal(line.level, 'debug');
   assert.match(
     line.text,
-    /^chan_name 2023-11-14 · Source: part 300 \(50:00–50:10\): restored: sound from the 720p60 original file, spliced into the Source video · asked: Source original file: deleted \(remembered\), Source "-unmuted" backup: deleted \(404\), audio_only "-unmuted" backup: deleted \(404\), audio_only original file: deleted \(404\), 720p60 original file: found \(200\) · took \d+ ms$/,
+    /^chan_name 2023-11-14 · Source: part 300 \(50:00–50:10\): restored: sound from the 720p60 original file, spliced into the Source video · asked: Source original file: deleted \(remembered\), Source "-unmuted" backup: deleted \(404\), audio_only original file: deleted \(404\), audio_only "-unmuted" backup: deleted \(404\), 720p60 original file: found \(200\) · took \d+ ms$/,
   );
 
   const g = seg(job, 301, { source: null });

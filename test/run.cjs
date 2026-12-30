@@ -3,6 +3,7 @@
 //   node run.cjs --quick          the short ones (≈ 4 min)
 //   node run.cjs basic two-tabs   only these
 //   node run.cjs --no-firefox / --firefox-only
+//   node run.cjs --no-build       with dist/ as it is (several runs at the same time)
 // Every test also fails on any warning or error the extension writes to the
 // console (page or player worker) that the test doesn't expect.
 const fs = require('fs');
@@ -17,8 +18,10 @@ const only = args.filter((a) => !a.startsWith('--'));
 const SUITE_TIMEOUT = 6 * 60 * 1000;
 
 async function main() {
-  console.log('Building…');
-  execFileSync('node', [path.join(B.ROOT, 'tools', 'build.mjs')], { stdio: 'ignore' });
+  if (!flags.has('--no-build')) {
+    console.log('Building…');
+    execFileSync('node', [path.join(B.ROOT, 'tools', 'build.mjs')], { stdio: 'ignore' });
+  }
   console.log('Finding VODs on Twitch…');
   const vods = await findVods();
   for (const [k, v] of Object.entries(vods))

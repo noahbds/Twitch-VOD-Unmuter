@@ -53,10 +53,11 @@ test('releasing unused saveOrder reservations keeps fallback qualities eligible'
   assert.equal(smallerOdds.get(vodBase).get('720p60/.ts').started, 0, 'no leaked started count');
 });
 
-test('donorSources probes audio_only/-unmuted.ts before audio_only/.ts', () => {
+test("audio_only's backup is asked first on .mp4 VODs, its original on the others", () => {
   const job = { vodBase: 'https://cdn.example/vod_donor/', dir: 'chunked' };
-  const sources = donorSources({ job }, ['audio_only', '720p60', '360p30']);
-  assert.deepEqual(sources, ['audio_only/-unmuted.ts', 'audio_only/.ts', '720p60/.ts', '360p30/.ts']);
+  const sources = (j) => donorSources({ job: j }, ['audio_only', '720p60', '360p30']);
+  assert.deepEqual(sources(job), ['audio_only/.ts', 'audio_only/-unmuted.ts', '720p60/.ts', '360p30/.ts']);
+  assert.deepEqual(sources({ ...job, mp4: true }).slice(0, 2), ['audio_only/-unmuted.ts', 'audio_only/.ts']);
 });
 
 test('backup import rejects truncated/oversized headers and out-of-bounds binary ranges before writing', async () => {

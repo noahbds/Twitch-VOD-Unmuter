@@ -123,6 +123,41 @@ test('parts already small enough are left alone without reading them', async () 
   assert.equal((await reads(() => compressVod('va', 64, 1))).reads, 0, 'and that is remembered');
 });
 
+test('a part deleted while it is being compressed does not come back', async () => {
+  await fill('vdel', [1, 2, 3, 4]);
+  await fill('vgone', [1, 2]);
+  const real = globalThis.scope.AudioDecoder.prototype.flush;
+  let decoded = 0;
+  // Deleted between the read of the part and the write of its smaller copy.
+  globalThis.scope.AudioDecoder.prototype.flush = async function () {
+    if (++decoded === 2) await db.deleteSavedSegments('vdel', [2, 3]);
+    if (decoded === 5) await db.deleteSavedVods(['vgone']);
+  };
+  try {
+    const r = await compressVod('vdel', 96, 1);
+    assert.deepEqual([...(await db.loadSavedNums('vdel'))].sort(), [1, 4]);
+    assert.equal(r.changed, 2, 'only the parts still there count');
+    decoded = 4;
+    await compressVod('vgone', 96, 1);
+    assert.equal((await db.loadSavedNums('vgone')).size, 0);
+    assert.ok(!(await db.listSaved(true)).some((v) => v.vod === 'vgone'), 'nor does the VOD');
+  } finally {
+    globalThis.scope.AudioDecoder.prototype.flush = real;
+  }
+});
+
+test('the same save asked twice (sent again after a crash) counts once and deletes nothing to make room', async () => {
+  await fill('vother', [1]);
+  const rec = lossless();
+  const first = await db.saveRecord('vtwice', 1, rec, 0);
+  assert.equal(first.record.segments, 1);
+  const total = (await db.listSaved()).reduce((n, v) => n + v.bytes, 0);
+  const again = await db.saveRecord('vtwice', 1, rec, (total + 100) / 1e6);
+  assert.deepEqual([again.record.segments, again.record.bytes], [1, first.record.bytes]);
+  assert.deepEqual(again.deleted, []);
+  assert.equal((await db.loadSavedNums('vother')).size, 1);
+});
+
 test("a part that doesn't get smaller is encoded once per bitrate, not at each run", async () => {
   await fill('vb', [1, 2], 50);
   const first = await reads(() => compressVod('vb', 96, 1));
