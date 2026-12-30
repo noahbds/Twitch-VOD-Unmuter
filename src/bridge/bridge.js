@@ -238,16 +238,25 @@ let autoBusy = false;
 let compressing = 0;
 /** A stream is being caught up with in this tab (background/live-save.js). */
 let liveBusy = false;
-/** How long a catch-up may take: the first one of a long stream has hours to download. */
-const LIVE_MS = 60 * 60 * 1000;
+/** How long a task may take: a catch-up is 20 minutes of stream at most (LIVE_PARTS_AT_ONCE). */
+const LIVE_MS = 15 * 60 * 1000;
 
-/** Does a LIVE task in the page, then reports its result. */
+/**
+ * Does a LIVE task in the page, then reports its result. Parts it moved to the
+ * saves are made smaller after that: another stream may be ending meanwhile.
+ */
 async function runLive(task) {
+  postToPage(window, { work: { type: 'live' } });
   const result = await askPage({ action: ACTION_LIVE, live: task }, LIVE_MS);
   liveBusy = false;
   api.runtime
     .sendMessage({ vu: VU_LIVE_DONE, result: Object.assign({ vodId: task.vodId, act: task.act }, result) })
     .catch(() => {});
+  if (!result || !result.moved || autoBusy) return;
+  compressing++;
+  await askPage({ action: ACTION_AUTOCOMPRESS }, 30 * 60 * 1000);
+  compressing--;
+  if (!autoBusy && !compressing) postToPage(window, { work: { type: 'finished' } });
 }
 
 /** How long the page gets to answer a STORAGE request. */

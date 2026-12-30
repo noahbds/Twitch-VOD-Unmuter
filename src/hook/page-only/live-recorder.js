@@ -4,6 +4,7 @@
 // what was kept and what Twitch still has. Hours later, the rest is deleted.
 // The background asks (background/live-save.js); store-worker/live-db.js stores.
 import { scope } from '../../common/global-scope.js';
+import { LIVE_PARTS_AT_ONCE } from '../../common/live-choice.js';
 import { inParallel, sleep } from '../../common/timing.js';
 import { isMiss } from '../../common/twitch-files.js';
 import { inflate } from '../../media/deflate.js';
@@ -15,7 +16,7 @@ import { packAdts, packLossless } from '../recovery/part-packing.js';
 import { backOff, isBusy, saveLimited, setGentle } from '../recovery/request-limits.js';
 import { post, settings } from '../base/hook-state.js';
 import { onSavedChanged } from '../player/worker-messages.js';
-import { compressPending, markVodToCompress } from '../recovery/compress-requests.js';
+import { markVodToCompress } from '../recovery/compress-requests.js';
 import { loadRecord } from '../saved-audio/saved-parts.js';
 import { callStore } from '../saved-audio/store-client.js';
 import { openVod } from './auto-save-runner.js';
@@ -186,7 +187,9 @@ function foldersOf(url) {
 }
 
 /**
- * Downloads and stores the parts not stored yet, oldest first.
+ * Downloads and stores the parts not stored yet, oldest first: at most
+ * LIVE_PARTS_AT_ONCE of them, the `rest` being asked for right after (`task.
+ * after`: the `last` part tried).
  * - A part Twitch no longer has under either name is `gone`; one it gave no
  *   answer for is `failed`: both are asked for again at the next catch-up.
  * - The other saves share the queue of downloads: only a few of ours wait in
@@ -201,12 +204,15 @@ async function catchUp(task, out) {
   const list = await audioList(task.vodId, stored.list);
   steps.list = Date.now() - t0;
   if (list.left) return Object.assign(out, { left: list.left });
+  if (task.why === 'end') await callStore('liveOver', [task.vodId]);
   const { base, vod } = foldersOf(list.url);
   const { parts, init: initName, ended } = readParts(list.text, task.ranges);
   const init = initName ? await download(new URL(initName, base).href) : null;
   if (initName && !init) throw new Error("the recording's MP4 header is gone");
   const have = new Set([...stored.nums, ...stored.moved]);
-  const todo = parts.filter((p) => !have.has(p.num));
+  const absent = parts.filter((p) => !have.has(p.num));
+  const next = absent.filter((p) => p.num > (task.after ?? -1));
+  const todo = next.slice(0, LIVE_PARTS_AT_ONCE);
   const about = {
     vod,
     vodId: String(task.vodId),
@@ -215,11 +221,14 @@ async function catchUp(task, out) {
     streamedAt: task.streamedAt || null,
     list: list.url,
   };
+  if (task.why !== 'end') about.over = null;
   Object.assign(out, {
     vod,
     container: initName ? 'mp4' : 'ts',
     there: parts.length,
-    had: parts.length - todo.length,
+    had: parts.length - absent.length,
+    rest: next.length - todo.length,
+    last: todo.length ? todo[todo.length - 1].num : null,
     length: Math.round(parts.reduce((n, p) => n + p.sec, 0)),
     ended,
     added: 0,
@@ -293,14 +302,15 @@ async function catchUp(task, out) {
     ready.push([p.num, rec]);
     if (ready.length >= STORE_AT_ONCE) await write();
   };
-  going.todo = todo.length;
+  Object.assign(going, { done: out.had, todo: parts.length });
   await inParallel(todo, saveLimited.limit(), (p) =>
     saveLimited(() => one(p)).finally(() => {
       if (going) going.done++;
     }),
   );
   await write();
-  if (task.why === 'end') {
+  if (out.failed.length >= todo.length) out.rest = 0;
+  if (task.why === 'end' && !out.rest) {
     await callStore('liveOver', [task.vodId]);
     const kept = parts.filter((p) => !p.muted && !out.gone.includes(p.num) && !out.failed.includes(p.num));
     out.samples = await compareSounds(vod, base, init, spread(kept, SAMPLES));
@@ -338,7 +348,7 @@ async function sortMuted(task, muted, out) {
     if (!r) throw new Error('the storage did not answer');
     nums = null;
     out.moved += r.moved;
-    Object.assign(going, { done: out.moved, todo: out.moved + r.left });
+    if (going) Object.assign(going, { done: out.moved, todo: out.moved + r.left });
   } while (r.moved && r.left);
   Object.assign(out, { unmoved: r.left, limitReached: r.limitReached || undefined, full: r.full || undefined });
   if (!out.moved) return;
@@ -408,7 +418,6 @@ async function compare(task, out) {
     askedMs,
     samples: initName && !init ? [] : await compareSounds(vod, base, init, spread(backed, SAMPLES)),
   });
-  if (out.moved) await compressPending();
 }
 
 /** Twitch answered, and won't give this VOD: deleted, or for subscribers only. */
@@ -462,7 +471,6 @@ async function clean(task, out) {
   const r = await callStore('liveClean', [task.vodId]);
   if (!r) throw new Error('the storage did not answer');
   Object.assign(out, { cleaned: r.parts, freed: r.bytes, unmoved: r.left });
-  if (out.moved) await compressPending();
   return out;
 }
 
@@ -483,16 +491,29 @@ export async function answerLive({ act, vodIds }) {
   }
 }
 
+let awake = false;
+/**
+ * In our own tab: a lock held for good, and asked for a second time. Chrome
+ * freezes pages nobody looks at, except those holding a lock others wait for.
+ */
+function stayAwake() {
+  const locks = scope.navigator && scope.navigator.locks;
+  if (awake || !locks) return;
+  awake = true;
+  for (let i = 0; i < 2; i++) locks.request('vod-unmuter-live', () => new Promise(() => {})).catch(() => {});
+}
+
 /**
  * Does a task of the background: { act: 'catchUp' | 'compare' | 'clean', vodId,
- * channel, title, streamedAt, why, ranges, leave, sure }. Always answers; `error` says what stopped
- * it, `space` what the waiting sound takes afterwards. Lists of parts are sent
+ * channel, title, streamedAt, why, after, ranges, leave, sure }. Always answers;
+ * `error` says what stopped it, `space` what the waiting sound takes afterwards. Lists of parts are sent
  * as stretches: after a network cut they can be thousands.
  */
 export async function runLiveTask(task) {
   const out = { act: task.act, vodId: String(task.vodId), startedAt: Date.now() };
   const gentle = scope.location.pathname !== '/robots.txt';
   setGentle(gentle);
+  if (!gentle) stayAwake();
   going = { vodId: out.vodId, act: task.act, done: 0, todo: 0 };
   try {
     await { catchUp, compare, clean }[task.act](task, out);

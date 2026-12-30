@@ -328,7 +328,7 @@ prototype is judged.
 - The sorting: parts moved to the real saves, parts missing and why, parts deleted.
 - The result: **parts saved that would have been lost**, by asking Twitch which files
   are still there, at the muting and again 10 minutes later. Once isn't enough: see
-  *The prototype*.
+  *What is built*.
 
 **Totals and graphs**
 
@@ -358,7 +358,7 @@ prototype is judged.
 recorded, in the background, the page and the storage worker), `src/dev/analysis/live.js`
 (the numbers) and `src/dev/analysis/findings/` (the problems).
 
-#### The prototype (steps 1 and 3)
+#### What is built (steps 1 to 5)
 
 Measured on 2026-12-30 with the extension itself, on real streams, without an account.
 Eight `.ts` streams of channels muted before were followed at once in Chrome, with a
@@ -392,9 +392,18 @@ The three ends (the end was seen by the API, 40 to 68 seconds after it):
 
 What it does otherwise than written above:
 
-- **One stream at a time** (`LIVE_AT_ONCE`), the one that loses the most.
-- **The end is seen by auto-save's look at the API,** every 2 minutes: Twitch's
-  message is step 2.
+- **A catch-up is 20 minutes of stream at most** (120 parts, about 2 seconds). A long
+  stream begun late is caught up with piece by piece, in turn with the others, and a
+  stream that ends goes before the next piece.
+- **The end:** Twitch's message, on one WebSocket for all the streams followed, without
+  an account; the API is asked every 30 seconds meanwhile. If the API still says live 90
+  seconds after the message, the stream was only cut, and is followed again.
+- **Space getting short** (the last fifth of the 4 GB): in automatic, fewer and fewer
+  streams are followed, and those that lose the least are left, one after the other. What
+  they stored stays, and is sorted. Ticked channels are never left for that. No space at
+  all isn't a failure: it is tried again, as streams that end make room.
+- **Our own tab stays open** while a stream is followed, instead of opening every 10
+  minutes. It says so. It isn't unloaded (`autoDiscardable`), and holds a Web Lock.
 - **The 4 GB count only sound from before a stream's end.** What waits after the end is
   deleted within hours, so it doesn't stop a stream being saved. When 4 GB are reached, it
   stops.
@@ -406,10 +415,11 @@ What it does otherwise than written above:
 - **A VOD deleted on Twitch:** its waiting sound goes after 3 refusals, an hour apart.
 - A recording can also be deleted by hand in the menu's *Live* tab; a stream still live is
   then no longer followed.
-- **A tab of its own in the dev version's menu,** *Live*: the switch with its warning, what is
+- **A tab of its own in the menu,** *Live* (not ticks in the auto-save list), in the dev
+  version only until it is released: the switch with its warning, what is
   happening now (with how far a download is, or why none can start), what is stored and the
   room left, each recording with what Twitch muted and whether that sound is stored, its
-  history, and why each channel is saved live or not. In English only until step 5.
+  history, and why each channel is saved live or not.
 
 How sorting works (built on 2026-12-30):
 
@@ -435,15 +445,17 @@ connection, Firefox over a whole stream.
 Each step can be tested alone. After 3.4.0: ideas 1, 2 and 17 make storing safer
 first.
 
-1. **Built on 2026-12-30** (on a branch of `dev-debugging`; see *The prototype*). Dev
+1. **Built on 2026-12-30** (on a branch of `dev-debugging`; see *What is built*). Dev
    version only: catch-ups and the separate database, for one channel, **with the
    Dev page's tab**. Compare with Twitch's files after the end.
-2. The end of the stream: Twitch's message, the API as a fallback, and the last
+2. **Built on 2026-12-30.** The end of the stream: Twitch's message, the API as a fallback, and the last
    catch-up. Measure how often it comes before the deletion.
 3. **Built on 2026-12-30.** Sorting, cleaning up, and the choice of the channels.
-4. The limit, full storage, sleep, crashes, two tabs.
-5. The switch, its two modes and its warning, the menu, the texts in every language, the
-   privacy page and the store texts.
+4. **Built on 2026-12-30.** The limit, full storage, sleep, crashes, several streams.
+5. **Built on 2026-12-30.** The switch, its two modes and its warning, the menu, the texts in every language, the
+   privacy page and the store texts. To do when it is released: take away the dev version's
+   gate (`isDevMode` in `live-save.js`, `startInDev` in `menu/live-tab.js`), a part in the
+   README, a store image.
 6. A week of real use on the channels that lose the most, then decide.
 
 #### Still to find out
@@ -457,9 +469,6 @@ first.
 - Long streams muted while still live: a user of TwitchDownloader
   [says it happens](https://github.com/lay295/TwitchDownloader/issues/1309). Not seen
   on 167 recordings; the regular catch-ups would cover most of it.
-- A tab in the background: with no Twitch tab open, a work tab would open every 10
-  minutes. Keeping it open during the stream, or catching up less often, may bother
-  less.
 - Memory and speed in Firefox with several streams at once.
 - The sound of `.mp4` recordings, not compared yet between qualities.
 - How the stores see it: whole streams are downloaded, even if most is deleted

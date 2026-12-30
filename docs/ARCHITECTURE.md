@@ -348,11 +348,15 @@ src/pages/dev/         the Dev page: dev.html, dev.js
   tabs/                one file per tab (*-tab.js)
 ```
 
-**Live saving** (a prototype, only in a dev install; `docs/IDEAS.md`, 21) saves the
+**Live saving** (only in a dev install; `docs/IDEAS.md`, 21) saves the
 sound of a stream before Twitch mutes it. The background chooses the stream and
 says when (`background/live-save.js`, `common/live-choice.js`), a Twitch tab
 downloads (`hook/page-only/live-recorder.js`), and the storage worker keeps it in
-a database of its own, `vod-unmuter-live` (`store-worker/live-db.js`). Once Twitch has
+a database of its own, `vod-unmuter-live` (`store-worker/live-db.js`), 20 minutes of
+stream at a time, so that a stream that ends never waits long. The end comes from
+Twitch's own message (`background/stream-end-signal.js`, one WebSocket for all), or
+from the API's look every 30 seconds (`stream-end-watch.js`). Our own tab, if it is the
+one used, stays open until the streams end (`work-tab.js`). Once Twitch has
 muted the VOD, its muted parts are moved to the real saves (`liveSort`), and the rest
 is deleted 3 hours after the stream (`liveClean`). It is
 turned on in the menu (its *Live* tab: `menu/live-tab.js`, `menu/live/`). What it did is recorded

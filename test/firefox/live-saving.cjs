@@ -2,6 +2,7 @@
 // live now:  node firefox/live-saving.cjs
 // Turned on through the settings (the menu is tested in Chrome), then: the
 // first catch-up, the last one (it is told the stream is over), the Dev tab.
+// VU_IDLE=<seconds>: left alone that long, is it still connected to Twitch?
 const path = require('path');
 const fs = require('fs');
 const { Builder } = require('selenium-webdriver');
@@ -90,6 +91,18 @@ async function run() {
         ? `first catch-up: ${first.added} of ${first.there} parts, ${(first.bytes / 1e6).toFixed(0)} MB in ${(first.ms / 1000).toFixed(1)} s, for ${(first.length / 3600).toFixed(2)} h; steps ${JSON.stringify(first.steps)} ${first.error || ''}`
         : `no catch-up: ${JSON.stringify(await events('skip'))}`,
     );
+    const whole = await until(async () => {
+      const s = (await local('liveState')).streams[live.vodId];
+      return s.restAfter == null && s;
+    }, 90);
+    ok(whole && whole.stored === whole.there, `all of it: ${whole && whole.stored} of ${whole && whole.there} parts`);
+    const was = (await local('liveState')).signal;
+    ok(was.open, `connected for Twitch's message of the end: ${JSON.stringify(was)}`);
+    if (process.env.VU_IDLE) {
+      await sleep(Number(process.env.VU_IDLE) * 1000);
+      const is = (await local('liveState')).signal;
+      ok(is.open && is.since === was.since, `still the same connection later: ${JSON.stringify(is)}`);
+    }
     const state = await local('liveState');
     Object.assign(state.streams[live.vodId], { live: false, endedAt: Date.now(), endSeenAt: Date.now() });
     await call('storage.local.set', [{ liveState: state }]);
@@ -118,10 +131,7 @@ async function run() {
     await driver.executeScript("location.href = '/pages/menu/menu.html?tab=live'");
     await sleep(3000);
     const menu = await driver.executeScript('return document.querySelector("#panel-live").innerText');
-    ok(
-      /of sound left · [\d.]+ [MG]B/.test(menu) && !/undefined|NaN/.test(menu),
-      "the menu's Live tab lists the recording",
-    );
+    ok(/of sound · [\d.]+ [MG]B/.test(menu) && !/undefined|NaN/.test(menu), "the menu's Live tab lists the recording");
   } finally {
     await driver.quit();
   }

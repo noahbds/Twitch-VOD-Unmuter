@@ -4,18 +4,29 @@
 // downloads and stores (hook/page-only/live-recorder.js). Once Twitch has muted
 // the VOD, the muted parts go to the real saves; the rest is deleted
 // LIVE_WAIT_HOURS after the stream.
-import { chooseLive, LIVE_AT_ONCE, LIVE_EVERY_MINUTES, LIVE_WAIT_HOURS } from '../common/live-choice.js';
+import {
+  chooseLive,
+  followedLive,
+  LIVE_AT_ONCE,
+  LIVE_EVERY_MINUTES,
+  LIVE_WAIT_HOURS,
+  placesFor,
+} from '../common/live-choice.js';
 import { ACTION_LIVE, VU_LIVE, VU_STORAGE } from '../common/messages.js';
 import { autoSaveOn, DEFAULTS } from '../common/settings-defaults.js';
+import { GQL_MAX_FIELDS, gqlJson } from '../common/twitch-names.js';
 import { api, isDevMode, log, session, updateState } from './background-state.js';
 import { autoList, getFollowed } from './followed-channels.js';
+import { endListeners, signal, waitForEnds } from './stream-end-signal.js';
 import { watchListeners } from './stream-end-watch.js';
 import { closeOwnTabIfIdle, menuUsedOwnTab, pickTab, ping, sendTo, sendToTab } from './work-tab.js';
 
 // storage.local liveState: { mode, tickAt, choices (live-choice.js), space,
-// waiting ({ at, why }: a download is due but no tab can do it),
-// streams: { vodId: { vodId, channel, title, streamedAt, followedAt, live,
-// endedAt, endSeenAt, mutedSec, ranges, mutedSeenAt, lastAt (the last
+// waiting ({ at, why }: a download is due but no tab can do it), signal
+// (stream-end-signal.js),
+// streams: { vodId: { vodId, channel, channelId (Twitch's number), title, streamedAt, followedAt, live,
+// endedAt, messageAt (Twitch's message of the end), endSeenAt (by its API),
+// restAfter (its last catch-up left parts, after this one) and restWhy, mutedSec, ranges, mutedSeenAt, lastAt (the last
 // catch-up), there, stored, container, fails, final (the last catch-up is
 // done), endTries, comparedSec, compareAgainAt, stopped (why), stoppedAt,
 // lookAt (the last look at Twitch's API), moved (muted parts now in the real
@@ -57,14 +68,16 @@ const AWAKE_MS = 5 * 6e4;
 /** A catch-up is due a little early, so that the look just before isn't missed. */
 const EARLY_MS = 30e3;
 /** Tries for the last catch-up (or for a comparison), the wait between them, and catch-ups that failed in a row before a stream is left. */
-const END_TRIES = 3;
-const END_AGAIN_MS = 6e4;
+const END_TRIES = 4;
+const END_AGAIN_MS = 25e3;
 const MAX_FAILS = 6;
 /** Twitch can delete the files a minute after the muting: compared again this much later. */
 const COMPARE_AGAIN_MS = 10 * 6e4;
 /** Between two tries at deleting what is left of a stream, and how many refusals of Twitch end the wait for its answer. */
 const CLEAN_AGAIN_MS = 60 * 6e4;
 const MAX_REFUSALS = 3;
+/** Still live for Twitch's API this long after its message of the end: the stream was only cut for a moment. */
+const RESUMED_MS = 90e3;
 /** Streams whose record is kept once they are over. */
 const STREAMS_KEPT = 40;
 
@@ -100,9 +113,18 @@ function noteLook(e) {
     const s = state.streams[e.vodId];
     if (!s) return false;
     s.lookAt = e.at;
-    if (s.live && !e.live) {
+    if (!e.live && !s.endSeenAt) {
+      emit('ended', s, {
+        endedAt: e.endedAt,
+        before: e.before && e.before.at,
+        messageAt: s.messageAt || null,
+        connected: signal.open,
+      });
+      if (s.live) s.restAfter = null;
       Object.assign(s, { live: false, endedAt: e.endedAt, endSeenAt: e.at });
-      emit('ended', s, { endedAt: e.endedAt, before: e.before && e.before.at });
+    } else if (e.live && !s.live && s.messageAt && e.at - s.messageAt > RESUMED_MS) {
+      Object.assign(s, { live: true, messageAt: null, endedAt: null, final: undefined, endTries: 0 });
+      emit('resumed', s);
     }
     if (e.mutedSec > (s.mutedSec || 0)) {
       const first = !s.mutedSec;
@@ -116,6 +138,51 @@ function noteLook(e) {
     .catch(() => {});
 }
 watchListeners.push(noteLook);
+
+/**
+ * Twitch's message that a channel's stream is over: its last minutes are
+ * downloaded at once. The API says the same later (noteLook).
+ */
+function noteEnd(channelId, at) {
+  updateLive((state) => {
+    const s = Object.values(state.streams).find((x) => x.channelId === channelId && x.live && !x.stopped);
+    if (!s) return false;
+    Object.assign(s, { live: false, messageAt: at, endedAt: at, restAfter: null });
+    emit('message', s);
+    return true;
+  })
+    .then((now) => now && liveTick())
+    .catch(() => {});
+}
+endListeners.push(noteEnd);
+
+/** Twitch's numbers of the channels followed, which its messages go by: asked once. */
+async function learnIds(streams) {
+  const logins = [...new Set(streams.filter((s) => !s.channelId).map((s) => s.channel))].slice(0, GQL_MAX_FIELDS);
+  if (!logins.length) return;
+  const fields = logins.map((login, i) => `c${i}: user(login: ${JSON.stringify(login)}) { id }`);
+  const { data } = await gqlJson(`query { ${fields.join(' ')} }`);
+  await updateLive((state) => {
+    for (const s of Object.values(state.streams)) {
+      const user = data && data[`c${logins.indexOf(s.channel)}`];
+      if (user) s.channelId = String(user.id);
+    }
+  });
+}
+/** Waits for the message of the end of every stream followed. */
+async function listen() {
+  const read = async () => {
+    const { liveState } = await api.storage.local.get({ liveState: null });
+    return liveState && followedLive(liveState).map((id) => liveState.streams[id]);
+  };
+  const before = await read();
+  if (!before) return;
+  await learnIds(before).catch((e) => log('info', `live saving: no channel numbers from Twitch: ${e.message}`));
+  waitForEnds((await read()).map((s) => s.channelId).filter(Boolean));
+  await updateLive((state) => {
+    state.signal = Object.assign({}, signal);
+  });
+}
 
 /** Whether sound of a stream still waits in storage. */
 const holds = (s) => s.stored > 0 && !s.cleaned;
@@ -133,8 +200,9 @@ export const cleanAt = (s) =>
  * and the rest deleted.
  */
 export function dueFor(s, now, slept) {
+  const rest = s.restAfter != null;
   if (!s.stopped && !s.live && !s.final)
-    return s.endTries && now - s.lastAt < END_AGAIN_MS ? null : { act: 'catchUp', why: 'end' };
+    return s.endTries && !rest && now - s.lastAt < END_AGAIN_MS ? null : { act: 'catchUp', why: 'end' };
   if (s.final || s.stopped) {
     if (!holds(s)) return null;
     if (!s.live && s.mutedSec > (s.comparedSec || 0)) return { act: 'compare', why: 'muted' };
@@ -142,6 +210,7 @@ export function dueFor(s, now, slept) {
     return now >= cleanAt(s) ? { act: 'clean', why: 'waited' } : null;
   }
   if (!s.lastAt) return { act: 'catchUp', why: 'first' };
+  if (rest) return { act: 'catchUp', why: s.restWhy };
   if (now - s.lastAt < LIVE_EVERY_MINUTES * 6e4 - EARLY_MS) return null;
   return { act: 'catchUp', why: slept ? 'awake again' : `${LIVE_EVERY_MINUTES} minutes` };
 }
@@ -154,7 +223,8 @@ const ORDER = { end: 0, muted: 1, waited: 3 };
  * Chooses the streams to follow, among those auto-save knows are live, and
  * leaves those that shouldn't be any more.
  * - In automatic, a stream begun is followed to its end even if its channel is
- *   no longer chosen.
+ *   no longer chosen, unless space gets short (placesFor). Channels ticked by
+ *   the user are never left out.
  */
 function choose(state, settings, autoState, channels) {
   state.choices = chooseLive(settings, autoState, channels);
@@ -164,14 +234,22 @@ function choose(state, settings, autoState, channels) {
     if (!c) stop(s, 'its channel left auto-save');
     else if (c.reason === 'paused' || c.reason === 'unticked') stop(s, `its channel is ${c.reason}`);
   }
+  const places = settings.liveSave === 'auto' ? placesFor(state.space) : Infinity;
+  if (following(state).length > places && places < LIVE_AT_ONCE) {
+    const least = following(state)
+      .filter((s) => s.live)
+      .sort((a, b) => by.get(a.channel).lost - by.get(b.channel).lost)[0];
+    if (least) stop(least, LOW);
+  }
   const live = Object.entries((autoState && autoState.vods) || {})
     .filter(([id, v]) => v.live && !v.skip && (!state.streams[id] || [OFF, FOUND].includes(state.streams[id].stopped)))
     .map(([id, v]) => ({ id, v, c: by.get(v.channel) }))
     .filter((x) => x.c && x.c.chosen)
     .sort((a, b) => b.c.lost - a.c.lost || a.id.localeCompare(b.id));
   for (const { id, v, c } of live) {
-    if (following(state).length >= LIVE_AT_ONCE) {
-      Object.assign(c, { chosen: false, reason: 'over', wanted: c.reason });
+    if (following(state).length >= places) {
+      const reason = places < LIVE_AT_ONCE ? 'full' : 'over';
+      Object.assign(c, { chosen: false, reason, wanted: c.reason });
       continue;
     }
     const s = (state.streams[id] = Object.assign(
@@ -193,6 +271,8 @@ function choose(state, settings, autoState, channels) {
 }
 /** Why streams stop when live saving is turned off: turned on again, they are taken up. */
 const OFF = 'live saving was turned off';
+/** Why a stream is left when space gets short. */
+const LOW = 'little space is left, and other channels lose more';
 /** Why a stream whose sound is stored, but not known here, isn't followed. */
 const FOUND = 'found in storage';
 
@@ -261,6 +341,7 @@ async function sendNext({ open, autoState }, streams, now, slept) {
     channel: s.channel,
     title: s.title,
     streamedAt: s.streamedAt,
+    after: s.restAfter,
     ranges: s.ranges,
     leave,
     sure: (s.refusals || 0) >= MAX_REFUSALS,
@@ -300,6 +381,7 @@ export function liveTick() {
     return ticking;
   }
   ticking = tick()
+    .then(listen)
     .catch((e) => log('warn', `live saving: a look failed: ${(e && e.message) || e}`))
     .finally(() => {
       ticking = null;
@@ -344,17 +426,19 @@ async function tick() {
   await sendNext({ open: settings.autoOpenTab, autoState }, streams, now, slept);
 }
 
-/** Notes a finished catch-up in the stream's record. */
+/** Notes a finished catch-up in the stream's record. Without space it isn't a failure: streams that end make some. */
 function noteCatchUp(s, r, task) {
   s.lastAt = task.at;
-  if (r.left) {
-    stop(s, r.left);
+  if (r.left || /^subscriber-only/.test(r.error)) {
+    stop(s, r.left || r.error);
     return;
   }
   const whole = !r.error && !r.failed && !r.full;
+  const more = !r.error && !r.full && r.rest > 0;
+  Object.assign(s, { restAfter: more ? r.last : null, restWhy: task.why });
   s.problem = r.full ? 'no space left' : r.error || (r.failed && r.why) || null;
   s.bytes = (s.bytes || 0) + (r.bytes || 0);
-  s.fails = whole ? 0 : (s.fails || 0) + 1;
+  if (!r.full) s.fails = whole ? 0 : (s.fails || 0) + 1;
   if (!r.error)
     Object.assign(s, {
       there: r.there,
@@ -362,11 +446,13 @@ function noteCatchUp(s, r, task) {
       container: r.container,
       vod: r.vod,
       length: r.length,
-      missing: (r.gone || 0) + (r.failed || 0),
+      missing: more ? 0 : r.there - r.had - r.added,
     });
+  if (more) return;
   if (task.why === 'end') {
     s.endTries = (s.endTries || 0) + 1;
-    if ((whole && r.ended) || s.endTries >= END_TRIES) s.final = Date.now();
+    const all = whole && r.had + r.added + (r.gone || 0) >= r.there;
+    if ((all && r.ended) || s.endTries >= END_TRIES) s.final = Date.now();
   } else if (s.fails >= MAX_FAILS)
     stop(s, `${MAX_FAILS} catch-ups in a row failed: ${r.error || r.why || 'no space left'}`);
 }

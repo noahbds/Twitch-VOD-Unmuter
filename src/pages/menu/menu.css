@@ -597,6 +597,7 @@ a.button {
   color: var(--saved);
   font-size: 10.5px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .item .title .tag {
   display: inline;
@@ -605,6 +606,18 @@ a.button {
 }
 
 /* live saving (dev version) */
+.live-hint {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.live-hint[hidden] {
+  display: none;
+}
 .live-switch {
   border-top: 0;
   cursor: default;

@@ -34,6 +34,24 @@ const STEPS = {
   store: 'storing',
 };
 
+/** The connection for Twitch's messages of the end (background/stream-end-signal.js). */
+function signalCard(signal, followed) {
+  const s = signal || {};
+  if (s.open)
+    return card(
+      "Twitch's end messages",
+      'Connected',
+      `since ${when(s.since)}, last message ${when(s.lastAt)}, ${plural(s.ends, 'end')}, connected again ${plural(s.reconnects, 'time')}`,
+    );
+  return card(
+    "Twitch's end messages",
+    'Not connected',
+    s.error ||
+      (followed ? "the end is seen by a look at Twitch's API every 30 seconds" : 'only while a stream is followed'),
+    followed ? 'warn' : '',
+  );
+}
+
 /** What is followed now: mode, streams, the connection for Twitch's messages, the waiting space. */
 function nowPart(app, streams, task) {
   const { d } = app,
@@ -50,8 +68,12 @@ function nowPart(app, streams, task) {
     el(
       'section',
       { class: 'cards' },
-      card('Mode', MODES[state.mode || 'off'], 'set in the menu, Auto-save tab'),
-      card('Streams followed', `${on.length} of ${LIVE_AT_ONCE}`, `a catch-up every ${LIVE_EVERY_MINUTES} minutes`),
+      card('Mode', MODES[state.mode || 'off'], 'set in the menu, Live tab'),
+      card(
+        'Streams followed',
+        state.mode === 'manual' ? num(on.length) : `${on.length} of ${LIVE_AT_ONCE}`,
+        `a catch-up every ${LIVE_EVERY_MINUTES} minutes`,
+      ),
       card(
         'Doing now',
         task
@@ -67,7 +89,7 @@ function nowPart(app, streams, task) {
           : '',
         space && space.room < 5e6 ? 'warn' : '',
       ),
-      card("Twitch's end messages", 'Not connected', 'step 2: until then the end is seen by a look every 2 minutes'),
+      signalCard(state.signal, on.length),
     ),
     on.length
       ? table(
@@ -170,7 +192,10 @@ function streamLanes(s, now) {
             s.holes.map((e) => ({ cls: 'sleep', from: Math.max(from, e.at - e.ms), to: e.at, tip: liveText(e) })),
           ),
       },
-      { label: 'End', bars: s.events.filter((e) => e.type === 'ended').map((e) => dot(e, 'instant')) },
+      {
+        label: 'End',
+        bars: s.events.filter((e) => ['ended', 'message'].includes(e.type)).map((e) => dot(e, 'instant')),
+      },
       { label: 'Muting', bars: s.events.filter((e) => e.type === 'muted').map((e) => dot(e, 'badbar')) },
       { label: 'Comparison', bars: s.events.filter((e) => e.type === 'compare').map((e) => dot(e, 'check')) },
       { label: 'Cleaning', bars: s.events.filter((e) => e.type === 'clean').map((e) => dot(e, 'instant')) },
@@ -197,6 +222,14 @@ function streamPart(app, s) {
         ? `${when(s.endedAt)} (Twitch's API), seen ${when(s.endSeenAt)}`
         : s.endSeenAt
           ? when(s.endSeenAt)
+          : 'not yet',
+    ],
+    [
+      "Twitch's message",
+      s.messageAt
+        ? `${when(s.messageAt)}${s.endSeenAt ? `, ${span(Math.abs(s.endSeenAt - s.messageAt))} ${s.messageAt <= s.endSeenAt ? 'before' : 'after'} the API` : ''}`
+        : s.noMessage
+          ? `never came (${s.connected ? 'connected' : 'not connected'})`
           : 'not yet',
     ],
     ['Last part stored', s.safeAt ? when(s.safeAt) : 'not yet'],
@@ -281,6 +314,12 @@ function totalsPart(app, streams) {
         t.margins ? `${t.late} of ${t.margins}` : 'Not known yet',
         t.maybeLate ? `not sure for ${t.maybeLate}` : 'streams',
         t.late ? 'warn' : '',
+      ),
+      card(
+        "Twitch's message came",
+        t.asked ? `${t.messages} of ${t.asked}` : 'Not known yet',
+        t.ahead ? `usually ${span(t.ahead)} before the API` : 'ends',
+        t.messages < t.asked ? 'warn' : '',
       ),
       card('Downloaded', size(t.bytes), `${size(t.storedBytes)} stored, ${size(t.thrown)} of it for nothing so far`),
       card(

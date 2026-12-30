@@ -43,6 +43,7 @@ Twitch VOD Unmuter возвращает звук в заглушённые ча�
 • Сохранение звука на потом: звук заглушённых частей хранится на вашем компьютере в сжатом виде, около 0,75 МБ на минуту, с лимитом хранилища и автоматическим удалением через выбранный вами срок. Можно сохранять всю запись или только части впереди текущего места (удобно, если вы досматриваете стрим, который начали смотреть в прямом эфире).
 • Сохранённый звук в меню: поиск, сортировка и фильтры, закрепление записей, которые нужно хранить всегда, экспорт и удаление сразу нескольких, отмена удаления в течение 30 секунд.
 • Автосохранение каналов: добавьте любимые каналы или включите «Отслеживаемые каналы», и их новые записи (и идущие стримы) будут сохраняться, даже если вы их не открываете. Ненужные каналы можно исключить или приостановить, а чтобы сохранить любую запись, достаточно вставить ссылку на неё. По желанию расширение пришлёт уведомление, когда всё готово.
+• Сохранение во время стрима (по умолчанию выключено): у некоторых каналов звук пропадает через считаные минуты после конца. Если включить, звук сохраняется ещё во время стрима — для каналов, которые часто его теряют, или для выбранных вами. Заглушённые части остаются, остальное удаляется через 3 часа. Около 100 МБ загрузки за час стрима.
 • Резервные копии: экспортируйте сохранённый звук в файл и импортируйте его в том же или другом браузере.
 
 ПОЛЕЗНО ЗНАТЬ
@@ -94,6 +95,7 @@ Twitch отдаёт оригинальный звук только сайту ww
 
 * **Сохранение звука:** вся запись или только части впереди текущего места (удобно, если вы досматриваете стрим, который начали смотреть в прямом эфире). Лимит хранилища и автоматическая очистка.
 * **Автосохранение каналов:** новые записи выбранных каналов (или всех, которые вы отслеживаете) сохраняются в фоне, даже если вы их не открываете. Канал можно приостановить, а чтобы сохранить любую запись, достаточно вставить ссылку на неё. Уведомления по желанию.
+* **Сохранение во время стрима** (по умолчанию выключено): звук сохраняется ещё во время стрима — для каналов, которые часто его теряют, или для выбранных вами. Заглушённые части остаются, остальное удаляется через 3 часа. Около 100 МБ загрузки за час стрима.
 * **Список сохранённого звука:** поиск, сортировка и фильтры, закрепление нужных записей, отмена удаления в течение 30 секунд, экспорт в файл и импорт в другом браузере.
 
 **Полезно знать**
@@ -150,6 +152,7 @@ FUNCIONES
 • Guardar el audio para después: conserva el sonido de las partes silenciadas en tu ordenador, comprimido a unos 0,75 MB por minuto silenciado, con un límite de almacenamiento y eliminación automática tras el plazo que elijas. Guarda todo el VOD o solo las partes que te quedan por ver (práctico si retomas un directo que empezaste a ver en vivo).
 • Audio guardado en el menú: búscalo, ordénalo y fíltralo, fija los VOD que quieras conservar para siempre, exporta o elimina varios a la vez y deshaz una eliminación durante 30 segundos.
 • Autoguardado de canales: añade tus canales favoritos o activa «Canales que sigo», y sus nuevos VOD (y los directos en curso) se guardan sin que los abras. Excluye o pausa los canales que no quieras, o pega el enlace de cualquier VOD para guardarlo. Notificaciones opcionales al terminar.
+• Guardar durante el directo (desactivado por defecto): algunos canales pierden el audio a los pocos minutos de terminar. Si lo activas, el audio se guarda durante el directo, para los canales que suelen perderlo o los que elijas. Las partes silenciadas se conservan y el resto se elimina 3 horas después. Unos 100 MB de descarga por hora de directo.
 • Copias de seguridad: exporta el audio guardado a un archivo e impórtalo en el mismo navegador o en otro.
 
 CONVIENE SABER
@@ -201,6 +204,7 @@ Recupera el sonido de las partes silenciadas de los VOD de Twitch mientras exist
 
 * **Guardar el audio:** todo el VOD o solo las partes que te quedan por ver (práctico si retomas un directo que empezaste a ver en vivo). Límite de almacenamiento y limpieza automática.
 * **Autoguardado de canales:** los nuevos VOD de los canales que elijas (o de todos los que sigues) se guardan en segundo plano, aunque no los abras. Pausa un canal o pega el enlace de cualquier VOD para guardarlo. Notificaciones opcionales.
+* **Guardar durante el directo** (desactivado por defecto): guarda el audio durante el directo, para los canales que suelen perderlo o los que elijas. Las partes silenciadas se conservan y el resto se elimina 3 horas después. Unos 100 MB de descarga por hora de directo.
 * **Lista del audio guardado:** búscalo, ordénalo y fíltralo, fija los VOD que quieras conservar, deshaz una eliminación durante 30 segundos, expórtalo a un archivo e impórtalo en otro navegador.
 
 **Conviene saber**
@@ -257,6 +261,7 @@ FONCTIONNALITÉS
 • Sauvegarder l'audio pour plus tard : garde le son des parties muettes sur votre ordinateur, compressé à environ 0,75 Mo par minute muette, avec une limite de stockage et une suppression automatique après le délai de votre choix. Sauvegardez toute la VOD, ou seulement les parties qu'il vous reste à voir (pratique pour reprendre un stream commencé en direct).
 • Audio sauvegardé dans le menu : cherchez, triez et filtrez, épinglez les VOD à garder pour toujours, exportez ou supprimez-en plusieurs à la fois, et annulez une suppression pendant 30 secondes.
 • Sauvegarde automatique des chaînes : ajoutez vos chaînes préférées, ou activez « Chaînes suivies », et leurs nouvelles VOD (et les streams en cours) sont sauvegardées sans que vous les ouvriez. Excluez ou mettez en pause les chaînes dont vous ne voulez pas, ou collez le lien de n'importe quelle VOD pour la sauvegarder. Notifications en option une fois terminé.
+• Sauvegarde pendant le direct (désactivée par défaut) : certaines chaînes perdent leur son quelques minutes après la fin. Une fois activée, le son est sauvegardé pendant le direct, pour les chaînes qui le perdent souvent ou celles que vous choisissez. Les parties coupées sont gardées, le reste est supprimé 3 heures plus tard. Environ 100 Mo de téléchargement par heure de direct.
 • Export et import : exportez l'audio sauvegardé dans un fichier et importez-le dans le même navigateur ou dans un autre.
 
 BON À SAVOIR
@@ -308,6 +313,7 @@ Rétablit le son des parties muettes des VOD Twitch tant que l'audio d'origine e
 
 * **Sauvegarder l'audio :** toute la VOD, ou seulement les parties qu'il vous reste à voir (pratique pour reprendre un stream commencé en direct). Limite de stockage et nettoyage automatique.
 * **Sauvegarde automatique des chaînes :** les nouvelles VOD des chaînes de votre choix (ou de toutes celles que vous suivez) sont sauvegardées en arrière-plan, même si vous ne les ouvrez pas. Mettez une chaîne en pause, ou collez le lien de n'importe quelle VOD pour la sauvegarder. Notifications en option.
+* **Sauvegarde pendant le direct** (désactivée par défaut) : sauvegarde le son pendant le direct, pour les chaînes qui le perdent souvent ou celles que vous choisissez. Les parties coupées sont gardées, le reste est supprimé 3 heures plus tard. Environ 100 Mo de téléchargement par heure de direct.
 * **Liste de l'audio sauvegardé :** cherchez, triez et filtrez, épinglez les VOD à garder, annulez une suppression pendant 30 secondes, exportez dans un fichier et importez-le dans un autre navigateur.
 
 **Bon à savoir**

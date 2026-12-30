@@ -18,6 +18,34 @@ const area = (s) => ({
   },
   set: async (p) => void Object.assign(stores[s], structuredClone(p)),
 });
+/** Twitch's connection for its messages, and its API: every channel's number is its name's length. */
+const sockets = [];
+globalThis.WebSocket = class {
+  constructor() {
+    this.sent = [];
+    sockets.push(this);
+  }
+  send(text) {
+    this.sent.push(JSON.parse(text));
+  }
+  close() {
+    this.closed = true;
+  }
+  say(type, data) {
+    this.onmessage({ data: JSON.stringify({ type, [type]: data }) });
+  }
+};
+globalThis.fetch = async (url, { body }) => ({
+  ok: true,
+  json: async () => ({
+    data: Object.fromEntries(
+      [...JSON.parse(body).query.matchAll(/(c\d+): user\(login: "(\w+)"/g)].map(([, k, login]) => [
+        k,
+        { id: String(login.length) },
+      ]),
+    ),
+  }),
+});
 const noop = { addListener() {} };
 /** The Twitch tab: open or not, what it was sent, whether it is still at it. */
 const tab = { open: true, sent: [], asked: [], answer: null, busy: false, accept: true };
@@ -170,7 +198,7 @@ test('the end: a last catch-up at once, again until Twitch closes the list, then
   assert.equal(stream().final, undefined);
   await liveTick();
   assert.equal(tab.sent.length, 4, 'not again at once');
-  now += MIN + 1;
+  now += MIN / 2;
   await liveTick();
   assert.equal(tab.sent.length, 5);
   await report({ ended: true });
@@ -255,13 +283,131 @@ test('paused, or by hand and not ticked: left', async () => {
   assert.match(stream().stopped, /unticked/);
 });
 
-test('one stream at a time: the other says so', async () => {
-  start({ liveSave: 'manual', channelRules: { loses: { live: true }, fine: { live: true } } });
+/** `n` channels live at once; the first loses the most. */
+const many = (n, more) => {
+  const names = Array.from({ length: n }, (_, i) => `chan${i}`);
+  start(Object.assign({ autoChannels: names }, more));
+  stores.local.autoState.vods = Object.fromEntries(
+    names.flatMap((channel, i) => [
+      [100 + i, { channel, endedAt: 1, lastRun: 2, muted: 50 - i, restorable: 0 }],
+      [200 + i, { channel, live: true, createdAt: new Date(now).toISOString() }],
+    ]),
+  );
+};
+const reasons = () => Object.fromEntries(stores.local.liveState.choices.map((c) => [c.login, c.reason]));
+const followed = () =>
+  Object.values(stores.local.liveState.streams)
+    .filter((s) => !s.stopped)
+    .map((s) => s.channel);
+
+test('automatic: five streams at once, those that lose the most; ticked ones are never left out', async () => {
+  many(7);
   await liveTick();
-  const c = Object.fromEntries(stores.local.liveState.choices.map((x) => [x.login, x]));
-  assert.equal(c.loses.chosen, true);
-  assert.deepEqual([c.fine.chosen, c.fine.reason, c.fine.wanted], [false, 'over', 'ticked']);
+  assert.deepEqual(followed(), ['chan0', 'chan1', 'chan2', 'chan3', 'chan4']);
+  assert.equal(reasons().chan5, 'over');
+  const rules = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`chan${i}`, { live: true }]));
+  many(7, { liveSave: 'manual', channelRules: rules });
+  await liveTick();
+  assert.equal(followed().length, 7);
+});
+
+test('little space left: the channels that lose the least give way, one after the other', async () => {
+  many(5);
+  await liveTick();
+  await report({ space: { limit: 4e9, room: 3e8, vods: [] } });
+  await liveTick();
+  await liveTick();
+  await liveTick();
+  assert.deepEqual(followed(), ['chan0', 'chan1']);
+  assert.match(stores.local.liveState.streams[204].stopped, /little space/);
+});
+
+test('no space: not a failure, tried again', async () => {
+  start();
+  await liveTick();
+  for (let i = 0; i < 8; i++) {
+    await report({ added: 0, full: true, failed: 9 });
+    now += 11 * MIN;
+    await liveTick();
+  }
+  assert.equal(stream().stopped, undefined);
+  assert.equal(stream().problem, 'no space left');
+});
+
+test('a long catch-up goes in pieces: another stream that ends comes in between', async () => {
+  many(2);
+  await liveTick();
+  assert.equal(tab.sent[0].vodId, '200');
+  await report({ there: 900, added: 120, rest: 780, last: 119 });
+  assert.deepEqual([tab.sent[1].vodId, tab.sent[1].why], ['201', 'first'], 'in turn');
+  await report({ there: 900, added: 120, rest: 780, last: 119 });
+  assert.deepEqual([tab.sent[2].vodId, tab.sent[2].after], ['200', 119]);
+  await look({ vodId: '201', live: false, endedAt: now });
+  await report({ there: 900, had: 120, added: 120, rest: 660, last: 239 });
+  assert.deepEqual([tab.sent[3].vodId, tab.sent[3].why, tab.sent[3].after ?? null], ['201', 'end', null]);
+  await report({ there: 900, had: 120, added: 120, rest: 660, last: 239, ended: true });
+  assert.deepEqual([tab.sent[4].vodId, tab.sent[4].why], ['201', 'end'], 'to the end first');
+  await report({ there: 900, had: 240, added: 660, rest: 0, last: 899, ended: true });
+  assert.ok(stream(201).final);
+  assert.equal(tab.sent[5].vodId, '200');
+});
+
+test("Twitch's message of the end: the last minutes at once, before the API says so", async () => {
+  start();
+  await liveTick();
   await report();
+  const ws = sockets.at(-1);
+  ws.say('welcome', { keepaliveSec: 15 });
+  const { subscribe } = ws.sent.at(-1);
+  assert.equal(subscribe.pubsub.topic, 'video-playback-by-id.5');
+  const say = (type) =>
+    ws.say('notification', { subscription: { id: subscribe.id }, pubsub: JSON.stringify({ type }) });
+  say('viewcount');
+  await look({ live: true });
+  assert.equal(tab.sent.length, 1);
+  say('stream-down');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual([tab.sent.at(-1).why, stream().messageAt], ['end', now]);
+  await report({ ended: true });
+  now += 20e3;
+  await look({ live: false, endedAt: now - 22e3 });
+  assert.equal(tab.sent.length, 2, 'nothing more to do');
+  const ended = stores.local.devLive[50].events.find((e) => e.type === 'ended');
+  assert.deepEqual([ended.messageAt, ended.connected], [now - 20e3, true]);
+  await liveTick();
+  assert.equal(ws.closed, true, 'no stream left to wait for');
+});
+
+test('a message of the end, but the stream goes on: followed again', async () => {
+  start();
+  await liveTick();
+  await report();
+  const ws = sockets.at(-1);
+  ws.say('welcome', { keepaliveSec: 15 });
+  const { id } = ws.sent.at(-1).subscribe;
+  ws.say('notification', { subscription: { id }, pubsub: '{"type":"stream-down"}' });
+  await new Promise((r) => setTimeout(r, 30));
+  await report({ ended: false });
+  now += 30e3;
+  await look({ live: true });
+  assert.equal(stream().live, false, 'the API can be late');
+  tab.busy = false;
+  now += 2 * MIN;
+  await look({ live: true });
+  assert.deepEqual([stream().live, stream().messageAt], [true, null]);
+});
+
+test('the connection: opened again when lost, and nothing waits for it', async () => {
+  start();
+  await liveTick();
+  const ws = sockets.at(-1);
+  ws.onmessage({ data: 'not JSON' });
+  ws.onclose({ code: 1006 });
+  assert.equal(ws.closed, true);
+  await report();
+  assert.match(stores.local.liveState.signal.error, /1006/);
+  await new Promise((r) => setTimeout(r, 2100));
+  assert.notEqual(sockets.at(-1), ws);
 });
 
 test('for the menu: what a stream went through, what is in the way, how far a download is', async () => {

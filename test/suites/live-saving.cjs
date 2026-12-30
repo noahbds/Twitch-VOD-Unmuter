@@ -65,11 +65,21 @@ module.exports = {
 
     const first = await until(async () => {
       const s = await stream();
-      return s && s.lastAt && s;
+      return s && s.lastAt && s.restAfter == null && s;
     }, 150);
-    t.ok(first && first.stored > 100, first && `first catch-up: ${first.stored} of ${first.there} parts stored`);
+    t.ok(
+      first && first.stored > 100 && first.stored === first.there,
+      first && `first catch-up: ${first.stored} of ${first.there} parts stored`,
+    );
     const events = async () => ((await local('devLive')) || {})[live.vodId].events;
-    const [one] = (await events()).filter((e) => e.type === 'catchUp');
+    const pieces = (await events()).filter((e) => e.type === 'catchUp');
+    const one = pieces[0];
+    t.ok(
+      pieces.every((e) => e.added <= 120),
+      `in ${pieces.length} pieces of 20 minutes at most`,
+    );
+    const { signal } = await local('liveState');
+    t.ok(signal.open && !signal.error, `connected for Twitch's message of the end (${JSON.stringify(signal)})`);
     console.log(
       `      ${(one.bytes / 1e6).toFixed(1)} MB in ${(one.ms / 1000).toFixed(1)} s, stored as ${(one.storedBytes / 1e6).toFixed(1)} MB, for ${(one.length / 3600).toFixed(2)} h; steps ${JSON.stringify(one.steps)}; memory ${one.memoryMb} MB`,
     );
@@ -87,9 +97,9 @@ module.exports = {
       await chrome.storage.local.set({ liveState });
     }, live.vodId);
     await look();
-    const two = await until(async () => (await events()).filter((e) => e.type === 'catchUp')[1], 90);
+    const two = await until(async () => (await events()).filter((e) => e.type === 'catchUp')[pieces.length], 90);
     t.ok(
-      two && two.had === one.added && two.added > 0 && two.added < 30,
+      two && two.had === first.stored && two.added > 0 && two.added < 30,
       two && `next catch-up: ${two.added} new parts only, ${two.ms} ms`,
     );
 
@@ -118,7 +128,7 @@ module.exports = {
       );
       await t.sleep(1000);
       const now = await pop.textContent(`[data-vod="${live.vodId}"]`);
-      t.ok(/that sound is now in Saved. The rest is deleted in/.test(now), `its row: ${now.slice(-90)}`);
+      t.ok(/That sound is now in your saved audio. The rest is deleted in/.test(now), `its row: ${now.slice(-90)}`);
     }
 
     const dev = await b.ctx.newPage();
@@ -153,7 +163,7 @@ module.exports = {
     await pop.click('.row-menu >> text=Details…');
     const details = await pop.textContent('dialog.sheet');
     t.ok(
-      /First download: \d+ parts? added/.test(details) && !/undefined|NaN/.test(details),
+      /First download: \d+ parts?/.test(details) && !/undefined|NaN/.test(details),
       'its details, with what happened',
     );
     if (SHOTS) await pop.screenshot({ path: path.join(SHOTS, 'menu-details.png') });

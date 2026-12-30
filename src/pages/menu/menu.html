@@ -38,9 +38,7 @@
         Settings
       </button>
       <button type="button" role="tab" id="tab-auto" aria-controls="panel-auto" data-tab="auto">Auto-save</button>
-      <button type="button" role="tab" id="tab-live" aria-controls="panel-live" data-tab="live" translate="no" hidden>
-        Live
-      </button>
+      <button type="button" role="tab" id="tab-live" aria-controls="panel-live" data-tab="live" hidden>Live</button>
       <button type="button" role="tab" id="tab-saved" aria-controls="panel-saved" data-tab="saved">
         Saved <span id="savedCount" class="count"></span>
       </button>
@@ -168,6 +166,13 @@
           <small id="runDetail"></small>
         </div>
         <div id="problems" class="problems"></div>
+        <div id="liveHint" class="live-hint" hidden>
+          <span id="liveHintText"></span>
+          <span class="line">
+            <button type="button" id="liveHintShow">See how</button>
+            <button type="button" id="liveHintDismiss">Dismiss</button>
+          </span>
+        </div>
         <form id="addChannel" class="add">
           <input
             id="channelInput"
@@ -228,8 +233,8 @@
       </div>
     </section>
 
-    <!-- Live saving: the dev version's prototype (live-tab.js) -->
-    <section role="tabpanel" id="panel-live" aria-labelledby="tab-live" translate="no" hidden>
+    <!-- Live saving: in the dev version only (live-tab.js) -->
+    <section role="tabpanel" id="panel-live" aria-labelledby="tab-live" hidden>
       <div class="row live-switch">
         <label for="liveMode"><strong>Save during the stream</strong><small id="liveModeHelp"></small></label>
         <select id="liveMode">
@@ -266,9 +271,10 @@
         <p id="liveNone" class="muted">Nothing stored yet. Recordings show here as soon as the first one starts.</p>
         <div id="liveList" class="list"></div>
         <p id="liveUse" class="note">
-          When Twitch mutes a VOD, its muted sound moves to Saved and plays like any other save. What was not muted is
-          deleted 3 hours after the stream.
+          When Twitch mutes a VOD, its muted sound moves to your saved audio and plays like any other save. What was not
+          muted is deleted 3 hours after the stream.
         </p>
+        <p id="liveRescued" class="note status-ok" hidden></p>
       </div>
       <details id="liveChoice" class="fold">
         <summary>Channels saved live <span id="liveChosen" class="count"></span></summary>

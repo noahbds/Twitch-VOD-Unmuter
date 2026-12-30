@@ -4,6 +4,7 @@
 // auto-save run at once, for that channel only (WATCH_EVERY_MINUTES says why).
 // Right after the end, when the muting comes, it is asked every 30 seconds.
 import { autoSaveOn, DEFAULTS } from '../common/settings-defaults.js';
+import { followedLive } from '../common/live-choice.js';
 import { goesFast } from '../common/channel-lasting.js';
 import { inParallel } from '../common/timing.js';
 import { minutes } from '../common/format.js';
@@ -83,9 +84,17 @@ const pick = (state, test, now) =>
   Object.entries(state.vods || {})
     .filter(([, rec]) => test(rec, (state.channels || {})[rec.channel], now))
     .map(([id]) => id);
-/** Sets the next 30-second look, if a stream just ended. */
-const lookSoon = (state, now) => {
-  if (pick(state, justEnded, now).length) api.alarms.create(SOON_ALARM, { delayInMinutes: SOON_MINUTES });
+/**
+ * The VODs of the 30-second look. `live`: those saved live (followedLive), whose
+ * last minutes must be downloaded before Twitch mutes them: its message of the
+ * end can fail to come.
+ */
+const pickSoon = (state, live, now) => [
+  ...new Set([...pick(state, justEnded, now), ...pick(state, watched, now).filter((id) => live.has(id))]),
+];
+/** Sets the next 30-second look, if a stream just ended or is saved live. */
+const lookSoon = (state, live, now) => {
+  if (pickSoon(state, live, now).length) api.alarms.create(SOON_ALARM, { delayInMinutes: SOON_MINUTES });
 };
 /** "channel's VOD id", for the log. */
 const name = (rec, id) => `${rec.channel || 'a channel'}'s VOD ${id}`;
@@ -94,7 +103,7 @@ let ticking = null;
 /**
  * One look. `requestCheck(channels)` starts an auto-save run for these
  * channels (background.js check) and resolves to its result. `soon`: the
- * 30-second look, only at the streams that just ended.
+ * 30-second look, only at the streams that just ended or are saved live.
  */
 export function endWatchTick(requestCheck, soon = false) {
   if (!ticking)
@@ -121,13 +130,14 @@ async function tick(requestCheck, soon) {
   const settings = await api.storage.sync.get(DEFAULTS);
   if (!autoSaveOn(settings)) return;
   const now = Date.now();
-  const { autoState } = await api.storage.local.get({ autoState: null });
+  const { autoState, liveState } = await api.storage.local.get({ autoState: null, liveState: null });
   if (!autoState) return;
+  const live = new Set(followedLive(liveState));
   const list = activeList(settings, settings.autoFollowed ? await getFollowed() : null);
-  const ids = pick(autoState, soon ? justEnded : watched, now).filter((id) =>
+  const ids = (soon ? pickSoon(autoState, live, now) : pick(autoState, watched, now)).filter((id) =>
     list.includes(autoState.vods[id].channel),
   );
-  lookSoon(autoState, now);
+  lookSoon(autoState, live, now);
   if (!ids.length) return;
   const answers = await askTwitchAboutVods(ids);
   if (!answers.size) return;
@@ -137,17 +147,17 @@ async function tick(requestCheck, soon) {
     for (const [id, v] of answers) {
       const rec = state.vods[id];
       if (!rec || !v) continue;
-      const live = v.status === 'RECORDING';
+      const isLive = v.status === 'RECORDING';
       const mutedSec = mutedSecondsOf(v);
-      const endedAt = live ? null : new Date(v.createdAt).getTime() + (Number(v.lengthSeconds) || 0) * 1000;
+      const endedAt = isLive ? null : new Date(v.createdAt).getTime() + (Number(v.lengthSeconds) || 0) * 1000;
       const before = rec.watchAt ? { at: rec.watchAt, live: !!rec.live, mutedSec: rec.mutedSeconds ?? null } : null;
-      Object.assign(rec, { live, endedAt, mutedSeconds: mutedSec, watchAt: now });
+      Object.assign(rec, { live: isLive, endedAt, mutedSeconds: mutedSec, watchAt: now });
       emit({
         type: 'look',
         at: now,
         vodId: String(id),
         channel: rec.channel || '',
-        live,
+        live: isLive,
         mutedSec,
         endedAt,
         before,
@@ -155,7 +165,7 @@ async function tick(requestCheck, soon) {
       });
       const fresh =
         mutedSec === null
-          ? !rec.done && !live && before && before.live && !rec.watchAskedFor
+          ? !rec.done && !isLive && before && before.live && !rec.watchAskedFor
           : mutedSec > Math.max(coveredSeconds(rec), rec.watchAskedFor || 0) ||
             (mutedSec > 0 && isLagging(rec) && now >= (rec.retryAfter || 0));
       if (fresh && !rec.running) {
@@ -166,7 +176,7 @@ async function tick(requestCheck, soon) {
         );
       }
     }
-    lookSoon(state, now);
+    lookSoon(state, live, now);
   });
   if (!wanted.length || !requestCheck) return;
 

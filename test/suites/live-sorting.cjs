@@ -8,7 +8,7 @@
 const path = require('path');
 const { ROOT } = require('../lib/browser.cjs');
 const DEV = path.join(ROOT, 'dist', 'chrome-dev');
-const PARTS = 150;
+const PARTS = 110;
 
 module.exports = {
   name: 'live-sorting',
@@ -85,7 +85,12 @@ module.exports = {
       saved && saved.segments === sorted.moved && String(saved.vodId) === id && saved.title === 'Sorted',
       `in the real saves: ${saved && saved.segments} parts, ${saved && (saved.bytes / 1e6).toFixed(1)} MB`,
     );
-    t.ok(saved && !saved.toCompress, 'made smaller, like other saves');
+    let small = null;
+    for (let i = 0; i < 40 && !small; i++) {
+      await t.sleep(1000);
+      small = (await saves()).find((v) => !v.toCompress);
+    }
+    t.ok(small, `then made smaller, like other saves: ${small && (small.bytes / 1e6).toFixed(1)} MB`);
     t.ok(sorted.space.parts === up.added - sorted.moved, 'and no longer in the waiting sound');
     const again = await task({ act: 'compare', why: 'later' });
     t.ok(again.moved === 0 && again.stored === sorted.stored, 'sorted again: nothing changes');

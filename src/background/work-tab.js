@@ -5,6 +5,7 @@
 // one of our own; it closes once nothing needs it.
 import { api, log, session } from './background-state.js';
 import { hasTwitchAccess } from '../common/host-access.js';
+import { followedLive } from '../common/live-choice.js';
 import { BUILD } from '../common/build-id.js';
 import { sleep } from '../common/timing.js';
 import { ACTION_BUILD, VU_AUTO_PING, VU_AUTO_PROGRESS, VU_STORAGE } from '../common/messages.js';
@@ -109,6 +110,7 @@ async function pickTabNow({ open, front = false, fresh = false, current = false 
   const tab = await api.tabs.create({ url: WORK_URL, active: false }).catch(() => null);
   if (!tab) return null;
   await session.set({ ownTab: tab.id });
+  if (api.tabs.update) await api.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
   await waitForLoad(tab.id);
   return { tab, opened: true };
 }
@@ -186,8 +188,9 @@ export async function closeOwnTabLater(delaySeconds) {
 }
 
 /**
- * An auto-save run is going in our tab, or making what it saved smaller, or a
- * stream is being caught up with there (live-save.js).
+ * An auto-save run is going in our tab, or making what it saved smaller, or
+ * streams are saved live (live-save.js): it then stays until they are over,
+ * rather than opening every 10 minutes, and is there when one ends.
  * Past its time, the tab itself is asked: the clock counts a computer's
  * sleep too (seen 2026-12-23: a run that slept 5 h was closed in the middle
  * of saving). A run that hangs still ends: the tab gives up each VOD after
@@ -202,6 +205,8 @@ async function busyInOwnTab(ownTab) {
   });
   if ((autoTab === ownTab && autoBusyUntil > Date.now()) || (compressTab === ownTab && compressUntil > Date.now()))
     return true;
+  const { liveState } = await api.storage.local.get({ liveState: null });
+  if (followedLive(liveState).length) return true;
   const r = await ping(ownTab);
   return !!(r && (r.busy || r.compressing || r.live));
 }

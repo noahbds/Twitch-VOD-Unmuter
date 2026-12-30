@@ -165,6 +165,8 @@ export function resultRows(finished) {
  * After a run's end, a 'start' means the tab is used again for another run.
  * When every VOD of the run is saved, a new run can start meanwhile: its
  * 'start' shows it, and these stay out of its way.
+ * Streams saved live ('live') keep the tab open for hours: it says so whenever
+ * nothing else goes on.
  */
 export function renderWorkPage() {
   document.documentElement.replaceChildren(
@@ -276,6 +278,7 @@ export function renderWorkPage() {
   document.body.append(main);
 
   let total = 0,
+    live = false,
     over = false,
     shownPct = 0;
   const active = new Map();
@@ -292,6 +295,17 @@ export function renderWorkPage() {
       }, SLOW_MS);
   }
   news(true);
+
+  /** The tab stays for the streams being saved live. */
+  function showLive() {
+    now.hidden = true;
+    smaller.hidden = true;
+    title.textContent = t('Saving sound from live streams');
+    lead.textContent = t(
+      'New sound is downloaded every few minutes. This tab stays open until the streams end, then closes by itself.',
+    );
+    document.title = `${t('Saving sound from live streams')} · VOD Unmuter`;
+  }
 
   /** How far making the saved audio smaller is. */
   function drawSmaller(done, all) {
@@ -400,7 +414,9 @@ export function renderWorkPage() {
       over = true;
       now.hidden = true;
       title.textContent = t('Making the saved audio smaller');
-      lead.textContent = t('Everything is saved. This tab closes by itself after this step.');
+      lead.textContent = live
+        ? t('Everything is saved.')
+        : t('Everything is saved. This tab closes by itself after this step.');
       drawSmaller(d.done || 0, d.total || 0);
     } else if (d.type === 'follows') {
       if (!total) {
@@ -408,10 +424,16 @@ export function renderWorkPage() {
         lead.textContent = t("To know which channels to auto-save. This tab closes by itself when it's done.");
       }
     } else if (d.type === 'menu') {
-      if (!total) {
+      if (!total && !live) {
         title.textContent = t('Reading your saved audio');
         lead.textContent = t("For the extension's menu. This tab closes by itself a minute after you're done.");
       }
+    } else if (d.type === 'live') {
+      live = true;
+      if (!total || over) showLive();
+    } else if (d.type === 'finished' && live) {
+      over = true;
+      showLive();
     } else if (d.type === 'finished') {
       over = true;
       hero.classList.add('done');

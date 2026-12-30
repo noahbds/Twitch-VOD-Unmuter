@@ -29,6 +29,23 @@ export const LIVE_RULES = [
       ),
   },
   {
+    id: 'live-message',
+    title: "Twitch's message of the end didn't come, or came late",
+    about: "Saving during the stream: the end was then only seen by a look at Twitch's API, every 30 seconds.",
+    find: (d) =>
+      each(d, (s) =>
+        s.noMessage && s.stopped === null
+          ? {
+              level: s.connected ? 2 : 1,
+              at: s.endSeenAt,
+              text: s.connected ? 'connected, but none came' : 'not connected',
+            }
+          : s.messageAt && s.endSeenAt && s.messageAt > s.endSeenAt
+            ? { level: 1, at: s.messageAt, text: `${span(s.messageAt - s.endSeenAt)} after the API` }
+            : null,
+      ),
+  },
+  {
     id: 'live-lost',
     title: 'Muted parts are in neither place',
     about: 'Saving during the stream: not stored here, and Twitch has no file of them any more.',

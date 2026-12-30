@@ -871,6 +871,17 @@ export const TEXTS = {
     fr: "Pour le menu de l'extension. Cet onglet se ferme tout seul une minute après que vous avez fini.",
     ru: 'Для меню расширения. Эта вкладка закроется сама через минуту после того, как вы закончите.',
   },
+  'Saving sound from live streams': {
+    es: 'Guardando el audio de los directos',
+    fr: 'Sauvegarde du son des directs',
+    ru: 'Сохранение звука идущих стримов',
+  },
+  'New sound is downloaded every few minutes. This tab stays open until the streams end, then closes by itself.': {
+    es: 'El audio nuevo se descarga cada pocos minutos. Esta pestaña queda abierta hasta que terminen los directos y luego se cierra sola.',
+    fr: "Le nouveau son est téléchargé toutes les quelques minutes. Cet onglet reste ouvert jusqu'à la fin des directs, puis se ferme tout seul.",
+    ru: 'Новый звук загружается каждые несколько минут. Эта вкладка остаётся открытой до конца стримов, а потом закроется сама.',
+  },
+  'Everything is saved.': { es: 'Todo está guardado.', fr: 'Tout est sauvegardé.', ru: 'Всё сохранено.' },
   'All done': { es: 'Todo listo', fr: 'Terminé', ru: 'Всё готово' },
   '{n} muted parts saved ({what}).': {
     es: ['{n} parte silenciada guardada ({what}).', '{n} partes silenciadas guardadas ({what}).'],

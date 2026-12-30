@@ -7,6 +7,8 @@ import { plural, span } from './findings/words.js';
 
 /** The sum of a field over a list. */
 const sum = (list, k) => list.reduce((n, x) => n + (x[k] || 0), 0);
+/** The middle value of a list, or null. */
+const middle = (list) => (list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : null);
 /** A size in MB, as the texts write it. */
 const mb = (b) => `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
 /** Stretches of parts as text: "12, 15 to 18". */
@@ -64,6 +66,7 @@ export function liveStream(s) {
     ends = good.filter((c) => c.why === 'end'),
     final = ends[ends.length - 1] || null,
     ended = first('ended'),
+    message = of('message').pop() || null,
     muted = of('muted'),
     stop = of('stop').pop() || null,
     lastFollow = of('follow').pop() || null;
@@ -98,8 +101,12 @@ export function liveStream(s) {
     stopped,
     endedAt: ended ? ended.endedAt || null : null,
     endSeenAt: ended ? ended.at : null,
+    messageAt: message ? message.at : null,
+    noMessage: !!ended && ended.messageAt === null && !message,
+    connected: ended ? ended.connected : null,
+    resumed: of('resumed').length,
     final,
-    state: stopped ? 'stopped' : final ? 'done' : ended ? 'ending' : 'live',
+    state: stopped ? 'stopped' : final ? 'done' : ended || message ? 'ending' : 'live',
     there: last ? last.there : 0,
     stored: last ? last.had + last.added : 0,
     absent: last ? last.gone + last.failed : 0,
@@ -148,6 +155,13 @@ export function liveTotals(streams) {
     streams: streams.length,
     muted: streams.filter((s) => s.mutedAt).length,
     ended: streams.filter((s) => s.endSeenAt).length,
+    messages: streams.filter((s) => s.endSeenAt && s.messageAt).length,
+    asked: streams.filter((s) => s.endSeenAt && (s.messageAt || s.noMessage)).length,
+    ahead: middle(
+      streams
+        .filter((s) => s.endSeenAt && s.messageAt && s.messageAt < s.endSeenAt)
+        .map((s) => s.endSeenAt - s.messageAt),
+    ),
     late: over.filter((s) => s.margin.most < 0).length,
     maybeLate: over.filter((s) => s.margin.most >= 0 && (s.margin.least === null || s.margin.least < 0)).length,
     margins: over.length,
@@ -218,6 +232,8 @@ export function marginText(m) {
 export function liveText(e) {
   if (e.type === 'follow') return `followed: ${LIVE_REASONS[e.why] || e.why}`;
   if (e.type === 'hole') return `no look for ${span(e.ms)} (computer asleep, or browser closed)`;
+  if (e.type === 'message') return "Twitch's message: the stream is over";
+  if (e.type === 'resumed') return 'still live after that message: the stream was only cut for a moment';
   if (e.type === 'ended')
     return `Twitch's API says the stream is over${e.endedAt ? `, ${span(Math.max(0, e.at - e.endedAt))} after its end` : ''}`;
   if (e.type === 'muted')

@@ -955,6 +955,597 @@ export const TEXTS = {
     ru: 'Автосохранение: {channels}',
   },
   'No channels yet.': { es: 'Aún no hay canales.', fr: "Aucune chaîne pour l'instant.", ru: 'Каналов пока нет.' },
+  'What happened': { es: 'Qué ha pasado', fr: "Ce qui s'est passé", ru: 'Что происходило' },
+  'Chosen: {why}': { es: 'Elegido: {why}', fr: 'Choisie\u00a0: {why}', ru: 'Выбран: {why}' },
+  'Save {channel} live': {
+    es: 'Guardar {channel} en directo',
+    fr: 'Sauvegarder {channel} pendant le direct',
+    ru: 'Сохранять {channel} во время эфира',
+  },
+  'The rest is deleted {when}.': {
+    es: 'El resto se elimina {when}.',
+    fr: 'Le reste sera supprimé {when}.',
+    ru: 'Остальное будет удалено {when}.',
+  },
+  'Twitch muted {time}.': {
+    es: 'Twitch silenció {time}.',
+    fr: 'Twitch a coupé le son de {time}.',
+    ru: 'Twitch заглушил {time}.',
+  },
+  'No room for {n} parts in your saved audio: kept here, tried again every hour.': {
+    es: [
+      'No hay sitio para {n} parte en tu audio guardado: se queda aquí y se reintenta cada hora.',
+      'No hay sitio para {n} partes en tu audio guardado: se quedan aquí y se reintenta cada hora.',
+    ],
+    fr: [
+      'Pas de place pour {n} partie dans votre audio sauvegardé\u00a0: gardée ici, nouvel essai toutes les heures.',
+      'Pas de place pour {n} parties dans votre audio sauvegardé\u00a0: gardées ici, nouvel essai toutes les heures.',
+    ],
+    ru: [
+      'Нет места для {n} части в сохранённом звуке: она остаётся здесь, попытка раз в час.',
+      'Нет места для {n} частей в сохранённом звуке: они остаются здесь, попытка раз в час.',
+      'Нет места для {n} частей в сохранённом звуке: они остаются здесь, попытка раз в час.',
+    ],
+  },
+  'Moving that sound to your saved audio next.': {
+    es: 'Ese audio pasará ahora a tu audio guardado.',
+    fr: 'Ce son va passer dans votre audio sauvegardé.',
+    ru: 'Этот звук скоро перейдёт в сохранённый.',
+  },
+  'None of that sound was stored.': {
+    es: 'No se había guardado nada de ese audio.',
+    fr: "Rien de ce son n'avait été stocké.",
+    ru: 'Этот звук не был сохранён.',
+  },
+  'That sound is now in your saved audio.': {
+    es: 'Ese audio ya está en tu audio guardado.',
+    fr: 'Ce son est maintenant dans votre audio sauvegardé.',
+    ru: 'Этот звук теперь среди сохранённого.',
+  },
+  '{n} of {total} parts are now in your saved audio.': {
+    es: '{n} de {total} partes ya están en tu audio guardado.',
+    fr: '{n} parties sur {total} sont maintenant dans votre audio sauvegardé.',
+    ru: 'Среди сохранённого теперь частей: {n} из {total}.',
+  },
+  'Moving the muted sound to your saved audio…': {
+    es: 'Pasando el audio silenciado a tu audio guardado…',
+    fr: 'Déplacement du son coupé vers votre audio sauvegardé…',
+    ru: 'Перенос заглушённого звука в сохранённый…',
+  },
+  'Deleting what was not muted…': {
+    es: 'Eliminando lo que no se silenció…',
+    fr: "Suppression de ce qui n'a pas été coupé…",
+    ru: 'Удаление того, что не заглушено…',
+  },
+  'Stream over: getting the last minutes…': {
+    es: 'Directo terminado: descargando los últimos minutos…',
+    fr: 'Direct terminé\u00a0: récupération des dernières minutes…',
+    ru: 'Эфир окончен: загрузка последних минут…',
+  },
+  'Downloading…': { es: 'Descargando…', fr: 'Téléchargement…', ru: 'Загрузка…' },
+  'No longer saved live: {why}': {
+    es: 'Ya no se guarda en directo: {why}',
+    fr: "N'est plus sauvegardé en direct\u00a0: {why}",
+    ru: 'Больше не сохраняется во время эфира: {why}',
+  },
+  'Stream over: {n} parts missing': {
+    es: ['Directo terminado: falta {n} parte', 'Directo terminado: faltan {n} partes'],
+    fr: ['Direct terminé\u00a0: {n} partie manquante', 'Direct terminé\u00a0: {n} parties manquantes'],
+    ru: [
+      'Эфир окончен: не хватает {n} части',
+      'Эфир окончен: не хватает {n} частей',
+      'Эфир окончен: не хватает {n} частей',
+    ],
+  },
+  'Stream over, all of it is stored.': {
+    es: 'Directo terminado, todo está guardado.',
+    fr: 'Direct terminé, tout est stocké.',
+    ru: 'Эфир окончен, всё сохранено.',
+  },
+  'Nothing muted so far.': {
+    es: 'Nada silenciado por ahora.',
+    fr: "Rien de coupé pour l'instant.",
+    ru: 'Пока ничего не заглушено.',
+  },
+  'Deleted {when} if nothing is.': {
+    es: 'Se elimina {when} si sigue así.',
+    fr: "Supprimé {when} si rien ne l'est.",
+    ru: 'Если так и останется, будет удалено {when}.',
+  },
+  'Stream over: the last minutes are next': {
+    es: 'Directo terminado: ahora los últimos minutos',
+    fr: 'Direct terminé\u00a0: les dernières minutes suivent',
+    ru: 'Эфир окончен: на очереди последние минуты',
+  },
+  'Last download incomplete ({why}). Next one {when}': {
+    es: 'Última descarga incompleta ({why}). La siguiente, {when}',
+    fr: 'Dernier téléchargement incomplet ({why}). Prochain {when}',
+    ru: 'Последняя загрузка неполная ({why}). Следующая {when}',
+  },
+  'Getting what was streamed so far…': {
+    es: 'Descargando lo emitido hasta ahora…',
+    fr: 'Récupération de ce qui a déjà été diffusé…',
+    ru: 'Загрузка того, что уже вышло в эфир…',
+  },
+  'Being saved. Next download {when}': {
+    es: 'Guardándose. Próxima descarga {when}',
+    fr: 'En cours de sauvegarde. Prochain téléchargement {when}',
+    ru: 'Сохраняется. Следующая загрузка {when}',
+  },
+  "{channel}'s stream": { es: 'Directo de {channel}', fr: 'Direct de {channel}', ru: 'Эфир {channel}' },
+  'only the muted sound was kept': {
+    es: 'solo se conservó el audio silenciado',
+    fr: 'seul le son coupé a été gardé',
+    ru: 'оставлен только заглушённый звук',
+  },
+  '{time} of sound': { es: '{time} de audio', fr: '{time} de son', ru: 'звук: {time}' },
+  'nothing stored yet': {
+    es: 'nada guardado aún',
+    fr: "rien de stocké pour l'instant",
+    ru: 'пока ничего не сохранено',
+  },
+  'An older stream': { es: 'Un directo anterior', fr: 'Un direct plus ancien', ru: 'Более ранний эфир' },
+  'No Twitch tab is open. Open one, or turn on "Open a Twitch tab if needed" in Auto-save.': {
+    es: 'No hay ninguna pestaña de Twitch abierta. Abre una o activa «Abrir una pestaña de Twitch si hace falta» en Autoguardado.',
+    fr: "Aucun onglet Twitch n'est ouvert. Ouvrez-en un, ou activez «\u00a0Ouvrir un onglet Twitch si besoin\u00a0» dans Sauvegarde auto.",
+    ru: 'Нет открытой вкладки Twitch. Откройте её или включите «Открывать вкладку Twitch при необходимости» в автосохранении.',
+  },
+  'Your Twitch tabs were open before the extension changed. Reload one.': {
+    es: 'Tus pestañas de Twitch estaban abiertas antes de que cambiara la extensión. Recarga una.',
+    fr: "Vos onglets Twitch étaient ouverts avant la mise à jour de l'extension. Rechargez-en un.",
+    ru: 'Вкладки Twitch были открыты до обновления расширения. Перезагрузите одну из них.',
+  },
+  "The extension isn't allowed on twitch.tv.": {
+    es: 'La extensión no tiene permiso en twitch.tv.',
+    fr: "L'extension n'est pas autorisée sur twitch.tv.",
+    ru: 'Расширению не разрешён доступ к twitch.tv.',
+  },
+  'The Twitch tab is busy or does not answer.': {
+    es: 'La pestaña de Twitch está ocupada o no responde.',
+    fr: "L'onglet Twitch est occupé ou ne répond pas.",
+    ru: 'Вкладка Twitch занята или не отвечает.',
+  },
+  "Sorting {channel}'s VOD": {
+    es: 'Ordenando el VOD de {channel}',
+    fr: 'Tri de la VOD de {channel}',
+    ru: 'Разбор записи {channel}',
+  },
+  'Twitch muted it: the muted sound goes to your saved audio, like any other save.': {
+    es: 'Twitch lo silenció: el audio silenciado pasa a tu audio guardado, como cualquier otro.',
+    fr: 'Twitch en a coupé le son\u00a0: ce son passe dans votre audio sauvegardé, comme les autres.',
+    ru: 'Twitch её заглушил: этот звук переходит в сохранённый, как и любой другой.',
+  },
+  "Cleaning up {channel}'s stream": {
+    es: 'Limpiando el directo de {channel}',
+    fr: 'Nettoyage du direct de {channel}',
+    ru: 'Очистка эфира {channel}',
+  },
+  'What was not muted is deleted.': {
+    es: 'Se elimina lo que no se silenció.',
+    fr: "Ce qui n'a pas été coupé est supprimé.",
+    ru: 'То, что не заглушено, удаляется.',
+  },
+  "Getting the end of {channel}'s stream": {
+    es: 'Descargando el final del directo de {channel}',
+    fr: 'Récupération de la fin du direct de {channel}',
+    ru: 'Загрузка конца эфира {channel}',
+  },
+  "Downloading {channel}'s stream": {
+    es: 'Descargando el directo de {channel}',
+    fr: 'Téléchargement du direct de {channel}',
+    ru: 'Загрузка эфира {channel}',
+  },
+  'Reading the list of parts…': {
+    es: 'Leyendo la lista de partes…',
+    fr: 'Lecture de la liste des parties…',
+    ru: 'Чтение списка частей…',
+  },
+  Off: { es: 'Desactivado', fr: 'Désactivé', ru: 'Выключено' },
+  'Twitch often deletes the sound as soon as it mutes a VOD. Turned on, the sound is stored while the stream is still live, before that can happen.':
+    {
+      es: 'Twitch suele eliminar el audio en cuanto silencia un VOD. Si lo activas, el audio se guarda durante el directo, antes de que eso ocurra.',
+      fr: "Twitch supprime souvent le son dès qu'il coupe une VOD. Une fois activé, le son est stocké pendant le direct, avant que cela n'arrive.",
+      ru: 'Twitch часто удаляет звук сразу, как только заглушает запись. Если включить, звук сохраняется ещё во время эфира, до этого.',
+    },
+  'Add channels in Auto-save first: live saving chooses among them.': {
+    es: 'Añade primero canales en Autoguardado: se elige entre ellos.',
+    fr: "Ajoutez d'abord des chaînes dans Sauvegarde auto\u00a0: le choix se fait parmi elles.",
+    ru: 'Сначала добавьте каналы в автосохранение: выбор идёт среди них.',
+  },
+  'Waiting to download': {
+    es: 'Esperando para descargar',
+    fr: 'En attente de téléchargement',
+    ru: 'Ожидание загрузки',
+  },
+  'Saving {channel} live': {
+    es: 'Guardando {channel} en directo',
+    fr: 'Sauvegarde en direct\u00a0: {channel}',
+    ru: 'Сохранение эфира: {channel}',
+  },
+  'Saving {n} streams live': {
+    es: ['Guardando {n} directo', 'Guardando {n} directos'],
+    fr: ['Sauvegarde de {n} direct', 'Sauvegarde de {n} directs'],
+    ru: ['Сохраняется {n} эфир', 'Сохраняются {n} эфира', 'Сохраняются {n} эфиров'],
+  },
+  'The first download starts in a moment.': {
+    es: 'La primera descarga empieza en un momento.',
+    fr: 'Le premier téléchargement commence dans un instant.',
+    ru: 'Первая загрузка скоро начнётся.',
+  },
+  'Stored up to {ago} · next download {when}': {
+    es: 'Guardado hasta {ago} · próxima descarga {when}',
+    fr: 'Dernière récupération {ago} · prochain téléchargement {when}',
+    ru: 'Последняя загрузка {ago} · следующая {when}',
+  },
+  Ready: { es: 'Listo', fr: 'Prêt', ru: 'Готово' },
+  'None of the chosen channels is live. It starts by itself when one is.': {
+    es: 'Ninguno de los canales elegidos está en directo. Empieza solo cuando lo esté.',
+    fr: "Aucune des chaînes choisies n'est en direct. Tout démarre seul quand l'une d'elles l'est.",
+    ru: 'Ни один из выбранных каналов не в эфире. Всё начнётся само, когда эфир пойдёт.',
+  },
+  'No channel chosen': { es: 'Ningún canal elegido', fr: 'Aucune chaîne choisie', ru: 'Каналы не выбраны' },
+  'Tick at least one channel below.': {
+    es: 'Marca al menos un canal abajo.',
+    fr: 'Cochez au moins une chaîne ci-dessous.',
+    ru: 'Отметьте ниже хотя бы один канал.',
+  },
+  'Automatic takes channels that already lost sound for good. None of yours has so far. To choose yourself, pick "I choose".':
+    {
+      es: 'El modo automático toma los canales que ya perdieron audio para siempre. De momento, ninguno de los tuyos. Para elegir tú, usa «Yo elijo».',
+      fr: "Le mode automatique prend les chaînes qui ont déjà perdu du son pour de bon. Aucune des vôtres pour l'instant. Pour choisir vous-même, prenez «\u00a0Je choisis\u00a0».",
+      ru: 'Автоматически берутся каналы, уже терявшие звук навсегда. Среди ваших таких пока нет. Чтобы выбрать самому, нажмите «Я выбираю».',
+    },
+  '{size} of {limit}': { es: '{size} de {limit}', fr: '{size} sur {limit}', ru: '{size} из {limit}' },
+  'Nearly full: new sound soon stops being stored.': {
+    es: 'Casi lleno: pronto dejará de guardarse audio nuevo.',
+    fr: 'Presque plein\u00a0: bientôt, plus de nouveau son stocké.',
+    ru: 'Почти заполнено: скоро новый звук не будет сохраняться.',
+  },
+  'Room for about {n} h more of live sound': {
+    es: 'Sitio para unas {n} h más de directo',
+    fr: 'Place pour environ {n} h de direct en plus',
+    ru: 'Места ещё примерно на {n} ч эфира',
+  },
+  '{size} of ended streams not counted': {
+    es: '{size} de directos terminados, sin contar',
+    fr: '{size} de directs terminés, non comptés',
+    ru: '{size} от законченных эфиров не в счёт',
+  },
+  'lost {n} parts lately': {
+    es: ['perdió {n} parte últimamente', 'perdió {n} partes últimamente'],
+    fr: ['{n} partie perdue récemment', '{n} parties perdues récemment'],
+    ru: ['недавно потеряна {n} часть', 'недавно потеряно {n} части', 'недавно потеряно {n} частей'],
+  },
+  'about {size} a week': {
+    es: 'unos {size} por semana',
+    fr: 'environ {size} par semaine',
+    ru: 'около {size} в неделю',
+  },
+  'Deleted: only your copy is left': {
+    es: 'Eliminados: solo queda tu copia',
+    fr: 'Supprimés\u00a0: il ne reste que votre copie',
+    ru: 'Удалены: осталась только ваша копия',
+  },
+  '{n} of {total} checked parts deleted': {
+    es: '{n} de {total} partes comprobadas eliminadas',
+    fr: '{n} parties supprimées sur {total} vérifiées',
+    ru: 'Удалено частей: {n} из {total} проверенных',
+  },
+  'Still there at the last check': {
+    es: 'Seguían ahí en la última comprobación',
+    fr: 'Encore là à la dernière vérification',
+    ru: 'При последней проверке ещё были',
+  },
+  'deleted {when}': { es: 'se elimina {when}', fr: 'suppression {when}', ru: 'удаление {when}' },
+  'deleted: {ago}': { es: 'eliminado {ago}', fr: 'supprimé {ago}', ru: 'удалено {ago}' },
+  'Stored here': { es: 'Guardado aquí', fr: 'Stocké ici', ru: 'Хранится здесь' },
+  'In your saved audio': { es: 'En tu audio guardado', fr: 'Dans votre audio sauvegardé', ru: 'Среди сохранённого' },
+  'The rest': { es: 'El resto', fr: 'Le reste', ru: 'Остальное' },
+  'Parts downloaded': { es: 'Partes descargadas', fr: 'Parties téléchargées', ru: 'Загружено частей' },
+  '{n} of {total}': { es: '{n} de {total}', fr: '{n} sur {total}', ru: '{n} из {total}' },
+  Downloaded: { es: 'Descargado', fr: 'Téléchargé', ru: 'Загружено' },
+  'Last download': { es: 'Última descarga', fr: 'Dernier téléchargement', ru: 'Последняя загрузка' },
+  'Stream ended': { es: 'Fin del directo', fr: 'Fin du direct', ru: 'Конец эфира' },
+  'Muted by Twitch': { es: 'Silenciado por Twitch', fr: 'Coupé par Twitch', ru: 'Заглушено Twitch' },
+  'nothing so far': { es: 'nada por ahora', fr: "rien pour l'instant", ru: 'пока ничего' },
+  'Muted parts stored': {
+    es: 'Partes silenciadas guardadas',
+    fr: 'Parties coupées stockées',
+    ru: 'Сохранено заглушённых частей',
+  },
+  "Twitch's own files": { es: 'Archivos de Twitch', fr: 'Fichiers de Twitch', ru: 'Файлы Twitch' },
+  '{n} parts': {
+    es: ['{n} parte', '{n} partes'],
+    fr: ['{n} partie', '{n} parties'],
+    ru: ['{n} часть', '{n} части', '{n} частей'],
+  },
+  '{n} min': { es: '{n} min', fr: '{n} min', ru: '{n} мин' },
+  'in a moment': { es: 'en un momento', fr: 'dans un instant', ru: 'через мгновение' },
+  'in {time}': { es: 'en {time}', fr: 'dans {time}', ru: 'через {time}' },
+  'ticked by you': { es: 'marcado por ti', fr: 'cochée par vous', ru: 'отмечен вами' },
+  'it lost sound before': { es: 'ya perdió audio', fr: 'elle a déjà perdu du son', ru: 'уже терял звук' },
+  'not ticked': { es: 'sin marcar', fr: 'non cochée', ru: 'не отмечен' },
+  'Twitch keeps its sound: not needed': {
+    es: 'Twitch conserva su audio: no hace falta',
+    fr: 'Twitch garde son audio\u00a0: inutile',
+    ru: 'Twitch хранит его звук: не нужно',
+  },
+  'muted before, but nothing was lost': {
+    es: 'silenciado antes, pero no se perdió nada',
+    fr: 'déjà coupée, mais rien de perdu',
+    ru: 'заглушался, но ничего не потеряно',
+  },
+  'never seen muted': { es: 'nunca visto silenciado', fr: 'jamais vue coupée', ru: 'заглушений не замечено' },
+  'no finished stream seen yet': {
+    es: 'aún ningún directo terminado',
+    fr: "aucun direct terminé vu pour l'instant",
+    ru: 'законченных эфиров пока не было',
+  },
+  'auto-save is paused for it': {
+    es: 'su autoguardado está en pausa',
+    fr: 'sa sauvegarde auto est en pause',
+    ru: 'его автосохранение на паузе',
+  },
+  'chosen, but 5 other streams come first': {
+    es: 'elegido, pero otros 5 directos van antes',
+    fr: 'choisie, mais 5 autres directs passent avant',
+    ru: 'выбран, но сначала идут 5 других эфиров',
+  },
+  'little space is left: channels that lose more come first': {
+    es: 'queda poco espacio: van antes los canales que más pierden',
+    fr: 'peu de place\u00a0: les chaînes qui perdent le plus passent avant',
+    ru: 'места мало: сначала каналы, теряющие больше',
+  },
+  'saving during the stream was turned off': {
+    es: 'se desactivó el guardado durante el directo',
+    fr: 'la sauvegarde pendant le direct a été désactivée',
+    ru: 'сохранение во время эфира выключено',
+  },
+  'you deleted it': { es: 'lo eliminaste', fr: "vous l'avez supprimé", ru: 'вы его удалили' },
+  'little space is left, and other channels lose more': {
+    es: 'queda poco espacio y otros canales pierden más',
+    fr: "peu de place, et d'autres chaînes perdent plus",
+    ru: 'места мало, а другие каналы теряют больше',
+  },
+  'its channel left auto-save': {
+    es: 'su canal salió del autoguardado',
+    fr: 'sa chaîne a quitté la sauvegarde auto',
+    ru: 'его канал убран из автосохранения',
+  },
+  'its channel is no longer ticked': {
+    es: 'su canal ya no está marcado',
+    fr: "sa chaîne n'est plus cochée",
+    ru: 'его канал больше не отмечен',
+  },
+  'stored by an earlier install': {
+    es: 'guardado por una instalación anterior',
+    fr: 'stocké par une installation précédente',
+    ru: 'сохранено прошлой установкой',
+  },
+  'Twitch has no sound-only file of it': {
+    es: 'Twitch no tiene un archivo solo de audio',
+    fr: "Twitch n'a pas de fichier audio seul",
+    ru: 'у Twitch нет файла только со звуком',
+  },
+  'no space left': { es: 'no queda espacio', fr: 'plus de place', ru: 'нет места' },
+  'too many downloads failed ({why})': {
+    es: 'fallaron demasiadas descargas ({why})',
+    fr: 'trop de téléchargements ont échoué ({why})',
+    ru: 'слишком много неудачных загрузок ({why})',
+  },
+  'Moving the muted sound failed: {why}': {
+    es: 'No se pudo mover el audio silenciado: {why}',
+    fr: 'Échec du déplacement du son coupé\u00a0: {why}',
+    ru: 'Не удалось перенести заглушённый звук: {why}',
+  },
+  '{n} muted parts moved to your saved audio': {
+    es: ['{n} parte silenciada pasada a tu audio guardado', '{n} partes silenciadas pasadas a tu audio guardado'],
+    fr: [
+      '{n} partie coupée déplacée vers votre audio sauvegardé',
+      '{n} parties coupées déplacées vers votre audio sauvegardé',
+    ],
+    ru: [
+      '{n} заглушённая часть перенесена в сохранённый звук',
+      '{n} заглушённые части перенесены в сохранённый звук',
+      '{n} заглушённых частей перенесено в сохранённый звук',
+    ],
+  },
+  'Checked: {n} of {total} muted parts are stored': {
+    es: 'Comprobado: {n} de {total} partes silenciadas están guardadas',
+    fr: 'Vérifié\u00a0: {n} parties coupées sur {total} sont stockées',
+    ru: 'Проверено: сохранено заглушённых частей {n} из {total}',
+  },
+  'Download failed: {why}': {
+    es: 'Falló la descarga: {why}',
+    fr: 'Échec du téléchargement\u00a0: {why}',
+    ru: 'Загрузка не удалась: {why}',
+  },
+  'First download: {parts}': {
+    es: 'Primera descarga: {parts}',
+    fr: 'Premier téléchargement\u00a0: {parts}',
+    ru: 'Первая загрузка: {parts}',
+  },
+  'Last download: {parts}': {
+    es: 'Última descarga: {parts}',
+    fr: 'Dernier téléchargement\u00a0: {parts}',
+    ru: 'Последняя загрузка: {parts}',
+  },
+  '{n} downloads: {parts}': {
+    es: ['{n} descarga: {parts}', '{n} descargas: {parts}'],
+    fr: ['{n} téléchargement\u00a0: {parts}', '{n} téléchargements\u00a0: {parts}'],
+    ru: ['{n} загрузка: {parts}', '{n} загрузки: {parts}', '{n} загрузок: {parts}'],
+  },
+  'Download: {parts}': { es: 'Descarga: {parts}', fr: 'Téléchargement\u00a0: {parts}', ru: 'Загрузка: {parts}' },
+  'Saving started: {why}': {
+    es: 'Empezó el guardado: {why}',
+    fr: 'Début de la sauvegarde\u00a0: {why}',
+    ru: 'Сохранение начато: {why}',
+  },
+  'Computer asleep or browser closed for {time}': {
+    es: 'Ordenador en reposo o navegador cerrado durante {time}',
+    fr: 'Ordinateur en veille ou navigateur fermé pendant {time}',
+    ru: 'Компьютер спал или браузер был закрыт: {time}',
+  },
+  'The stream ended': { es: 'El directo terminó', fr: "Le direct s'est terminé", ru: 'Эфир закончился' },
+  'Twitch confirmed the end of the stream': {
+    es: 'Twitch confirmó el final del directo',
+    fr: 'Twitch a confirmé la fin du direct',
+    ru: 'Twitch подтвердил конец эфира',
+  },
+  'The stream started again': { es: 'El directo se reanudó', fr: 'Le direct a repris', ru: 'Эфир возобновился' },
+  'Twitch muted {time}': {
+    es: 'Twitch silenció {time}',
+    fr: 'Twitch a coupé le son de {time}',
+    ru: 'Twitch заглушил {time}',
+  },
+  'Clean-up put off: {why}': {
+    es: 'Limpieza aplazada: {why}',
+    fr: 'Nettoyage reporté\u00a0: {why}',
+    ru: 'Очистка отложена: {why}',
+  },
+  '{n} parts that were not muted deleted': {
+    es: ['{n} parte no silenciada eliminada', '{n} partes no silenciadas eliminadas'],
+    fr: ['{n} partie non coupée supprimée', '{n} parties non coupées supprimées'],
+    ru: ['Удалена {n} незаглушённая часть', 'Удалено {n} незаглушённые части', 'Удалено {n} незаглушённых частей'],
+  },
+  'Twitch often deletes the sound as soon as it mutes a VOD. With this on, VOD Unmuter saves the sound while the stream is still live, for channels that often lose it. You can also choose the channels yourself.':
+    {
+      es: 'Twitch suele eliminar el audio en cuanto silencia un VOD. Con esto activado, VOD Unmuter guarda el audio durante el directo, para los canales que suelen perderlo. También puedes elegir tú los canales.',
+      fr: "Twitch supprime souvent le son dès qu'il coupe une VOD. Avec cette option, VOD Unmuter sauvegarde le son pendant le direct, pour les chaînes qui le perdent souvent. Vous pouvez aussi choisir les chaînes vous-même.",
+      ru: 'Twitch часто удаляет звук сразу, как только заглушает запись. С этой настройкой VOD Unmuter сохраняет звук ещё во время эфира — для каналов, которые часто его теряют. Каналы можно выбрать и самому.',
+    },
+  'Downloads: about 100 MB per hour of stream, several GB a day with many channels. Avoid it on a limited connection.':
+    {
+      es: 'Descargas: unos 100 MB por hora de directo, varios GB al día con muchos canales. Evítalo con una conexión limitada.',
+      fr: 'Téléchargements\u00a0: environ 100 Mo par heure de direct, plusieurs Go par jour avec beaucoup de chaînes. À éviter avec une connexion limitée.',
+      ru: 'Загрузка: около 100 МБ за час эфира, несколько ГБ в день при многих каналах. Не включайте при ограниченном трафике.',
+    },
+  'With your channels: about {size} a day.': {
+    es: 'Con tus canales: unos {size} al día.',
+    fr: 'Avec vos chaînes\u00a0: environ {size} par jour.',
+    ru: 'С вашими каналами: около {size} в день.',
+  },
+  'Space: up to 4 GB until the streams end. Then the muted sound goes to your saved audio, and the rest is deleted 3 hours later.':
+    {
+      es: 'Espacio: hasta 4 GB hasta que terminen los directos. Luego el audio silenciado pasa a tu audio guardado y el resto se elimina 3 horas después.',
+      fr: "Place\u00a0: jusqu'à 4 Go jusqu'à la fin des directs. Ensuite, le son coupé passe dans votre audio sauvegardé, et le reste est supprimé 3 heures plus tard.",
+      ru: 'Место: до 4 ГБ, пока эфиры не закончатся. Затем заглушённый звук переходит в сохранённый, а остальное удаляется через 3 часа.',
+    },
+  'Your computer must be on, with the browser open, during the stream. If you have no Twitch tab, one stays open in the background until the stream ends.':
+    {
+      es: 'El ordenador debe estar encendido y el navegador abierto durante el directo. Si no tienes ninguna pestaña de Twitch, una queda abierta en segundo plano hasta que termine.',
+      fr: "Votre ordinateur doit être allumé, navigateur ouvert, pendant le direct. Si vous n'avez pas d'onglet Twitch, il en reste un ouvert en arrière-plan jusqu'à la fin.",
+      ru: 'Во время эфира компьютер должен быть включён, а браузер открыт. Если вкладки Twitch нет, одна останется открытой в фоне до конца эфира.',
+    },
+  'Turn it on to keep sound that Twitch would delete': {
+    es: 'Actívalo para conservar audio que Twitch eliminaría',
+    fr: 'Activez pour garder le son que Twitch supprimerait',
+    ru: 'Включите, чтобы сохранить звук, который Twitch удалил бы',
+  },
+  'Channels that already lost sound for good': {
+    es: 'Canales que ya perdieron audio para siempre',
+    fr: 'Les chaînes qui ont déjà perdu du son pour de bon',
+    ru: 'Каналы, уже терявшие звук навсегда',
+  },
+  'Only the channels you tick below': {
+    es: 'Solo los canales que marques abajo',
+    fr: 'Seulement les chaînes cochées ci-dessous',
+    ru: 'Только каналы, отмеченные ниже',
+  },
+  'Recording details': {
+    es: 'Detalles de la grabación',
+    fr: "Détails de l'enregistrement",
+    ru: 'Подробности записи эфира',
+  },
+  'Delete this recording?': {
+    es: '¿Eliminar esta grabación?',
+    fr: 'Supprimer cet enregistrement\u00a0?',
+    ru: 'Удалить эту запись эфира?',
+  },
+  "{title}: {size}. This can't be undone.": {
+    es: '{title}: {size}. No se puede deshacer.',
+    fr: "{title}\u00a0: {size}. C'est définitif.",
+    ru: '{title}: {size}. Отменить это нельзя.',
+  },
+  "The stream isn't over: it won't be saved live any more.": {
+    es: 'El directo no ha terminado: ya no se guardará.',
+    fr: "Le direct n'est pas fini\u00a0: il ne sera plus sauvegardé.",
+    ru: 'Эфир ещё идёт: он больше не будет сохраняться.',
+  },
+  'Some of its sound is muted and not in your saved audio yet: this can be the only copy.': {
+    es: 'Parte de su audio está silenciada y aún no está en tu audio guardado: esta puede ser la única copia.',
+    fr: "Une partie de son audio est coupée et pas encore dans votre audio sauvegardé\u00a0: c'est peut-être la seule copie.",
+    ru: 'Часть звука заглушена и ещё не среди сохранённого: это может быть единственная копия.',
+  },
+  'Deleting…': { es: 'Eliminando…', fr: 'Suppression…', ru: 'Удаление…' },
+  'This stream is being downloaded right now. Try again in a moment.': {
+    es: 'Este directo se está descargando ahora mismo. Reinténtalo en un momento.',
+    fr: 'Ce direct est en cours de téléchargement. Réessayez dans un instant.',
+    ru: 'Этот эфир сейчас загружается. Попробуйте чуть позже.',
+  },
+  'Not deleted: {why}': { es: 'No se eliminó: {why}', fr: 'Pas supprimé\u00a0: {why}', ru: 'Не удалено: {why}' },
+  'Saved so far: {n} parts that Twitch has deleted since.': {
+    es: [
+      'Salvada hasta ahora: {n} parte que Twitch ya eliminó.',
+      'Salvadas hasta ahora: {n} partes que Twitch ya eliminó.',
+    ],
+    fr: [
+      'Déjà sauvée\u00a0: {n} partie que Twitch a supprimée depuis.',
+      'Déjà sauvées\u00a0: {n} parties que Twitch a supprimées depuis.',
+    ],
+    ru: [
+      'Уже спасена {n} часть, которую Twitch потом удалил.',
+      'Уже спасены {n} части, которые Twitch потом удалил.',
+      'Уже спасено {n} частей, которые Twitch потом удалил.',
+    ],
+  },
+  '{n} parts were deleted before they could be saved. Saving during the stream could help.': {
+    es: [
+      '{n} parte se eliminó antes de poder guardarla. Guardar durante el directo podría ayudar.',
+      '{n} partes se eliminaron antes de poder guardarlas. Guardar durante el directo podría ayudar.',
+    ],
+    fr: [
+      '{n} partie a été supprimée avant de pouvoir être sauvegardée. Sauvegarder pendant le direct pourrait aider.',
+      '{n} parties ont été supprimées avant de pouvoir être sauvegardées. Sauvegarder pendant le direct pourrait aider.',
+    ],
+    ru: [
+      '{n} часть была удалена до сохранения. Может помочь сохранение во время эфира.',
+      '{n} части были удалены до сохранения. Может помочь сохранение во время эфира.',
+      '{n} частей было удалено до сохранения. Может помочь сохранение во время эфира.',
+    ],
+  },
+  'Save during the stream?': {
+    es: '¿Guardar durante el directo?',
+    fr: 'Sauvegarder pendant le direct\u00a0?',
+    ru: 'Сохранять во время эфира?',
+  },
+  'Turn on': { es: 'Activar', fr: 'Activer', ru: 'Включить' },
+  'See how': { es: 'Ver cómo', fr: 'Voir comment', ru: 'Подробнее' },
+  'Save during the stream': {
+    es: 'Guardar durante el directo',
+    fr: 'Sauvegarder pendant le direct',
+    ru: 'Сохранять во время эфира',
+  },
+  Automatic: { es: 'Automático', fr: 'Automatique', ru: 'Автоматически' },
+  'I choose': { es: 'Yo elijo', fr: 'Je choisis', ru: 'Я выбираю' },
+  Download: { es: 'Descarga', fr: 'Téléchargement', ru: 'Загрузка' },
+  Stored: { es: 'Almacenado', fr: 'Stocké', ru: 'Хранится' },
+  'Nothing stored yet. Recordings show here as soon as the first one starts.': {
+    es: 'Aún no hay nada. Las grabaciones aparecen aquí en cuanto empieza la primera.',
+    fr: "Rien pour l'instant. Les enregistrements apparaissent ici dès que le premier commence.",
+    ru: 'Пока ничего нет. Записи эфиров появятся здесь, как только начнётся первая.',
+  },
+  'When Twitch mutes a VOD, its muted sound moves to your saved audio and plays like any other save. What was not muted is deleted 3 hours after the stream.':
+    {
+      es: 'Cuando Twitch silencia un VOD, el audio silenciado pasa a tu audio guardado y suena como cualquier otro. Lo que no se silenció se elimina 3 horas después del directo.',
+      fr: "Quand Twitch coupe une VOD, le son coupé passe dans votre audio sauvegardé et se lit comme les autres. Ce qui n'a pas été coupé est supprimé 3 heures après le direct.",
+      ru: 'Когда Twitch заглушает запись, этот звук переходит в сохранённый и воспроизводится как любой другой. То, что не заглушено, удаляется через 3 часа после эфира.',
+    },
+  'Channels saved live <1></1>': {
+    es: 'Canales guardados en directo <1></1>',
+    fr: 'Chaînes sauvegardées en direct <1></1>',
+    ru: 'Каналы, сохраняемые во время эфира <1></1>',
+  },
 };
 
 startTexts([SHARED, TEXTS]);

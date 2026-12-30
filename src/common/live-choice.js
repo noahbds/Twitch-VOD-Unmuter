@@ -1,4 +1,4 @@
-// Shared by the background, the storage worker and the Dev page. Pure: saving
+// Shared by the background, the storage worker, the menu and the Dev page. Pure: saving
 // the sound while a stream is live (docs/IDEAS.md, 21): its limits, and which
 // auto-save channels are saved live, with the reason for each.
 import { lastingOf } from './channel-lasting.js';
@@ -6,12 +6,33 @@ import { isPaused } from './settings-defaults.js';
 
 /** Minutes between two catch-ups of a stream. */
 export const LIVE_EVERY_MINUTES = 10;
-/** Streams followed at once. The prototype follows one; the design says 5 in automatic. */
-export const LIVE_AT_ONCE = 1;
+/** Streams followed at once in automatic, those that lose the most first. Channels ticked by the user aren't limited. */
+export const LIVE_AT_ONCE = 5;
+/** Parts of one catch-up (20 minutes of stream): the rest follows, after any stream that is ending. */
+export const LIVE_PARTS_AT_ONCE = 120;
 /** The most the sound of streams not over yet may take. What waits after the end is deleted within hours. */
 export const LIVE_LIMIT_BYTES = 4e9;
+/** What an hour of stream weighs (measured 2026-12-30 on 8 streams: about 85 MB downloaded, 75 MB stored; the dearest 100). */
+export const LIVE_BYTES_PER_HOUR = 100e6;
 /** Left free in twitch.tv's storage for the real saves and the browser. */
 export const LIVE_KEEP_FREE_BYTES = 2e9;
+/**
+ * Streams that may be followed at once in automatic, with this much room
+ * (store-worker/live-db.js liveSpace): fewer and fewer in the last fifth, so
+ * that what is left goes to the channels that lose the most.
+ */
+export function placesFor(space) {
+  const limit = (space && space.limit) || LIVE_LIMIT_BYTES;
+  const free = ((space && space.room) ?? limit) / LIVE_LIMIT_BYTES;
+  return free >= 0.2 ? LIVE_AT_ONCE : Math.max(1, Math.ceil(free * 5 * LIVE_AT_ONCE));
+}
+/** How long Twitch's API is given to confirm its message of a stream's end. */
+const CONFIRM_MS = 10 * 6e4;
+/** The VODs of a background record (liveState) being saved live, or whose end isn't confirmed or stored yet. */
+export const followedLive = (state) =>
+  Object.values((state && state.streams) || {})
+    .filter((s) => !s.stopped && (!s.final || (s.messageAt && !s.endSeenAt && Date.now() - s.messageAt < CONFIRM_MS)))
+    .map((s) => s.vodId);
 /** How long sound that wasn't muted is kept after the stream. */
 export const LIVE_WAIT_HOURS = 3;
 
@@ -26,7 +47,7 @@ export const LIVE_REASONS = {
   unknown: 'no finished stream seen yet',
   paused: 'auto-save is paused for it',
   over: 'too many streams at once',
-  full: 'no space left',
+  full: 'little space is left: channels that lose more come first',
 };
 
 /**
@@ -46,16 +67,29 @@ export function lossesOf(state, login) {
   return out;
 }
 
+/** What saving a channel's streams live would have downloaded in the last 7 days, from the VODs auto-save saw. */
+export function weekBytes(state, login, now) {
+  const from = now - 7 * 864e5;
+  let ms = 0;
+  for (const v of Object.values((state && state.vods) || {})) {
+    const start = Date.parse(v.createdAt);
+    if (v.channel !== login || !(start > 0) || (!v.live && !v.endedAt)) continue;
+    ms += Math.max(0, (v.live ? now : v.endedAt) - Math.max(start, from));
+  }
+  return (ms / 36e5) * LIVE_BYTES_PER_HOUR;
+}
+
 /** Whether a channel would be saved live, and why: { chosen, reason, vods, muted, lost }. */
 function verdict(settings, state, login) {
   const known = lossesOf(state, login);
   const say = (chosen, reason) => Object.assign({ login, chosen, reason }, known);
   if (isPaused(settings, login)) return say(false, 'paused');
+  const lasts = lastingOf((state.channels || {})[login]) === 'long';
   if (settings.liveSave === 'manual') {
     const ticked = !!((settings.channelRules || {})[login] || {}).live;
-    return say(ticked, ticked ? 'ticked' : 'unticked');
+    return Object.assign(say(ticked, ticked ? 'ticked' : 'unticked'), lasts ? { lasts } : null);
   }
-  if (lastingOf((state.channels || {})[login]) === 'long') return say(false, 'lasts');
+  if (lasts) return say(false, 'lasts');
   if (known.lost) return say(true, 'lost');
   if (known.muted) return say(false, 'whole');
   return say(false, known.vods ? 'unmuted' : 'unknown');
