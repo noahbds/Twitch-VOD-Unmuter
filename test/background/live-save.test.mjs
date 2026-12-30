@@ -180,9 +180,16 @@ test('the end: a last catch-up at once, again until Twitch closes the list, then
   await look({ live: false, endedAt: now - 3 * MIN, mutedSec: 360, ranges: [[60, 360]] });
   assert.equal(tab.sent[6].act, 'compare', 'again when more is muted');
   await report({ act: 'compare', muted: 36, stored: 36, missing: 0, parts: [], left: {} });
+  now += 11 * MIN;
+  await liveTick();
+  assert.equal(tab.sent[7].why, 'later', 'once more when Twitch has had time to delete');
+  await report({ act: 'compare', muted: 36, stored: 36, missing: 0, parts: [], left: {} });
+  now += 11 * MIN;
+  await liveTick();
+  assert.equal(tab.sent.length, 8);
   assert.deepEqual(
     events().filter((t) => !['catchUp', 'hole'].includes(t)),
-    ['follow', 'ended', 'muted', 'compare', 'muted', 'compare'],
+    ['follow', 'ended', 'muted', 'compare', 'muted', 'compare', 'compare'],
   );
 });
 

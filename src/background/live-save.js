@@ -15,7 +15,7 @@ import { closeOwnTabIfIdle, pickTab, ping, sendTo } from './work-tab.js';
 // streams: { vodId: { vodId, channel, title, streamedAt, followedAt, live,
 // endedAt, endSeenAt, mutedSec, ranges, mutedSeenAt, lastAt (the last
 // catch-up), there, stored, container, fails, final (the last catch-up is
-// done), endTries, comparedSec, stopped (why) } } }.
+// done), endTries, comparedSec, compareAgainAt, stopped (why) } } }.
 // session liveTask: what a tab is doing, { act, why, vodId, tabId, at }.
 
 /** Listeners for each step (the dev version records them): ({ type, at, vodId, channel, … }). */
@@ -36,6 +36,8 @@ const EARLY_MS = 30e3;
 const END_TRIES = 3;
 const END_AGAIN_MS = 6e4;
 const MAX_FAILS = 6;
+/** Twitch can delete the files a minute after the muting: compared again this much later. */
+const COMPARE_AGAIN_MS = 10 * 6e4;
 /** Streams whose record is kept once they are over. */
 const STREAMS_KEPT = 40;
 
@@ -91,7 +93,8 @@ watchListeners.push(noteLook);
 export function dueFor(s, now, slept) {
   if (s.stopped) return null;
   if (!s.live && !s.final) return s.endTries && now - s.lastAt < END_AGAIN_MS ? null : { act: 'catchUp', why: 'end' };
-  if (s.final) return s.mutedSec > (s.comparedSec || 0) ? { act: 'compare', why: 'muted' } : null;
+  if (s.final && s.mutedSec > (s.comparedSec || 0)) return { act: 'compare', why: 'muted' };
+  if (s.final) return s.compareAgainAt && now >= s.compareAgainAt ? { act: 'compare', why: 'later' } : null;
   if (!s.lastAt) return { act: 'catchUp', why: 'first' };
   if (now - s.lastAt < LIVE_EVERY_MINUTES * 6e4 - EARLY_MS) return null;
   return { act: 'catchUp', why: slept ? 'awake again' : `${LIVE_EVERY_MINUTES} minutes` };
@@ -270,7 +273,10 @@ export async function liveDone(result) {
     if (!s) return;
     if (task.act === 'compare') {
       s.compareTries = result.error ? (s.compareTries || 0) + 1 : 0;
-      if (!result.error || s.compareTries >= END_TRIES) s.comparedSec = task.mutedSec;
+      if (!result.error || s.compareTries >= END_TRIES) {
+        s.comparedSec = task.mutedSec;
+        s.compareAgainAt = task.why === 'later' ? null : Date.now() + COMPARE_AGAIN_MS;
+      }
     } else noteCatchUp(s, result, task);
     const { space, vodId, act, ...rest } = result;
     emit(

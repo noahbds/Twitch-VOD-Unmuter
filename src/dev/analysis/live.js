@@ -223,7 +223,7 @@ export function liveText(e) {
   if (typeof e.left === 'string') return `left to auto-save: ${e.left}`;
   if (e.type === 'compare') {
     const c = compareOf(e);
-    return `${c.stored} of ${plural(c.muted, 'muted part')} stored; of ${c.asked} asked, ${c.rescued} stored here and gone at Twitch, ${c.lost} in neither place`;
+    return `${e.why === 'later' ? 'asked again later: ' : ''}${c.stored} of ${plural(c.muted, 'muted part')} stored; of ${c.asked} asked, ${c.rescued} stored here and gone at Twitch, ${c.lost} in neither place`;
   }
   return [
     `catch-up (${e.why}): ${plural(e.added, 'part')} added, ${e.had + e.added} of ${e.there} stored, ${mb(e.bytes)} in ${span(e.ms)}`,

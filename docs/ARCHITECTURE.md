@@ -348,6 +348,15 @@ src/pages/dev/         the Dev page: dev.html, dev.js
   tabs/                one file per tab (*-tab.js)
 ```
 
+**Live saving** (a prototype, only in a dev install; `docs/IDEAS.md`, 21) saves the
+sound of a stream before Twitch mutes it. The background chooses the stream and
+says when (`background/live-save.js`, `common/live-choice.js`), a Twitch tab
+downloads (`hook/page-only/live-recorder.js`), and the storage worker keeps it in
+a database of its own, `vod-unmuter-live` (`store-worker/live-db.js`). It is
+turned on in the menu (`menu/auto-save/live-save-dev.js`). What it did is recorded
+by `collect/background/live-watch.js`, counted by `analysis/live.js`, and shown
+in the *Live saving* tab.
+
 **Two builds.** `npm run build` writes the release builds (`dist/chrome/`,
 `dist/firefox/`) and the dev version (`dist/chrome-dev/`, `dist/firefox-dev/`,
 and `-dev` zips). The dev tools come in through the `*-tools.js` modules of

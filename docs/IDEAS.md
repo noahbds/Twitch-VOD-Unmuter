@@ -326,8 +326,9 @@ prototype is judged.
 - The muting: when it was seen, which parts, and **the margin**: how long the last part
   was safe before it. Negative means too late.
 - The sorting: parts moved to the real saves, parts missing and why, parts deleted.
-- The result: **parts saved that would have been lost**, by asking Twitch once at the
-  muting which files are still there.
+- The result: **parts saved that would have been lost**, by asking Twitch which files
+  are still there, at the muting and again 10 minutes later. Once isn't enough: see
+  *The prototype*.
 
 **Totals and graphs**
 
@@ -357,12 +358,59 @@ prototype is judged.
 recorded, in the background, the page and the storage worker), `src/dev/analysis/live.js`
 (the numbers) and `src/dev/analysis/findings/` (the problems).
 
+#### The prototype (step 1)
+
+Measured on 2026-12-30 with the extension itself, on real streams, without an account.
+Eight `.ts` streams of channels muted before were followed at once in Chrome, with a
+copy of the build whose limit of one stream was raised.
+
+| What | Result |
+|---|---|
+| Followed | 8 streams for 75 minutes, 31 hours of sound: 60 catch-ups, none failed, no part missing |
+| First catch-up | 1.7 to 3.9 hours of stream in 8 to 66 seconds |
+| Every 10 minutes | About 60 parts, in 1.1 seconds (half of them under that; at most 6.4) |
+| Downloaded | 101 MB per hour of stream, stored as 75 MB |
+| Time per part | 8 ms to take the sound out, 1 ms to store it. Page memory: up to 62 MB |
+| Same sound as Twitch's files | Yes, on 16 parts of 16 downloaded again |
+| Muted | The 3 streams that ended. **113 muted parts of 113 were stored** |
+| Firefox | One stream: 0.55 hour in 4.3 seconds, and 3 parts of 3 the same |
+
+The three ends (the end was seen by the API, 40 to 68 seconds after it):
+
+| Muted parts | Last part stored | Twitch's files |
+|---|---|---|
+| 76 | 28 to 58 seconds before the muting | Audio-only still there 5 seconds after the muting was seen. 80 seconds after: none, in any quality (19 parts asked) |
+| 18 | From 29 seconds before the muting was seen to 1 second too late | Audio-only still there 2 seconds after. 25 seconds after: none (5 parts asked) |
+| 19 | **At least 1 second too late:** the end and the muting were in the same answer, 45 seconds after the end | 18 of the 19 gone 2 seconds after |
+
+- **The last catch-up can lose the race** with a look every 2 minutes. Nothing was lost
+  the third time only because the muted parts were older than the last 20 added. Step 2
+  (Twitch's message) is needed.
+- **Asking Twitch once at the muting isn't enough:** the files can go a minute later. The
+  first version counted 0 rescued on the first two streams. It now asks again 10
+  minutes later (tested, but not seen yet on a real muted stream).
+
+What it does otherwise than written above:
+
+- **One stream at a time** (`LIVE_AT_ONCE`), the one that loses the most.
+- **The end is seen by auto-save's look at the API,** every 2 minutes: Twitch's
+  message is step 2.
+- **Nothing is deleted** and nothing goes to the real saves (step 3). When it is full, it
+  stops. Only the Dev page's *Clear everything* empties it, with the real saves.
+- **It leaves 2 GB free** in twitch.tv's storage for the real saves, so the limit can be
+  under 4 GB.
+- **Turned on in the dev version's menu** (Auto-save, Options), with the warning.
+
+Not measured yet: `.mp4` recordings, a real sleep of the computer, a slow computer or
+connection, Firefox over a whole stream.
+
 #### Order of work
 
 Each step can be tested alone. After 3.4.0: ideas 1, 2 and 17 make storing safer
 first.
 
-1. Dev version only: catch-ups and the separate database, for one channel, **with the
+1. **Built on 2026-12-30** (on a branch of `dev-debugging`; see *The prototype*). Dev
+   version only: catch-ups and the separate database, for one channel, **with the
    Dev page's tab**. Nothing is moved to the real saves. Compare with Twitch's files
    after the end.
 2. The end of the stream: Twitch's message, the API as a fallback, and the last
