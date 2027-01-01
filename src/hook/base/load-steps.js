@@ -62,6 +62,7 @@ export function startStep(name) {
   };
 }
 
+/** "5.8 s". */
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 /** One step, in words: "12:03:04 access token: 200 after 0.3 s; …; player answered after 0.4 s". */
 function stepText(s, now) {

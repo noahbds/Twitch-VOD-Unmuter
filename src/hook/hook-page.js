@@ -9,6 +9,7 @@ import './page-only/auto-save-runner.js';
 import { hookPlayerWorkers } from './page-only/worker-injection.js';
 import { startPageBridge } from './page-only/page-bridge.js';
 import { startStoreRelay } from './page-only/store-relay.js';
+import { watchVodAfterLive } from './page-only/vod-after-live.js';
 
 // How it works:
 //  1. When Twitch loads a VOD playlist, every muted segment ("123-muted.ts")
@@ -37,3 +38,4 @@ import { startStoreRelay } from './page-only/store-relay.js';
 hookPlayerWorkers('self.__vodUnmuterTab = ' + JSON.stringify(globalThis.__vodUnmuterTab) + ';\n' + __VU_WORKER_HOOK__);
 startStoreRelay();
 startPageBridge();
+watchVodAfterLive();

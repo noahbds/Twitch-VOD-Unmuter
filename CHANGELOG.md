@@ -14,6 +14,15 @@
   in a file the extension had given up asking for (480p, or a kind of file
   refused for the VOD's other parts). Every such file is now asked for once
   before a part is called deleted.
+- Fewer lost requests: on most VODs, audio-only's original file is asked for
+  before its backup, which is nearly never there.
+
+## 3.3.3 (2027-01-01)
+
+- **Live streams: the extension no longer touches their player.** It added its
+  code there too, for nothing, which may be why streams could stay on a black
+  screen while it was on. It now only does so for VODs.
+  - A VOD opened from a live page may load a second time, once, to be unmuted.
 - **Fixed: the menu said the extension wasn't allowed on twitch.tv when it was**,
   and auto-save stopped, if the browser allowed it on www.twitch.tv only (Chrome:
   *Site access*). That message also named Firefox in every browser.
@@ -24,8 +33,6 @@
   - It is about the Twitch tab you looked at last. It could be about the
     extension's own background tab.
   - The player is no longer missing from it when the browser's storage hangs.
-- Fewer lost requests: on most VODs, audio-only's original file is asked for
-  before its backup, which is nearly never there.
 
 ## 3.3.2 (2026-12-29)
 

@@ -2,8 +2,9 @@
 // (from Twitch's original, another quality, or a saved copy) when it can be.
 
 import { scope } from '../../common/global-scope.js';
-import { known, realFetch, saveMode, savingOn, segments } from '../base/hook-state.js';
+import { IS_PAGE, known, realFetch, saveMode, savingOn, segments } from '../base/hook-state.js';
 import { describeArg, log } from '../base/hook-log.js';
+import { isLivePage } from '../../common/live-page.js';
 import { startStep } from '../base/load-steps.js';
 import { noteOurs } from '../base/other-code.js';
 import { timeLimit } from '../base/timed-fetch.js';
@@ -325,8 +326,12 @@ async function notedSegment(seg, input, init) {
   }
 }
 
-/** The hook's fetch: muted parts' files and playlists are answered here, the rest passed on. */
+/**
+ * The hook's fetch: muted parts' files and playlists are answered here, the
+ * rest passed on. On a live page (common/live-page.js) everything is.
+ */
 scope.fetch = function (input, init) {
+  if (IS_PAGE && scope.location && isLivePage(scope.location.href)) return realFetch.call(scope, input, init);
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input && input.url;
   if (url && jobs.length) noteActivity(url);
   const seg = url && segments.get(url);

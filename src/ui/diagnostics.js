@@ -65,11 +65,13 @@ function loadingLines(replies, workers) {
   const message = playerMessage();
   const others = replies.map(othersLine).filter(Boolean);
   const errors = workers.map((w) => w.error).filter(Boolean);
-  const unhooked = workers.filter((w) => !w.hooked).length;
+  const unhooked = workers.filter((w) => !w.hooked && !w.live).length;
+  const live = workers.filter((w) => !w.hooked && w.live).length;
   return [
     ...(message ? [`- Twitch's player says: ${message}`] : []),
     `- Tab: opened ${Math.round(performance.now() / 1000)} s ago, ${document.visibilityState}`,
     `- Player workers seen starting: ${workers.length}` +
+      (live ? `, ${live} left alone (live page)` : '') +
       (unhooked ? `, ${unhooked} without the extension` : '') +
       (errors.length ? `, errors: ${errors.join('; ')}` : ''),
     `- Browser functions changed by other code: ${others.join('; ') || 'none'}`,

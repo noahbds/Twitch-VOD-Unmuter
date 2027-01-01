@@ -205,6 +205,21 @@ Why some code looks unusual:
 - No remote code, no eval, no analytics. Data stays in the browser (see the privacy policy).
 ```
 
+### Release notes for version 3.3.3
+
+In English only.
+
+```
+Fixed:
+• The menu could say the extension isn't allowed on twitch.tv when it is, and auto-save stopped, if the browser allowed it on www.twitch.tv only.
+
+Changed:
+• On live streams, the extension leaves Twitch's player alone: it could get in its way. It only works in the player of VODs.
+
+Improved:
+• The diagnostic report (Help tab) says much more about a video that stays black or keeps loading.
+```
+
 ### Release notes for version 3.3.2
 
 In English only.
