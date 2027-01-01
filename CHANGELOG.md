@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.3.3 (in progress: not released yet)
+## 3.3.3 (2027-01-01)
 
 - **Live streams: the extension no longer touches their player.** It added its
   code there too, for nothing, which may be why streams could stay on a black
