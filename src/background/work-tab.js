@@ -70,6 +70,7 @@ let picking = Promise.resolve();
  * no page of it would answer), or null (none open, and `open` is false).
  * `front`: prefer the tab the user is looking at (the menu); otherwise one
  * they aren't (auto-save).
+ * `viewed`: never our own (the diagnostic report is about the viewer's page).
  * `current`: only one whose page runs this build's code (auto-save), or our
  * own; { oldPage: true } when the open ones don't and `open` is false.
  * One at a time: two requests at once (the menu and an auto-save run) would
@@ -87,14 +88,18 @@ function queued(fn) {
 }
 
 /** pickTab, once it's its turn. */
-async function pickTabNow({ open, front = false, current = false } = {}) {
+async function pickTabNow({ open, front = false, current = false, viewed = false } = {}) {
   if (!(await hasTwitchAccess(api))) return { noAccess: true };
   const own = await ownTabNow();
-  if (own) return { tab: own, opened: true };
+  if (own && !viewed) return { tab: own, opened: true };
   await closeStrayNow();
   const tabs = (await api.tabs.query({ url: TWITCH_TABS }).catch(() => [])).filter((t) => !isWorkTab(t));
   if (tabs.length) {
-    tabs.sort(front ? (a, b) => b.active - a.active : (a, b) => a.active - b.active || a.audible - b.audible);
+    tabs.sort(
+      front
+        ? (a, b) => b.active - a.active || (b.lastAccessed || 0) - (a.lastAccessed || 0)
+        : (a, b) => a.active - b.active || a.audible - b.audible,
+    );
     const usable = current ? await Promise.all(tabs.map(runsThisBuild)) : [true];
     const i = usable.indexOf(true);
     if (i >= 0) return { tab: tabs[i], opened: false };

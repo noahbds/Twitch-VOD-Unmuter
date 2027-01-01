@@ -23,6 +23,19 @@ export async function hasTwitchAccess(api) {
   }
 }
 
+/** Each Twitch site the extension asks for, and whether it has it: "www yes, m no, …" (the diagnostic report). */
+export async function accessBySite(api) {
+  const one = async (origin) => {
+    const has = await api.permissions.contains({ origins: [origin] }).catch(() => null);
+    return `${origin.slice(8).split('.')[0]} ${has === null ? '?' : has ? 'yes' : 'NO'}`;
+  };
+  try {
+    return (await Promise.all(TWITCH_ORIGINS.map(one))).join(', ');
+  } catch (e) {
+    return 'unknown';
+  }
+}
+
 /** Asks for Twitch access. Only from a click: browsers require one. */
 export async function askTwitchAccess(api) {
   try {

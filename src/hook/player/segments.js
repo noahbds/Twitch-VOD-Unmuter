@@ -4,6 +4,8 @@
 import { scope } from '../../common/global-scope.js';
 import { known, realFetch, saveMode, savingOn, segments } from '../base/hook-state.js';
 import { describeArg, log } from '../base/hook-log.js';
+import { startStep } from '../base/load-steps.js';
+import { noteOurs } from '../base/other-code.js';
 import { timeLimit } from '../base/timed-fetch.js';
 import { extractAudio, spliceAudio } from '../../media/transport-stream.js';
 import { adtsInfo, muxAdts, packetsToAdts, splitAdts } from '../../media/adts-muxer.js';
@@ -88,7 +90,7 @@ async function spliced(seg, input, init, audio, ownInit) {
  *   (network problem, or no answer in time: partLimits), it isn't settled:
  *   it's checked again later.
  */
-async function fetchSegment(seg, input, init) {
+async function fetchSegment(seg, input, init, step) {
   const job = seg.job;
   const playerSignal = (init && init.signal) || (input && input.signal);
   const aborted = () => playerSignal && playerSignal.aborted;
@@ -96,13 +98,15 @@ async function fetchSegment(seg, input, init) {
   const t0 = Date.now();
   const limitFor = (ms) => timeLimit(Math.max(0, Math.min(ms, t0 + partLimits.all - Date.now())), playerSignal);
   const steps = [];
-  const played = (how) =>
+  const played = (how) => {
+    step.note(how);
     log(
       'debug',
       `${jobName(job)}: playing ${partName(seg)}: ${how}` +
         (steps.length ? ` · before that: ${steps.join(', ')}` : '') +
         ` · answered the player in ${Date.now() - t0} ms`,
     );
+  };
 
   const own =
     seg.source && !seg.source.includes('/') && seg.source !== 'saved'
@@ -308,11 +312,25 @@ function confirm(seg, source) {
   if (changed && seg.job.finished) scheduleResult(seg.job);
 }
 
+/** fetchSegment, noted for the diagnostic report. */
+async function notedSegment(seg, input, init) {
+  const step = startStep({ kind: 'file', what: `muted ${partName(seg)}` });
+  try {
+    const res = await fetchSegment(seg, input, init, step);
+    step.given();
+    return res;
+  } catch (e) {
+    step.failed(e);
+    throw e;
+  }
+}
+
 /** The hook's fetch: muted parts' files and playlists are answered here, the rest passed on. */
 scope.fetch = function (input, init) {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input && input.url;
   if (url && jobs.length) noteActivity(url);
   const seg = url && segments.get(url);
-  if (seg) return fetchSegment(seg, input, init);
+  if (seg) return notedSegment(seg, input, init);
   return handleOther(input, init, url);
 };
+noteOurs('fetch');
