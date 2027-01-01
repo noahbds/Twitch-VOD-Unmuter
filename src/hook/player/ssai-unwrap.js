@@ -65,8 +65,8 @@ function stripSsaiFromGqlBody(rawReqBody) {
   return touched ? JSON.stringify(parsed) : rawReqBody;
 }
 
-/** The answer with a VOD's token: when it has ads put in by Twitch's servers, asks for one without. Else, or if that fails, as it was. */
-export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
+/** The answer with a VOD's token: when it has ads put in by Twitch's servers, asks for one without. Else, or if that fails, as it was. `note`: told how it went, for the diagnostic report. */
+export async function maybeStripVodSsai(input, init, url, res, rawReqBody, note = () => {}) {
   if (!res.ok || !rawReqBody || !/(?:videoPlaybackAccessToken|PlaybackAccessToken)/.test(rawReqBody)) return res;
   let limit = null;
   try {
@@ -89,10 +89,13 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
       const t2 = await limit.race(r2.clone().text());
       if (t2.includes('videoPlaybackAccessToken') && !hasVodSsai(t2)) {
         log('info', 'VOD access token: switched from Twitch SSAI to the direct VOD playlist');
+        note('with ads, replaced by one without');
         return r2;
       }
     }
+    note(`with ads, kept: asked for one without, ${r2.ok ? 'not given' : `refused (${r2.status})`}`);
   } catch (e) {
+    note(`with ads, kept: asked for one without, ${(e && e.message) || e}`);
   } finally {
     if (limit) limit.done();
   }
@@ -102,9 +105,9 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
 /**
  * The direct playlist for an SSAI master playlist, or null (then Twitch's
  * answer is used). The token is asked with the viewer's login when there is
- * one: anonymous tokens stop at 1080p (ssai-token.js).
+ * one: anonymous tokens stop at 1080p (ssai-token.js). `note`: as above.
  */
-export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
+export async function maybeUnwrapWeaverMaster(playlistUrl, text, init, note = () => {}) {
   const idMatch = String(playlistUrl || '').match(VOD_MASTER_RE);
   if (!idMatch || !/\/v\d+\/vod\//.test(text)) return null;
   const limit = timeLimit(bypassLimit.ms, init && init.signal);
@@ -119,20 +122,28 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
       return { status: r.status, tok: (j && j.data && j.data.videoPlaybackAccessToken) || null };
     };
     const got = await limit.race(bestToken(askToken, viewerAuth()));
-    if (got.status && got.status !== 200) return null;
     const tok = got.tok;
-    if (!tok || !tok.value || !tok.signature) return null;
+    if ((got.status && got.status !== 200) || !tok || !tok.value || !tok.signature) {
+      note(`with ads, kept: no token for one without (${got.status || 'no status'})`);
+      return null;
+    }
     const u2 = new URL(playlistUrl);
     u2.searchParams.set('sig', tok.signature);
     u2.searchParams.set('token', tok.value);
     const r2 = await limit.race(realFetch.call(scope, u2.href, { signal: limit.signal }));
-    if (!r2.ok) return null;
+    if (!r2.ok) {
+      note(`with ads, kept: the one without was refused (${r2.status})`);
+      return null;
+    }
     const t2 = await limit.race(r2.clone().text());
     if (t2.includes('#EXT-X-STREAM-INF') && !/\/v\d+\/vod\//.test(t2)) {
       log('info', `VOD ${idMatch[1]}: switched master playlist from Twitch SSAI to the direct VOD playlist`);
+      note('with ads, replaced by the one without');
       return { res: r2, text: t2, url: r2.url || u2.href };
     }
+    note('with ads, kept: the other one had ads too');
   } catch (e) {
+    note(`with ads, kept: ${(e && e.message) || e}`);
   } finally {
     limit.done();
   }

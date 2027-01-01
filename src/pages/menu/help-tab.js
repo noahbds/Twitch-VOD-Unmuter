@@ -4,6 +4,8 @@
 import { followedTaken, isPaused } from '../../common/settings-defaults.js';
 import { shownError } from '../../common/stored-errors.js';
 import { browserName, issueUrl } from '../../common/problem-report.js';
+import { accessBySite } from '../../common/host-access.js';
+import { VU_AUTO_PROGRESS } from '../../common/messages.js';
 import { t, tn } from '../../common/translate.js';
 import { $, api, askBackground } from '../page-parts/background-request.js';
 
@@ -97,9 +99,35 @@ function namesOf(set) {
     : all.join(', ');
 }
 
+/** The report's lines only the menu can write: allowed sites, open Twitch tabs, what auto-save does now. */
+async function browserLines() {
+  const tabs = await api.tabs.query({ url: 'https://www.twitch.tv/*' }).catch(() => []);
+  const ours = tabs.filter((x) => /#vod-unmuter-/.test(x.url || '')).length;
+  const asleep = tabs.filter((x) => x.discarded).length;
+  const loading = tabs.filter((x) => x.status === 'loading').length;
+  const run = await api.runtime.sendMessage({ vu: VU_AUTO_PROGRESS }).catch(() => null);
+  const doing = !run
+    ? 'nothing'
+    : run.busy
+      ? `saving, ${run.done} of ${run.total} VOD(s) done`
+      : run.compressing
+        ? 'making saved audio smaller'
+        : 'nothing';
+  return [
+    `- Allowed on: ${await accessBySite(api)}`,
+    `- Twitch tabs: ${tabs.length} (${ours} of the extension's own, ${loading} loading, ${asleep} asleep)`,
+    `- Auto-save now: ${doing}`,
+  ];
+}
+
 /** The page's report (from a Twitch tab) and the auto-save part, merged: { text, problems, notes, noTab }. */
 async function selfCheck() {
-  const [page, auto] = await Promise.all([askBackground('diag', null, false), autoSaveReport()]);
+  const [page, auto, browser] = await Promise.all([
+    askBackground('diag', null, false),
+    autoSaveReport(),
+    browserLines(),
+  ]);
+  const ownLines = [...browser, ...auto.lines].join('\n');
   const problems = [
     ...(page && page.noAccess ? [t("the extension isn't allowed on twitch.tv (click Allow at the top)")] : []),
     ...((page && page.problems) || []).map(shownError),
@@ -108,9 +136,9 @@ async function selfCheck() {
   let text =
     page && page.text
       ? page.text
-      : `### VOD Unmuter diagnostic report\n- Version: ${api.runtime.getManifest().version} · ${browserName()} · ${new Date().toISOString()}\n- ${page && page.noAccess ? 'No access to twitch.tv (host permission not granted)' : page && page.noTab ? 'No Twitch tab open' : "Couldn't reach the Twitch page"}`;
-  text = text.replace('\n\n```', '\n' + auto.lines.join('\n') + '\n\n```');
-  if (!text.includes('```')) text += '\n' + auto.lines.join('\n');
+      : `### VOD Unmuter diagnostic report\n- Version: ${api.runtime.getManifest().version} · ${browserName()} · ${new Date().toISOString()}\n- ${page && page.noAccess ? 'No access to twitch.tv (host permission not granted)' : page && page.noTab ? 'No Twitch tab open' : `Couldn't reach the Twitch page: ${(page && page.error) || 'no reason given'} (open since before the extension was updated or allowed? Reload it)`}`;
+  text = text.replace('\n\n```', '\n' + ownLines + '\n\n```');
+  if (!text.includes('```')) text += '\n' + ownLines;
   return {
     text,
     problems,

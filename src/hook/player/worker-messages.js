@@ -17,6 +17,9 @@ import {
   WHERE,
 } from '../base/hook-state.js';
 import { log, logLines } from '../base/hook-log.js';
+import { stepLines } from '../base/load-steps.js';
+import { changedByOthers } from '../base/other-code.js';
+import { sleep } from '../../common/timing.js';
 import { aacSupported } from '../base/aac-support.js';
 import { callStore, storeStatus } from '../saved-audio/store-client.js';
 import {
@@ -187,11 +190,18 @@ async function onPlayed(m) {
   if (saveMode() === 'unplayed') await dropBehind(job, done);
 }
 
-/** diag-request: the diagnostic report (ui.js) asks for this instance's log and self-check. */
+/** How long storage has to answer for the report, which waits 700 ms in all (ui/diagnostics.js). */
+const STORE_ANSWER_MS = 350;
+/**
+ * diag-request: the diagnostic report (ui.js) asks for this instance's log and
+ * self-check. Storage that hangs must not keep this instance out of the report:
+ * `idb` is then null.
+ */
 async function onDiagRequest(m) {
   let idbOk = null;
   try {
-    idbOk = !!(await callStore('available'));
+    const asked = callStore('available').then((ok) => !!ok);
+    idbOk = await Promise.race([asked, sleep(STORE_ANSWER_MS).then(() => null)]);
   } catch (e) {
     idbOk = false;
   }
@@ -204,6 +214,8 @@ async function onDiagRequest(m) {
     info: {
       idb: idbOk,
       store: storeStatus(),
+      steps: stepLines(),
+      others: changedByOthers(),
       aac: aacSupported,
       restricted: RESTRICTED,
       storageFull,

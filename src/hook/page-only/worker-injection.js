@@ -1,3 +1,9 @@
+import { log } from '../base/hook-log.js';
+import { noteOurs } from '../base/other-code.js';
+
+/** The player workers started in this page: { hooked, error }, for the diagnostic report (ui/diagnostics.js). */
+const playerWorkers = (globalThis.__vodUnmuterWorkers = []);
+
 /**
  * Page only (src/hook/page-only/): never part of the player worker's copy of the hook.
  *
@@ -94,6 +100,7 @@ export function hookPlayerWorkers(hookSource) {
      */
     constructor(scriptURL, options) {
       let finalURL = scriptURL;
+      let player = null;
       try {
         const isModule = !!(options && options.type === 'module');
         const src = scriptURL instanceof URL ? scriptURL.href : String(scriptURL);
@@ -107,8 +114,10 @@ export function hookPlayerWorkers(hookSource) {
             xhr.send();
             text = xhr.responseText;
           }
+          if (text !== undefined && isPlayerWorkerCode(text)) player = { hooked: true, error: '' };
           if (text !== undefined && !text.includes(MARK)) code = hookSource + text;
         } else if (isPlayerWorkerCode(src)) {
+          player = { hooked: true, error: '' };
           const href = JSON.stringify(new URL(src, location.href).href);
           code = hookSource + (isModule ? `import ${href};` : `importScripts(${href});`);
         }
@@ -116,8 +125,17 @@ export function hookPlayerWorkers(hookSource) {
       } catch (e) {
         console.warn('[VOD Unmuter] could not wrap worker, using the original', e);
         finalURL = scriptURL;
+        if (player) player.hooked = false;
       }
       super(finalURL, options);
+      if (!player) return;
+      playerWorkers.push(player);
+      if (playerWorkers.length > 10) playerWorkers.shift();
+      this.addEventListener('error', (e) => {
+        player.error = e.message || 'no reason given';
+        log('warn', `Twitch's player worker had an error: ${player.error}`);
+      });
     }
   };
+  noteOurs('Worker', 'Blob');
 }

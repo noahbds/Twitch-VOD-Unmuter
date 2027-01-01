@@ -17,6 +17,13 @@
 - **Fixed: the menu said the extension wasn't allowed on twitch.tv when it was**,
   and auto-save stopped, if the browser allowed it on www.twitch.tv only (Chrome:
   *Site access*). That message also named Firefox in every browser.
+- **The diagnostic report says much more about a video that doesn't start:** each
+  thing the player asked for, how long Twitch took, how long the extension took,
+  and what nobody answered; how much is loaded; whether other code changed the
+  player; the sites the extension is allowed on.
+  - It is about the Twitch tab you looked at last. It could be about the
+    extension's own background tab.
+  - The player is no longer missing from it when the browser's storage hangs.
 - Fewer lost requests: on most VODs, audio-only's original file is asked for
   before its backup, which is nearly never there.
 

@@ -21,6 +21,7 @@ import { currentJob, forgetCurrent, jobs, switchVod } from '../recovery/recovery
 import { scheduleResult, sendState } from '../recovery/ui-updates.js';
 import { checkAll, checkMore } from '../recovery/check-order.js';
 import { GQL_RE, maybeStripVodSsai, maybeUnwrapWeaverMaster } from './ssai-unwrap.js';
+import { requestName, startStep } from '../base/load-steps.js';
 import { capSize } from '../base/per-vod-notes.js';
 import { jobName } from '../base/log-names.js';
 import { HAS_MUTED_RE, MUTED_RE } from '../../common/twitch-files.js';
@@ -277,6 +278,7 @@ const unmutedNoted = new Set();
  * - Said once per VOD: if Twitch shows muted parts anyway, this line tells a
  *   bug report what the playlist looked like.
  * - New, or Twitch's copy changed (a VOD still recording grows).
+ * - Noted for the diagnostic report (base/load-steps.js).
  */
 export async function handleOther(input, init, url) {
   const isGql = IS_PAGE && settings.enabled && !!url && GQL_RE.test(url);
@@ -289,9 +291,23 @@ export async function handleOther(input, init, url) {
       } catch (e) {}
     }
   }
-  const res = await realFetch.call(scope, input, init);
+  const step = startStep(requestName(url, rawReqBody));
+  try {
+    const res = await realFetch.call(scope, input, init);
+    step.answered(res.status);
+    const answer = await answerOther(input, init, url, res, isGql, rawReqBody, step);
+    step.given();
+    return answer;
+  } catch (e) {
+    step.failed(e);
+    throw e;
+  }
+}
+
+/** handleOther, once the server answered (`res`): what the player gets. */
+async function answerOther(input, init, url, res, isGql, rawReqBody, step) {
   if (!settings.enabled || !url) return res;
-  if (isGql) return maybeStripVodSsai(input, init, url, res, rawReqBody);
+  if (isGql) return maybeStripVodSsai(input, init, url, res, rawReqBody, step.note);
   if (!/\.m3u8(\?|$)/.test(url)) return res;
   if (!res.ok) {
     log('debug', `playlist request refused (${res.status}): ${url}`);
@@ -302,7 +318,7 @@ export async function handleOther(input, init, url) {
     let entry = playlists.get(playlistUrl);
     const text = await res.clone().text();
     if (text.includes('#EXT-X-STREAM-INF')) {
-      const direct = await maybeUnwrapWeaverMaster(playlistUrl, text, init);
+      const direct = await maybeUnwrapWeaverMaster(playlistUrl, text, init, step.note);
       if (direct) {
         readMaster(direct.text, direct.url);
         return direct.res;
@@ -358,6 +374,7 @@ export async function handleOther(input, init, url) {
     }
     switchVod(vodBase, entry.job);
     sendState(entry.job);
+    step.note(`${entry.job.segs.length} muted parts`);
     const out = new Response(entry.text, {
       status: res.status,
       statusText: res.statusText,
@@ -367,6 +384,7 @@ export async function handleOther(input, init, url) {
     return out;
   } catch (e) {
     if ((init && init.signal && init.signal.aborted) || (e && e.name === 'AbortError')) return res;
+    step.note(`could not be rewritten: ${(e && e.message) || e}`);
     log('error', `could not rewrite the playlist ${url}: this VOD plays muted as usual`, e);
     return res;
   }
