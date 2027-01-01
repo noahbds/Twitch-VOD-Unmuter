@@ -66,7 +66,7 @@ export async function runsThisBuild(tab) {
 let picking = Promise.resolve();
 /**
  * A Twitch tab to work in: { tab, opened } (`opened`: it's our own), or
- * { noAccess: true } (Firefox: the extension isn't allowed on twitch.tv, so
+ * { noAccess: true } (the extension isn't allowed on twitch.tv, so
  * no page of it would answer), or null (none open, and `open` is false).
  * `front`: prefer the tab the user is looking at (the menu); otherwise one
  * they aren't (auto-save).
