@@ -14,6 +14,9 @@
   in a file the extension had given up asking for (480p, or a kind of file
   refused for the VOD's other parts). Every such file is now asked for once
   before a part is called deleted.
+- **Fixed: the menu said the extension wasn't allowed on twitch.tv when it was**,
+  and auto-save stopped, if the browser allowed it on www.twitch.tv only (Chrome:
+  *Site access*). That message also named Firefox in every browser.
 - Fewer lost requests: on most VODs, audio-only's original file is asked for
   before its backup, which is nearly never there.
 

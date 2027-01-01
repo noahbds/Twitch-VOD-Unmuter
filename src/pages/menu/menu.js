@@ -11,7 +11,7 @@ import { $, api } from '../page-parts/background-request.js';
 import { askTwitchAccess, hasTwitchAccess } from '../../common/host-access.js';
 import { offerOldSettings } from '../page-parts/old-settings.js';
 
-// No access to twitch.tv (Firefox: refused or taken back): say so first.
+// No access to twitch.tv (refused or taken back): say so first.
 hasTwitchAccess(api).then((ok) => {
   $('accessBanner').hidden = ok;
 });
