@@ -264,6 +264,8 @@ export function rewritePlaylist(text, playlistUrl, auto, existing) {
   return out;
 }
 
+/** A live stream's playlists: its list of qualities, and each quality's (or a stitched ad's). */
+const LIVE_PLAYLIST_RE = /\/channel\/hls\/|\/v\d+\/playlist\//;
 const restrictedNoted = new Set();
 /** VOD folders already logged as "no muted parts" */
 const unmutedNoted = new Set();
@@ -278,6 +280,8 @@ const unmutedNoted = new Set();
  * - Said once per VOD: if Twitch shows muted parts anyway, this line tells a
  *   bug report what the playlist looked like.
  * - New, or Twitch's copy changed (a VOD still recording grows).
+ * - A live stream's is given as it comes, without reading it first (a player
+ *   started on a VOD's page can go on with a stream).
  * - Noted for the diagnostic report (base/load-steps.js).
  */
 export async function handleOther(input, init, url) {
@@ -308,7 +312,7 @@ export async function handleOther(input, init, url) {
 async function answerOther(input, init, url, res, isGql, rawReqBody, step) {
   if (!settings.enabled || !url) return res;
   if (isGql) return maybeStripVodSsai(input, init, url, res, rawReqBody, step.note);
-  if (!/\.m3u8(\?|$)/.test(url)) return res;
+  if (!/\.m3u8(\?|$)/.test(url) || LIVE_PLAYLIST_RE.test(url)) return res;
   if (!res.ok) {
     log('debug', `playlist request refused (${res.status}): ${url}`);
     return res;
