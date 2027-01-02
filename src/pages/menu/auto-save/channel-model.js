@@ -26,7 +26,7 @@ const subOnlyText = (error) =>
 function savedText(rec) {
   const saved = rec.saved || 0,
     restorable = rec.restorable || 0;
-  const gone = (rec.muted || 0) - restorable - (rec.tooBig || 0);
+  const gone = (rec.muted || 0) - restorable - (rec.tooBig || 0) - (rec.unknown || 0);
   if (!restorable && gone > 0) return t('Nothing left to save: Twitch deleted the sound');
   return [
     saved >= restorable

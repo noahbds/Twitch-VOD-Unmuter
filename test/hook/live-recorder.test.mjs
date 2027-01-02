@@ -154,9 +154,40 @@ test('after the muting: what is stored and gone at Twitch, and which files are l
 
 test('no audio-only file: left to auto-save, nothing downloaded', async () => {
   T.master = MASTER.split('\n').slice(0, 4).join('\n');
+  const was = T.files;
+  T.files = new Map();
   const r = await runLiveTask(task({ vodId: '10' }));
+  T.files = was;
   assert.equal(r.left, 'no audio-only file');
   assert.equal(r.added, undefined);
+});
+
+test('audio-only files the list of qualities leaves out: found in their folder, and followed', async () => {
+  const other = `${BASE.replace('abc_chan_1_2', 'def_chan_3_4')}`;
+  const was = [T.master, T.files, T.list];
+  T.master = MASTER.split('\n').slice(0, 4).join('\n').replaceAll(BASE, other);
+  T.files = new Map();
+  live(6);
+  const files = T.files;
+  T.files = { get: (k) => files.get(k) };
+  T.asked = [];
+  const first = await runLiveTask(task({ vodId: '11' }));
+  assert.deepEqual([first.left, first.error, first.there, first.added], [undefined, undefined, 6, 6]);
+  assert.ok(!T.asked.some((u) => /(chunked|480p30)\/\d/.test(u)), 'the sound never comes from a video file');
+  T.files = files;
+  live(8);
+  T.asked = [];
+  const next = await runLiveTask(task({ vodId: '11', why: '10 minutes' }));
+  assert.deepEqual([next.had, next.added], [6, 2]);
+  assert.equal(T.asked.length, 3, 'the same list, then 2 parts: no new access');
+  T.status = Object.fromEntries(
+    [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => ['', '-unmuted'].map((x) => [`${other}/audio_only/${n}${x}.ts`, 500])),
+  );
+  const silent = await runLiveTask(task({ vodId: '12' }));
+  assert.match(silent.error, /no answer/, 'no answer is not "not there": tried again');
+  T.status = {};
+  [T.master, T.files, T.list] = was;
+  await runLiveTask(task({ act: 'clean', vodId: '11', leave: true }));
 });
 
 test('the muted parts were moved to the real saves, and are not downloaded again', async () => {

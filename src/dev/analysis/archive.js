@@ -2,6 +2,7 @@
 // archive. The log keeps 7 days and auto-save's records 61: here each VOD
 // leaves one small record for good, and the used storage a sample now and then.
 import { vodList } from './findings/vods.js';
+import { stillThere } from './race.js';
 import { checksOf } from './race.js';
 
 // { c: channel, t: title, s: streamed, e: ended, mu: muting seen, m: muted
@@ -91,7 +92,12 @@ export function fromBackground({ autoState = {}, runs = [], muteWatch = {} }) {
       e: w.endedAt,
       mu: e && e.prevAt ? e.at : undefined,
       at: w.lastAt,
-      n: (w.results || []).filter((x) => x.ok && x.muted > 0).map((x) => [x.at, x.restorable || 0, x.muted]),
+      n: (w.results || [])
+        .filter((x) => x.ok && x.muted > 0 && x.asked !== 0)
+        .map((x) => {
+          const { left, of } = stillThere(x);
+          return [x.at, left, of];
+        }),
     });
   }
   for (const r of Object.values(out))

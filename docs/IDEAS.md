@@ -492,7 +492,26 @@ first.
    README, a store image.
 6. A week of real use on the channels that lose the most, then decide.
 
+#### Two days of use (2026-12-30 to 2027-01-02, one computer, Firefox)
+
+- 5 streams followed to their end, 28.5 hours: 10,238 parts of 10,238 stored. Twitch's
+  message came 5 to 14 seconds after each end, and the last parts were stored within
+  1.5 seconds of it.
+- 1 of the 5 was muted: 265 parts, all stored. About 66 were gone at Twitch (from 40
+  asked about), for 2.2 GB downloaded in all. Too few to decide on a release.
+- The extension ran 26% of the time. Most of the 150 other lost parts were streamed
+  while the computer slept.
+- Fixed since: a stream is followed as soon as a run finds it (it waited for the next
+  2-minute look, and the computer could sleep first: 3 streams missed, 2 an hour late);
+  audio-only files that the list of qualities leaves out are found in their folder;
+  auto-save waits up to 2 minutes for the muted parts to be moved, instead of
+  downloading them too.
+
 #### Still to find out
+
+- Why caseoh_'s stream of 2026-12-31 wasn't in Twitch's list of the channel's VODs during its
+  first 80 minutes (4 runs): such a stream can't be followed. Another way to
+  see it is live is needed.
 
 - How often the last catch-up arrives in time, over many streams: with Twitch's message,
   5 of 5 so far.

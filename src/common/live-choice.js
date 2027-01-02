@@ -69,10 +69,20 @@ export function lossesOf(state, login) {
     if (v.channel !== login || v.live || !v.endedAt) continue;
     out.vods++;
     out.muted += v.muted || 0;
-    const gone = v.lastRun && !v.error ? Math.max(0, (v.muted || 0) - (v.restorable || 0)) : 0;
+    const gone = v.lastRun && !v.error ? Math.max(0, (v.muted || 0) - (v.restorable || 0) - (v.unknown || 0)) : 0;
     out.lost += Math.max(gone, v.rescued || 0);
   }
   return out;
+}
+
+/**
+ * Whether live saving is about to move this VOD's new muting (`mutedSec`) to
+ * the saves, and has every part: auto-save, started at the same moment, would
+ * download the same ones.
+ */
+export function sortsFirst(liveState, vodId, mutedSec) {
+  const s = ((liveState && liveState.streams) || {})[vodId];
+  return !!s && !s.stopped && !s.live && !s.cleaned && s.stored > 0 && !s.missing && mutedSec > (s.comparedSec || 0);
 }
 
 /** What saving a channel's streams live would have downloaded in the last 7 days, from the VODs auto-save saw. */

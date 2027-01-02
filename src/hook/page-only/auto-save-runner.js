@@ -11,6 +11,7 @@ import { twitchLogin } from './twitch-login.js';
 import { readFollows } from './follows-reader.js';
 import { evictVodState } from '../recovery/recovery-state.js';
 import { forgetHeard, isHeardOut } from '../recovery/heard-parts.js';
+import { recheckUnanswered } from '../recovery/check-order.js';
 import { maybeSaveAll, roomAgain } from '../recovery/save-parts.js';
 import { compressPending, markToCompress, storageTight } from '../recovery/compress-requests.js';
 import { readMaster, rewritePlaylist } from '../player/playlists.js';
@@ -327,7 +328,7 @@ async function autoSave(vodId, meta) {
     const early = markAnnounced(text, info.mutedRanges);
     text = early.text;
     if (early.parts) {
-      out.early = early.parts;
+      Object.assign(out, { early: early.parts, earlySeconds: early.seconds });
       note('muted parts announced by the API, not in the playlist yet', { parts: early.parts, seconds: early.seconds });
       log('info', '@auto-save', `VOD ${vodId}: ${early.parts} muted part(s) not in the playlist yet: saved already`);
     }
@@ -371,6 +372,7 @@ async function autoSave(vodId, meta) {
     try {
       let tw = Date.now();
       await job.checked;
+      await recheckUnanswered(job);
       if (info.again || job.forceSave) await forgetHeard(job);
       note('check (all muted parts)', {
         ms: msSince(tw),
@@ -415,12 +417,15 @@ async function autoSave(vodId, meta) {
     const asked = job.segs.filter((s) => s.source !== 'saved' && !s.unknown);
     out.asked = asked.length;
     out.onTwitch = asked.filter((s) => s.source).length;
+    out.unknown = job.segs.filter((s) => !s.source && s.unknown).length;
+    const gone = out.muted - out.restorable - out.unknown;
     out.ok = true;
     log(
       'info',
       '@auto-save',
       `VOD ${vodId}: ${out.saved}/${out.restorable} restorable muted segments saved` +
-        (out.muted > out.restorable ? ` (${out.muted - out.restorable} already deleted by Twitch)` : '') +
+        (gone > 0 ? ` (${gone} already deleted by Twitch)` : '') +
+        (out.unknown ? ` (${out.unknown} without an answer: asked again at a later run)` : '') +
         (out.tooBig ? ` (${out.tooBig} only in big files: left on Twitch)` : ''),
     );
   } catch (e) {

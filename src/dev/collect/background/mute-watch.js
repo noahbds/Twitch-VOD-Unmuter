@@ -138,6 +138,22 @@ function noteAsked(e) {
 }
 
 /**
+ * What a check found at Twitch, in words. Parts with a saved copy weren't asked
+ * about: nothing says whether Twitch still has them.
+ */
+export function foundText({ muted, restorable, deleted, unknown, asked, onTwitch }) {
+  const copies = asked === undefined ? 0 : Math.max(0, muted - asked - unknown);
+  return [
+    (!copies || asked > 0) &&
+      `${asked === undefined ? restorable : onTwitch} of ${muted - copies} muted originals still there, ${deleted} already deleted`,
+    unknown && `${unknown} without an answer`,
+    copies && `${copies} saved before, not asked about`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
  * A VOD's auto-save result (results.js), for the timeline: what its check
  * found, minutes after the muting. Every result of a watched VOD is kept;
  * the one answering a run the watch started is also logged.
@@ -148,7 +164,8 @@ export function noteMuteResult(result) {
     const w = watch[result.vodId];
     if (!w) return;
     const at = Date.now();
-    const deleted = Math.max(0, (result.muted || 0) - (result.restorable || 0));
+    const unknown = result.unknown || 0;
+    const deleted = Math.max(0, (result.muted || 0) - (result.restorable || 0) - unknown);
     const firstMuted = (w.events || []).find((e) => e.mutedSec > 0);
     const outcome = {
       at,
@@ -157,6 +174,9 @@ export function noteMuteResult(result) {
       muted: result.muted || 0,
       restorable: result.restorable || 0,
       deleted,
+      unknown,
+      asked: result.asked,
+      onTwitch: result.onTwitch,
       saved: result.saved || 0,
       minutesAfterEnd: afterEndMin(w, at),
       minutesAfterMuted: firstMuted ? Math.round((at - firstMuted.at) / 6e3) / 10 : null,
@@ -170,7 +190,7 @@ export function noteMuteResult(result) {
       ? `not saved: ${outcome.error}`
       : !outcome.muted
         ? 'nothing muted in the playlist yet'
-        : `${outcome.restorable} of ${outcome.muted} muted originals still there, ${deleted} already deleted`;
+        : foundText(outcome);
     log(
       'info',
       `mute watch: ${name(w)}: its check, ${firstMuted ? minutes(at - firstMuted.at) + ' after the muting was seen' : 'just now'}: ${what}`,

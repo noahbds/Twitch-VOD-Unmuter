@@ -14,6 +14,11 @@
   in a file the extension had given up asking for (480p, or a kind of file
   refused for the VOD's other parts). Every such file is now asked for once
   before a part is called deleted.
+- **Fixed: parts Twitch gave no answer for were called deleted**, and the VOD was
+  never checked again, when the network failed during a check (the computer had
+  just woken up). They are asked for again a moment later, then at the next runs.
+- Auto-save no longer checks a VOD every 2 minutes after its stream when every
+  muted part is saved already.
 - Fewer lost requests: on most VODs, audio-only's original file is asked for
   before its backup, which is nearly never there.
 

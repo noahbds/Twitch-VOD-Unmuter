@@ -4,7 +4,7 @@
 // auto-save run at once, for that channel only (WATCH_EVERY_MINUTES says why).
 // Right after the end, when the muting comes, it is asked every 30 seconds.
 import { autoSaveOn, DEFAULTS } from '../common/settings-defaults.js';
-import { followedLive } from '../common/live-choice.js';
+import { followedLive, sortsFirst } from '../common/live-choice.js';
 import { goesFast } from '../common/channel-lasting.js';
 import { inParallel } from '../common/timing.js';
 import { minutes } from '../common/format.js';
@@ -45,6 +45,8 @@ const FAST_SOON_FOR_MINUTES = 30;
 const FAST_WATCH_HOURS = 12;
 /** Requests to Twitch's API at once. */
 const ASK_AT_ONCE = 4;
+/** How long live saving has to move a VOD's muted parts to the saves before a run starts for them. */
+const LIVE_FIRST_MS = 2 * 6e4;
 /** How many times a VOD a run left out is asked for again. */
 const MAX_LEFT_OUT = 5;
 
@@ -125,6 +127,8 @@ export function endWatchTick(requestCheck, soon = false) {
  *   it took (it took a VOD when it was sent for at least that muting:
  *   `runMutedSeconds`, channel-vods.js). A VOD it left out is asked for again,
  *   MAX_LEFT_OUT times at most (e.g. the channel's list doesn't have it).
+ * - A VOD saved live waits a look or two (`rec.liveFirst`: { sec, at }): its
+ *   parts are moved to the saves first, and the run has nothing to download.
  */
 async function tick(requestCheck, soon) {
   const settings = await api.storage.sync.get(DEFAULTS);
@@ -168,6 +172,9 @@ async function tick(requestCheck, soon) {
           ? !rec.done && !isLive && before && before.live && !rec.watchAskedFor
           : mutedSec > Math.max(coveredSeconds(rec), rec.watchAskedFor || 0) ||
             (mutedSec > 0 && isLagging(rec) && now >= (rec.retryAfter || 0));
+      const first = fresh && sortsFirst(liveState, id, mutedSec);
+      if (first && (rec.liveFirst || {}).sec !== mutedSec) rec.liveFirst = { sec: mutedSec, at: now };
+      if (first && now - rec.liveFirst.at < LIVE_FIRST_MS) continue;
       if (fresh && !rec.running) {
         wanted.push({ vodId: String(id), channel: rec.channel || '', mutedSec, endedAt });
         log(

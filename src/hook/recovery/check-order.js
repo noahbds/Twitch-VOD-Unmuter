@@ -18,6 +18,7 @@ import { describeRequests, requestSnapshot } from '../../dev/collect/hook/reques
 import { jobName, partName, partStretches } from '../base/log-names.js';
 import { MAX_PARALLEL } from './request-limits.js';
 import { clock } from '../../common/format.js';
+import { sleep } from '../../common/timing.js';
 
 const SAMPLE_SIZE = 24;
 /**
@@ -30,16 +31,16 @@ const SKIP_REST_AFTER_H = 36;
 /**
  * Once a VOD is checked, its saved record learns how much of it was muted
  * and could be restored (plus its Twitch id and title when known), so the menu
- * can say "182 / 204 saved", why, and link to the VOD.
+ * can say "182 / 204 saved", why, and link to the VOD. With parts Twitch gave
+ * no answer for (`unknown`), it doesn't count as checked (`checkedAt`):
+ * auto-save would take the VOD as done.
  */
 export function noteVodTotals(job, checked) {
   if (settings.dev) noteDevCheck(job, checked);
   if (job.skipped && !job.saved.size) return;
-  const fields = {
-    muted: job.segs.length,
-    restorable: job.segs.filter((x) => x.source).length,
-    checkedAt: Date.now(),
-  };
+  const unknown = job.segs.filter((x) => !x.source && x.unknown).length;
+  const fields = { muted: job.segs.length, restorable: job.segs.filter((x) => x.source).length, unknown };
+  if (!unknown) fields.checkedAt = Date.now();
   if (job.vodId) fields.vodId = job.vodId;
   if (job.title) fields.title = job.title;
   if (job.channel) fields.channel = job.channel;
@@ -72,6 +73,8 @@ function noteDevCheck(job, checked) {
       muted: settled.map((s) => s.num),
       restorable: settled.filter((s) => s.source).map((s) => s.num),
       saved: [...job.saved],
+      asked: settled.filter((s) => s.source !== 'saved').length,
+      onTwitch: settled.filter((s) => s.source && s.source !== 'saved').length,
       requests: requestSnapshot(job.vodBase),
       where: job.auto ? 'auto-save' : IS_PAGE ? 'page' : 'player',
       quality: job.dir,
@@ -441,41 +444,58 @@ const RETRY_SECONDS = [0, 30, 120, 300];
  * checked again later (30 s, 2 min, 5 min).
  */
 export function retryUnknown(job, attempt) {
-  const todo = () => job.segs.filter((x) => !x.source && x.unknown && !x.confirmed);
-  if (!todo().length || attempt > 3 || job.retryTimer) return;
-  trace('check', job, `${todo().length} unknown part(s): retry ${attempt} of 3 in ${[0, 30, 120, 300][attempt]} s`, {
+  const todo = unanswered(job);
+  if (!todo.length || attempt > 3 || job.retryTimer) return;
+  trace('check', job, `${todo.length} unknown part(s): retry ${attempt} of 3 in ${[0, 30, 120, 300][attempt]} s`, {
     attempt,
     inSec: [0, 30, 120, 300][attempt],
-    parts: ranges(todo().map((x) => x.num)),
+    parts: ranges(todo.map((x) => x.num)),
   });
-  job.retryTimer = setTimeout(async () => {
-    job.retryTimer = null;
-    if (!jobs.includes(job)) return;
-    const segs = todo();
-    if (!segs.length) return;
-    log(
-      'info',
-      `${jobName(job)}: retrying ${segs.length} muted part(s) that couldn't be checked (network or server errors), try ${attempt} of 3: ${partStretches(segs)}`,
-    );
-    const started = Date.now();
-    const report = [];
-    await checkSegments(job, segs, null, report);
-    const restored = segs.filter((s) => s.source).length;
-    const still = segs.filter((s) => !s.source && s.unknown);
-    logChecks(
-      job,
-      `retry ${attempt} of 3: ${restored} of ${segs.length} can be unmuted now, ${segs.length - restored - still.length} deleted by Twitch` +
-        (still.length
-          ? `, ${still.length} still unanswered` +
-            (attempt < 3
-              ? ` (next try in ${RETRY_SECONDS[attempt + 1] / 60} min)`
-              : ' (no more tries: they play muted unless playback finds their sound)')
-          : '') +
-        ` · ${seconds(started)}`,
-      report,
-    );
-    sendResult(job);
-    if (isCurrent(job)) maybeSaveAll(job);
-    retryUnknown(job, attempt + 1);
-  }, RETRY_SECONDS[attempt] * 1000);
+  job.retryTimer = setTimeout(() => askAgain(job, attempt), RETRY_SECONDS[attempt] * 1000);
+}
+/** The parts Twitch gave no answer for. */
+const unanswered = (job) => job.segs.filter((x) => !x.source && x.unknown && !x.confirmed);
+/** The wait before auto-save asks again: the network comes back a moment after the computer wakes. */
+const AGAIN_MS = 3000;
+/**
+ * Auto-save: parts without an answer are asked for again during the run, which
+ * forgets the VOD at its end, retries included.
+ */
+export async function recheckUnanswered(job) {
+  if (!unanswered(job).length) return;
+  clearTimeout(job.retryTimer);
+  await sleep(AGAIN_MS);
+  await askAgain(job, 1);
+}
+/** One retry (retryUnknown), then the next one is planned if some are still unanswered. */
+async function askAgain(job, attempt) {
+  job.retryTimer = null;
+  if (!jobs.includes(job)) return;
+  const segs = unanswered(job);
+  if (!segs.length) return;
+  log(
+    'info',
+    `${jobName(job)}: retrying ${segs.length} muted part(s) that couldn't be checked (network or server errors), try ${attempt} of 3: ${partStretches(segs)}`,
+  );
+  const started = Date.now();
+  const report = [];
+  await checkSegments(job, segs, null, report);
+  const restored = segs.filter((s) => s.source).length;
+  const still = segs.filter((s) => !s.source && s.unknown);
+  logChecks(
+    job,
+    `retry ${attempt} of 3: ${restored} of ${segs.length} can be unmuted now, ${segs.length - restored - still.length} deleted by Twitch` +
+      (still.length
+        ? `, ${still.length} still unanswered` +
+          (attempt < 3
+            ? ` (next try in ${RETRY_SECONDS[attempt + 1] / 60} min)`
+            : ' (no more tries: they play muted unless playback finds their sound)')
+        : '') +
+      ` · ${seconds(started)}`,
+    report,
+  );
+  sendResult(job);
+  if (isCurrent(job)) maybeSaveAll(job);
+  noteVodTotals(job, false);
+  retryUnknown(job, attempt + 1);
 }

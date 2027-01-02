@@ -411,3 +411,9 @@ test('playback: parts in runs, quality changes, sittings', async () => {
   );
   assert.deepEqual([...stretches(s).keys()], ['chunked', '720p60']);
 });
+
+test('what Twitch still has: parts with a saved copy were not asked about', async () => {
+  const { stillThere } = await import(src('dev/analysis/race.js'));
+  assert.deepEqual(stillThere({ muted: 9, restorable: 9, asked: 4, onTwitch: 1 }), { left: 1, of: 4 });
+  assert.deepEqual(stillThere({ muted: 9, restorable: 7 }), { left: 7, of: 9 }, 'an older record');
+});

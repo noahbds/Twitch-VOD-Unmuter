@@ -89,7 +89,7 @@ export function outcome(r) {
       ? { what: t('subscriber-only'), cls: '', quiet: true }
       : { what: t("couldn't save"), cls: 'bad', why: shownError(r.error) };
   if (!r.muted) return { what: t('nothing muted'), cls: '', quiet: true };
-  if (!r.restorable) return { what: t('already deleted by Twitch'), cls: '', quiet: true };
+  if (!r.restorable && !r.unknown) return { what: t('already deleted by Twitch'), cls: '', quiet: true };
   const saved = r.saved || 0;
   if (saved < r.restorable)
     return {
@@ -97,7 +97,7 @@ export function outcome(r) {
       cls: 'part',
       why: r.limitReached ? t('storage limit reached') : '',
     };
-  const gone = r.muted - r.restorable;
+  const gone = r.muted - r.restorable - (r.unknown || 0);
   return {
     what: `${tn(saved, '{n} part saved', '{n} parts saved')} · ${mb(r.bytes || 0)}`,
     cls: 'ok',

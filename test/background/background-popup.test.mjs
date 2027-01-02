@@ -2042,3 +2042,42 @@ test('a paused channel is not looked at, but not forgotten; resuming looks at it
   await settled();
   assert.ok(queries.some((q) => q.includes('"bb"')));
 });
+
+// Twitch gave no answer about some parts (the network came back late after the
+// computer woke): they aren't deleted ones.
+const resultOf = async (results, { muted = 180, ended = 60 } = {}) => {
+  const w = await justEnded({ chan_a: [ended, [[0, muted]]] });
+  for (const r of results) {
+    w.bg.message({ vu: 'autosaveDone', result: { vodId: '500', ok: true, bytes: 1, ...r } });
+    await settled();
+  }
+  return Object.assign(w, { rec: () => w.bg.stores.local.autoState.vods['500'] });
+};
+
+test('parts without an answer: the VOD is not done, and is checked again', async () => {
+  const half = { muted: 18, restorable: 10, saved: 10, unknown: 8, mutedSeconds: 180 };
+  const w = await resultOf([half]);
+  assert.deepEqual([!!w.rec().done, w.rec().unknown, w.rec().checkedMutedSeconds], [false, 8, null]);
+  w.rec().lastRun = Date.now() - 16 * 6e4;
+  await w.ring('vu-autosave');
+  assert.equal(w.sent.length, 1, 'asked for again at the next run');
+  const all = await resultOf([half, { ...half, restorable: 12, saved: 12, unknown: 0 }]);
+  assert.deepEqual([all.rec().done, all.rec().unknown], [true, 0]);
+  const never = await resultOf(Array(10).fill(half));
+  assert.equal(never.rec().done, true, 'not for ever');
+});
+
+test('a late playlist, but every announced part is saved: no look every 2 minutes', async () => {
+  const r = { muted: 18, restorable: 18, saved: 18, early: 18, earlySeconds: 180, mutedSeconds: 0 };
+  const lag = async (result) => {
+    const w = await resultOf([], { ended: 4 });
+    await w.ring('vu-end-watch-soon');
+    w.bg.message({ vu: 'autosaveDone', result: { vodId: '500', ok: true, bytes: 1, ...result } });
+    await settled();
+    return w.rec();
+  };
+  const covered = await lag(r);
+  assert.equal(covered.lagChecks, 0);
+  assert.ok(covered.retryAfter > Date.now() + 50 * 6e4);
+  assert.equal((await lag({ ...r, early: 9, earlySeconds: 90 })).lagChecks, 1, 'some are missing: soon again');
+});

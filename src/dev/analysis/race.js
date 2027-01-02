@@ -55,19 +55,28 @@ export function raceOf(d) {
   return out.sort((a, b) => b.endedAt - a.endedAt);
 }
 
-/** Every check of a VOD that found muted parts: [{ at, left, of }], oldest first. */
+/**
+ * What a check found at Twitch: { left, of } parts. Those with a saved copy
+ * weren't asked about, so they don't count (older records don't say: they do).
+ */
+export const stillThere = (c) =>
+  c.asked === undefined || c.asked === null
+    ? { left: c.restorable || 0, of: c.muted }
+    : { left: c.onTwitch || 0, of: c.asked };
+
+/** Every check of a VOD that asked Twitch about muted parts: [{ at, left, of }], oldest first. */
 export function checksOf(v) {
   const list = v.checks
     .filter((c) => c.muted > 0)
-    .map((c) => ({ at: c.at, left: c.restorable, of: c.muted }))
+    .map((c) => Object.assign({ at: c.at }, stillThere(c)))
     .concat(
       ((v.watch && v.watch.results) || [])
         .filter((r) => r.ok && r.muted > 0)
-        .map((r) => ({ at: r.at, left: r.restorable, of: r.muted })),
+        .map((r) => Object.assign({ at: r.at }, stillThere(r))),
     );
   if (!list.length && v.stat)
     list.push(...v.stat.checks.filter((c) => c.muted > 0).map((c) => ({ at: c.t, left: c.restorable, of: c.muted })));
-  return list.sort((a, b) => a.at - b.at);
+  return list.filter((c) => c.of > 0).sort((a, b) => a.at - b.at);
 }
 
 /**

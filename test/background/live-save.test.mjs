@@ -626,3 +626,59 @@ test('a VOD you deleted is left alone, and sound found without a record gets one
   await report({ act: 'compare', muted: 6, stored: 6, parts: [], left: {} });
   assert.deepEqual([tab.sent.at(-1).act, tab.sent.at(-1).vodId], ['clean', '60']);
 });
+
+test('new muting of a stream saved whole: auto-save waits until it is moved, not for ever', async () => {
+  const { sortsFirst } = await import('../../src/common/live-choice.js');
+  const s = (more) => ({ streams: { 50: { live: false, stored: 9, there: 9, missing: 0, ...more } } });
+  assert.equal(sortsFirst(s(), '50', 540), true);
+  assert.equal(sortsFirst(s({ comparedSec: 540 }), '50', 540), false, 'moved');
+  assert.equal(sortsFirst(s({ comparedSec: 540 }), '50', 900), true, 'more muted since');
+  for (const more of [{ missing: 2 }, { stored: 0 }, { stopped: 'x' }, { live: true }, { cleaned: 1 }])
+    assert.equal(sortsFirst(s(more), '50', 540), false, JSON.stringify(more));
+  assert.equal(sortsFirst(null, '50', 540), false);
+
+  const { endWatchTick } = await import('../../src/background/stream-end-watch.js');
+  start({ autoChannels: ['loses'] });
+  stores.local.autoState.vods[50] = {
+    channel: 'loses',
+    createdAt: new Date(now - 60 * MIN).toISOString(),
+    endedAt: now - MIN,
+  };
+  stores.local.liveState = { mode: 'auto', ...s({ vodId: '50', channel: 'loses', final: now }) };
+  const before = globalThis.fetch;
+  const at = now - 60 * MIN;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      data: {
+        v0: {
+          id: '50',
+          status: 'RECORDED',
+          createdAt: new Date(at).toISOString(),
+          lengthSeconds: 3540,
+          muteInfo: { mutedSegmentConnection: { nodes: [{ offset: 0, duration: 540 }] } },
+        },
+      },
+    }),
+  });
+  tab.open = false;
+  const runs = [];
+  const tick = () => endWatchTick(async (channels) => (runs.push(channels), { ok: true, work: 1 }));
+  await tick();
+  assert.equal(runs.length, 0, 'live saving first');
+  now += 2 * MIN;
+  await tick();
+  assert.deepEqual(runs, [['loses']], 'not moved after 2 minutes: saved anyway');
+  globalThis.fetch = before;
+});
+
+test('the mute watch: saved copies are not counted as still at Twitch', async () => {
+  const { foundText } = await import('../../src/dev/collect/background/mute-watch.js');
+  const found = (x) => foundText({ muted: 265, restorable: 265, deleted: 0, unknown: 0, ...x });
+  assert.equal(found({ asked: 0, onTwitch: 0 }), '265 saved before, not asked about');
+  assert.equal(found({ asked: 265, onTwitch: 265 }), '265 of 265 muted originals still there, 0 already deleted');
+  assert.equal(
+    found({ muted: 148, restorable: 98, deleted: 2, unknown: 48, asked: 100, onTwitch: 98 }),
+    '98 of 148 muted originals still there, 2 already deleted, 48 without an answer',
+  );
+});

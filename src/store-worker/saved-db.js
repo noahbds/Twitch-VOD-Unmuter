@@ -70,6 +70,7 @@ function mergeInfo(info, m) {
   if (m.muted && !info.muted) {
     info.muted = m.muted;
     info.restorable = m.restorable || 0;
+    if (m.unknown) info.unknown = m.unknown;
   }
   if (typeof m.behind === 'number' && !(info.behind >= m.behind)) info.behind = m.behind;
   return info;
@@ -315,7 +316,8 @@ const DEV_CHECKS_KEPT = 60;
 /**
  * Dev version only (a temporary or unpacked install, see bridge.js): the
  * history of a VOD's checks, to tell why parts couldn't be saved. `check`:
- * { at, endedAt, auto, live, muted, restorable, saved } (the last three: part
+ * { at, endedAt, auto, live, muted, restorable, saved, asked, onTwitch } (the
+ * last two: how many parts Twitch was asked about, and still had; the three before: part
  * numbers; parts not settled, e.g. a network error, are in none). Per part,
  * the record remembers which were ever seen muted and ever restorable, so
  * each check can count:
@@ -356,6 +358,8 @@ export async function noteVodCheck(vod, check) {
           live: !!check.live,
           muted: check.muted.length,
           restorable: check.restorable.length,
+          asked: check.asked,
+          onTwitch: check.onTwitch,
           firstDeleted,
           lost,
           where: check.where || '',

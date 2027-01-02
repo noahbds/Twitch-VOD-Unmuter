@@ -14,6 +14,11 @@ import { noteMuteResult } from '../dev/collect/background/mute-watch.js';
  */
 const MUTE_LATE_EVERY_MINUTES = 60;
 /**
+ * Runs that find parts without an answer (the network failed during the check)
+ * before the VOD can be done without them: one of them may never get any.
+ */
+const MAX_UNKNOWN_RUNS = 10;
+/**
  * The API says more is muted than the playlist shows yet: at the end watch's
  * look 2 minutes later (a little less here, not to miss it).
  */
@@ -64,6 +69,9 @@ export async function refreshBadge() {
   } catch (e) {}
 }
 
+/** The muted parts Twitch said it no longer has. */
+const goneOf = (r) => Math.max(0, (r.muted || 0) - (r.restorable || 0) - (r.unknown || 0));
+
 /**
  * Optional (off by default): one notification per auto-saved VOD. Nothing
  * happens when notifications are blocked.
@@ -72,7 +80,7 @@ async function notify(rec, result, before) {
   const { notify: on } = await api.storage.sync.get({ notify: false });
   if (!on || !api.notifications) return;
   const who = rec.channel || t('a channel');
-  const gone = result.muted - result.restorable;
+  const gone = goneOf(result);
   let title, message;
   if (!result.ok) {
     title = t('Auto-save failed for {channel}', { channel: who });
@@ -117,6 +125,10 @@ async function notify(rec, result, before) {
  *   update doesn't say: its muted parts count).
  * - "Small files": the parts only a big file has (`tooBig`) don't count
  *   as restorable, so the VOD can be done without them.
+ * - Parts Twitch gave no answer for (`unknown`) may still be there: the VOD
+ *   isn't done, and the next runs ask again, MAX_UNKNOWN_RUNS times at most.
+ * - The playlist is late, but the parts the API announced were saved already
+ *   (`earlySeconds`): looked at again in an hour, not every 2 minutes.
  * - A VOD asked for in the menu (save-asked.js) has its answer.
  * - Subscriber-only without a subscription: retrying every 15 minutes won't
  *   change that. Try again only every 3 hours (in case you subscribe).
@@ -130,9 +142,8 @@ export function recordResult(result) {
         result.muted
           ? `${result.saved || 0} of ${result.restorable || 0} restorable muted parts saved` +
             ` (${((result.bytes || 0) / 1e6).toFixed(1)} MB)` +
-            (result.muted > result.restorable
-              ? ` · ${result.muted - result.restorable} of ${result.muted} already deleted by Twitch`
-              : '') +
+            (goneOf(result) ? ` · ${goneOf(result)} of ${result.muted} already deleted by Twitch` : '') +
+            (result.unknown ? ` · no answer about ${result.unknown}: asked again at a later run` : '') +
             (result.early ? ` · ${result.early} of them not in the VOD's playlist yet` : '') +
             (result.tooBig ? ` · ${result.tooBig} only in big files: left on Twitch ("Small files")` : '') +
             (result.limitReached ? ' · stopped at the storage limit' : '')
@@ -149,7 +160,7 @@ export function recordResult(result) {
     const before = rec.saved || 0;
     const wasError = rec.error;
     const hadLostAll = !!rec.muted && !rec.restorable;
-    const lostAll = !!result.muted && !result.restorable;
+    const lostAll = !!result.muted && !result.restorable && !result.unknown;
     Promise.resolve().then(() => {
       if (result.ok ? (result.saved || 0) > before || result.limitReached : result.error !== wasError)
         notify(rec, result, before);
@@ -162,6 +173,7 @@ export function recordResult(result) {
           saved: result.saved || 0,
           muted: result.muted || 0,
           restorable: result.restorable || 0,
+          unknown: result.unknown || 0,
           bytes: result.bytes || 0,
           error: result.ok ? '' : result.error || 'failed',
           limitReached: !!result.limitReached,
@@ -174,6 +186,8 @@ export function recordResult(result) {
       muted: result.muted || 0,
       restorable: (result.restorable || 0) - (result.tooBig || 0),
       tooBig: result.tooBig || 0,
+      unknown: result.unknown || 0,
+      unknownRuns: result.unknown ? (rec.unknownRuns || 0) + 1 : 0,
       saved: result.saved || 0,
       bytes: result.bytes || 0,
       error: result.ok ? null : result.error || 'failed',
@@ -184,16 +198,17 @@ export function recordResult(result) {
     const sentFor = rec.runMutedSeconds ?? null;
     const shown = result.mutedSeconds ?? (rec.muted ? Infinity : 0);
     const notShownYet = !!result.ok && sentFor > shown + (shown ? MUTE_SLACK_SECONDS : 0);
-    rec.lagChecks = notShownYet ? (rec.lagChecks || 0) + 1 : 0;
+    const whole = !!result.ok && rec.saved >= rec.restorable && !(rec.unknown && rec.unknownRuns < MAX_UNKNOWN_RUNS);
+    const covered = whole && shown + (result.earlySeconds || 0) + MUTE_SLACK_SECONDS >= sentFor;
+    rec.lagChecks = notShownYet && !covered ? (rec.lagChecks || 0) + 1 : 0;
     if (notShownYet)
       log(
         'info',
         `VOD ${result.vodId}: Twitch's API says ${sentFor} s are muted, but the VOD's playlist shows ${Math.round(shown)} s so far: checked again ${isLagging(rec) ? 'in 2 min' : `in ${MUTE_LATE_EVERY_MINUTES} min`}`,
       );
     const justEnded = rec.endedAt && Date.now() - rec.endedAt < MUTE_LATE_HOURS * 36e5;
-    if (result.ok && !rec.live && rec.saved >= rec.restorable && !((rec.muted === 0 || notShownYet) && justEnded))
-      rec.done = true;
-    rec.checkedMutedSeconds = result.ok && (!notShownYet || rec.done) && rec.saved >= rec.restorable ? sentFor : null;
+    if (whole && !rec.live && !((rec.muted === 0 || notShownYet) && justEnded)) rec.done = true;
+    rec.checkedMutedSeconds = whole && (!notShownYet || rec.done) ? sentFor : null;
     rec.retryAfter =
       !result.ok && SUB_ONLY.test(result.error || '')
         ? Date.now() + 3 * 36e5

@@ -4,7 +4,7 @@
 import './background-texts.js';
 import { api, devLastRuns, devRun, devRunUpdate, log, setDevMode, updateState } from './background-state.js';
 import { ALARM, catchUp, schedule } from './auto-save-schedule.js';
-import { check, compressed, finished, isRunning, stillBusy } from './auto-save-run.js';
+import { check, compressed, finished, isRunning, runListeners, stillBusy } from './auto-save-run.js';
 import { endWatchTick, SOON_ALARM, WATCH_ALARM } from './stream-end-watch.js';
 import { liveAsk, liveDone, liveTick } from './live-save.js';
 import { startMuteWatch } from '../dev/collect/background/mute-watch.js';
@@ -96,6 +96,8 @@ async function noteInstallType() {
 const devStarted = noteInstallType();
 // Dev version: the mute watch (mute-watch.js) records what end-watch.js sees.
 devStarted.then(startMuteWatch);
+// A stream found live is followed at once: the computer may sleep again before the next look.
+runListeners.push(() => devStarted.then(liveTick));
 // Deletions still waiting when the browser closed, or the extension was updated.
 api.runtime.onStartup.addListener(deleteDue);
 api.runtime.onInstalled.addListener(deleteDue);
@@ -184,9 +186,19 @@ api.runtime.onStartup.addListener(() => {
 api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return undefined;
   if (msg.vu === VU_AUTOSAVE_DONE) {
-    const { run, vodId, ok, error, muted, restorable, saved, bytes } = msg.result || {};
+    const { run, vodId, ok, error, muted, restorable, unknown, saved, bytes } = msg.result || {};
     devRunUpdate(run, (r) => {
-      (r.vods || (r.vods = [])).push({ vodId, at: Date.now(), ok: !!ok, error, muted, restorable, saved, bytes });
+      (r.vods || (r.vods = [])).push({
+        vodId,
+        at: Date.now(),
+        ok: !!ok,
+        error,
+        muted,
+        restorable,
+        unknown,
+        saved,
+        bytes,
+      });
     });
     recordResult(msg.result);
     stillBusy().catch(() => {});

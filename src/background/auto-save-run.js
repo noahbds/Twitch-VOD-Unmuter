@@ -78,6 +78,7 @@ export function check(force, kind = force ? 'asked' : 'alarm', only = null) {
     runningPartial = !!only;
     running = checkLogged(force, kind, only).finally(() => {
       running = null;
+      for (const fn of runListeners) fn();
     });
     return running;
   }
@@ -101,6 +102,9 @@ export function check(force, kind = force ? 'asked' : 'alarm', only = null) {
   }
   return queued;
 }
+
+/** Called after each run, when Twitch's list of VODs was just read: a stream may be newly live. */
+export const runListeners = [];
 
 /** The VODs asked for in the menu that no run gave a result for yet (save-asked.js). */
 const askedVods = (state) =>

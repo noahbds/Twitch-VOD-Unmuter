@@ -1,5 +1,6 @@
 // Dev version. Pure: the auto-save channels, most at risk first, and how
 // long Twitch keeps each one's originals.
+import { stillThere } from '../race.js';
 import { vodList } from './vods.js';
 
 // Channels.
@@ -52,11 +53,10 @@ export function channels(d) {
     c.bytes += v.stat ? v.stat.bytes : 0;
     c.last = Math.max(c.last, v.last);
     for (const x of v.checks)
-      if (x.endedAt && x.at > x.endedAt && x.muted)
+      if (x.endedAt && x.at > x.endedAt && stillThere(x).of)
         (c.checks || (c.checks = [])).push({
           hours: Math.round((x.at - x.endedAt) / 36e4) / 10,
-          left: x.restorable,
-          of: x.muted,
+          ...stillThere(x),
         });
     for (const x of v.checks.length || !v.stat ? [] : v.stat.checks)
       if (v.endedAt && x.t > v.endedAt && x.muted)

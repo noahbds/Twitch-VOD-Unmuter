@@ -83,10 +83,11 @@ export function readQualities(master, masterUrl) {
 
 /** A file's bytes; null when Twitch doesn't have it. Throws when it gave no answer (3 tries). */
 async function download(url) {
+  const [file] = url.split('#');
   let why = 'no answer';
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const r = await timedFetch(url);
+      const r = await timedFetch(file);
       if (r.ok) {
         const bytes = await readBody(r);
         saveLimited.calm();
@@ -161,6 +162,35 @@ const memoryMb = () => {
   return m ? Math.round(m.usedJSHeapSize / 1e6) : null;
 };
 
+/** At the end of a video quality's list: its parts are read in the audio-only folder (unlistedAudio). */
+const IN_AUDIO = '#audio_only';
+/**
+ * The audio-only files of a recording whose list of qualities leaves them out:
+ * Twitch often has them anyway (seen 2027-01: kamet0, samueletienne). Their
+ * own list may be missing too, so the smallest video quality's is read: the
+ * parts have the same numbers. { url, text, ext }, or null without such files.
+ */
+async function unlistedAudio(qualities) {
+  const video = qualities[qualities.length - 1];
+  if (!video) return null;
+  const bytes = await download(video.url);
+  if (!bytes) throw new Error("the recording's list is gone");
+  const text = new TextDecoder().decode(bytes);
+  const { parts } = readParts(text);
+  if (!parts.length) throw new Error('the recording has no part yet');
+  const url = video.url + IN_AUDIO;
+  const { base } = foldersOf(url);
+  let silent = false;
+  for (const p of spread(parts, SAMPLES))
+    for (const name of namesOf(p)) {
+      const there = await exists(base + name);
+      if (there) return { url, text, ext: p.ext };
+      if (there === null) silent = true;
+    }
+  if (silent) throw new Error('no answer about the audio-only files');
+  return null;
+}
+
 /**
  * The list of a VOD's audio-only parts: { url, base, text, qualities }.
  * Its address goes on working for the whole stream, so the one kept from the
@@ -174,14 +204,19 @@ async function audioList(vodId, kept) {
   const { master, masterUrl } = await openVod(vodId, () => {});
   const qualities = readQualities(master, masterUrl);
   const audio = qualities.find((q) => q.dir === 'audio_only');
-  if (!audio) return { left: 'no audio-only file' };
+  if (!audio) {
+    const found = await unlistedAudio(qualities);
+    if (!found) return { left: 'no audio-only file' };
+    return { ...found, qualities: [...qualities, { dir: 'audio_only', url: found.url, ext: found.ext }] };
+  }
   const bytes = await download(audio.url);
   if (!bytes) throw new Error("the audio-only file's list is gone");
   return { url: audio.url, text: new TextDecoder().decode(bytes), qualities };
 }
 /** The folder of a list of parts, and the VOD's (its key in storage). */
 function foldersOf(url) {
-  const base = url.split('?')[0].replace(/[^/]+$/, '');
+  const own = url.split(/[?#]/)[0].replace(/[^/]+$/, '');
+  const base = url.endsWith(IN_AUDIO) ? own.replace(/[^/]+\/$/, 'audio_only/') : own;
   const [vod] = base.split('/').slice(-3);
   return { base, vod };
 }

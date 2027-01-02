@@ -279,6 +279,7 @@ export async function findWork(
           !rec.done &&
           !live &&
           !rec.lagChecks &&
+          !rec.unknown &&
           s &&
           s.restorable > 0 &&
           s.segments + (s.heardGone || 0) >= s.restorable &&
@@ -312,6 +313,7 @@ export async function findWork(
           mutedSeconds !== null &&
           rec.checkedMutedSeconds === mutedSeconds &&
           !rec.error &&
+          !rec.unknown &&
           (rec.saved || 0) >= (rec.restorable || 0) &&
           rec.lastRun
         ) {
