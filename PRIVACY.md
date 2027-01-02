@@ -1,6 +1,6 @@
 # Privacy policy: Twitch VOD Unmuter
 
-*Last updated: December 30, 2026*
+*Last updated: January 1, 2027*
 
 Twitch VOD Unmuter is a browser extension that restores the sound in muted
 parts of Twitch VODs. This policy explains what data it handles. In short:
@@ -32,7 +32,7 @@ problem* opens a GitHub issue that you can read, change and submit, or close.
 | **Recent auto-save activity** (the last 200 results: VOD number, title, channel, time, how much was saved, or the error) | To show what auto-save did in the extension's menu | Your browser's extension storage, on this device only. Never uploaded. The oldest are removed past 200; deleted with the extension |
 | **Streams saved live** (the last 40: VOD number, title, channel, times, how much was stored) and the channels chosen, with why | To show in the extension's menu what is being saved, and to know when to delete it | Your browser's extension storage, on this device only. Never uploaded. The oldest are removed past 40; deleted with the extension |
 | **Saved audio you just deleted** (which VODs) | So you can undo it for 30 seconds | Your browser's extension storage, on this device only. Removed once the audio is deleted, or the deletion undone |
-| **Diagnostic report** | Only when you click *Report a problem* or *Copy report*: version, browser, settings, the VOD open in the Twitch tab, its result and recent log lines, and auto-save's errors (with the VOD's number and channel) | *Report a problem* opens GitHub's new issue page with it filled in: GitHub receives it when the page opens, and it becomes public only if you submit the issue. Other VODs and channels aren't named in it. *Copy report* only copies it to your clipboard, whole: with the list of your recently auto-saved VODs, and log lines that can name them. It contains no login token |
+| **Diagnostic report** | Only when you click *Report a problem* or *Copy report*: version, browser, settings, the VOD open in the Twitch tab, its result, what its player asked Twitch for and how long that took (no addresses), and recent log lines, and auto-save's errors (with the VOD's number and channel) | *Report a problem* opens GitHub's new issue page with it filled in: GitHub receives it when the page opens, and it becomes public only if you submit the issue. Other VODs and channels aren't named in it. *Copy report* only copies it to your clipboard, whole: with the list of your recently auto-saved VODs, and log lines that can name them. It contains no login token |
 | **Notifications** (optional, off by default) | To tell you when auto-save saved a VOD, or couldn't | Shown by your browser. Nothing is sent |
 
 ## What the extension does not do

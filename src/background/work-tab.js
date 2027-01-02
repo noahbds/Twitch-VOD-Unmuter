@@ -67,10 +67,11 @@ export async function runsThisBuild(tab) {
 let picking = Promise.resolve();
 /**
  * A Twitch tab to work in: { tab, opened } (`opened`: it's our own), or
- * { noAccess: true } (Firefox: the extension isn't allowed on twitch.tv, so
+ * { noAccess: true } (the extension isn't allowed on twitch.tv, so
  * no page of it would answer), or null (none open, and `open` is false).
  * `front`: prefer the tab the user is looking at (the menu); otherwise one
  * they aren't (auto-save).
+ * `viewed`: never our own (the diagnostic report is about the viewer's page).
  * `current`: only one whose page runs this build's code (auto-save), or our
  * own; { oldPage: true } when the open ones don't and `open` is false.
  * `fresh`: not one that is already open (dev version: they run older code).
@@ -89,14 +90,18 @@ function queued(fn) {
 }
 
 /** pickTab, once it's its turn. */
-async function pickTabNow({ open, front = false, fresh = false, current = false } = {}) {
+async function pickTabNow({ open, front = false, fresh = false, current = false, viewed = false } = {}) {
   if (!(await hasTwitchAccess(api))) return { noAccess: true };
   const own = await ownTabNow();
-  if (own) return { tab: own, opened: true };
+  if (own && !viewed) return { tab: own, opened: true };
   await closeStrayNow();
   const tabs = (await api.tabs.query({ url: TWITCH_TABS }).catch(() => [])).filter((t) => !isWorkTab(t));
   if (tabs.length && !fresh) {
-    tabs.sort(front ? (a, b) => b.active - a.active : (a, b) => a.active - b.active || a.audible - b.audible);
+    tabs.sort(
+      front
+        ? (a, b) => b.active - a.active || (b.lastAccessed || 0) - (a.lastAccessed || 0)
+        : (a, b) => a.active - b.active || a.audible - b.audible,
+    );
     const usable = current ? await Promise.all(tabs.map(runsThisBuild)) : [true];
     const i = usable.indexOf(true);
     if (i >= 0) return { tab: tabs[i], opened: false };

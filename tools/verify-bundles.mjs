@@ -298,7 +298,9 @@ export async function uiSandboxCheck(uiCode, opts = {}) {
       href: 'https://www.twitch.tv/videos/1',
     },
     navigator: { userAgent: 'Mozilla/5.0 Chrome/140.0' },
+    performance,
     document: {
+      visibilityState: 'visible',
       cookie: '',
       title: 'Stream - Twitch',
       readyState: 'complete',

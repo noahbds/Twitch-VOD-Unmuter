@@ -5,7 +5,7 @@
 // the extension's copy of the list first, see src/pages/menu/saved-audio-tab.js.)
 import { noteDeleted } from './leave-alone.js';
 import { menuUsedOwnTab, pickTab, sendToTab } from './work-tab.js';
-import { ACTION_DELETE, ACTION_LIST, VU_STORAGE } from '../common/messages.js';
+import { ACTION_DELETE, ACTION_DIAG, ACTION_LIST, VU_STORAGE } from '../common/messages.js';
 
 /**
  * Dev version (src/dev/collect/background/background-tools.js): the Dev page's requests need a
@@ -16,11 +16,12 @@ export const relayHooks = { dev: null };
 /**
  * Sends a request of the menu to a Twitch tab and returns its answer. After
  * deleting saved audio, auto-save leaves those VODs alone from now on
- * (leave-alone.js); their Twitch ids come from the list. `quiet`: the Dev
- * page's live view doesn't keep our tab open.
+ * (leave-alone.js); their Twitch ids come from the list. The diagnostic report
+ * comes from the Twitch page the viewer looked at last, not from our own tab.
+ * `quiet`: the Dev page's live view doesn't keep our tab open.
  */
 export async function askTwitchTab(request, open) {
-  let picked = await pickTab({ open, front: true });
+  let picked = await pickTab({ open, front: true, viewed: request.action === ACTION_DIAG });
   if (relayHooks.dev) picked = await relayHooks.dev(request, picked, open);
   if (picked && picked.oldPage) return { oldPage: true, error: 'the open Twitch tabs run older extension code' };
   if (picked && picked.noAccess) return { noAccess: true, error: 'no access to twitch.tv' };

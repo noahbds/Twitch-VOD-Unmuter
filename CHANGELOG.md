@@ -17,6 +17,23 @@
 - Fewer lost requests: on most VODs, audio-only's original file is asked for
   before its backup, which is nearly never there.
 
+## 3.3.3 (2027-01-01)
+
+- **Live streams: the extension no longer touches their player.** It added its
+  code there too, for nothing, which may be why streams could stay on a black
+  screen while it was on. It now only does so for VODs.
+  - A VOD opened from a live page may load a second time, once, to be unmuted.
+- **Fixed: the menu said the extension wasn't allowed on twitch.tv when it was**,
+  and auto-save stopped, if the browser allowed it on www.twitch.tv only (Chrome:
+  *Site access*). That message also named Firefox in every browser.
+- **The diagnostic report says much more about a video that doesn't start:** each
+  thing the player asked for, how long Twitch took, how long the extension took,
+  and what nobody answered; how much is loaded; whether other code changed the
+  player; the sites the extension is allowed on.
+  - It is about the Twitch tab you looked at last. It could be about the
+    extension's own background tab.
+  - The player is no longer missing from it when the browser's storage hangs.
+
 ## 3.3.2 (2026-12-29)
 
 - **New: *Report a problem* does the work for you.** In the menu's *Help* tab

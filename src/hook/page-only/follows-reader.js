@@ -3,6 +3,7 @@
 
 import { scope } from '../../common/global-scope.js';
 import { devHooks, IS_PAGE, realFetch } from '../base/hook-state.js';
+import { noteOurs } from '../base/other-code.js';
 import { log } from '../base/hook-log.js';
 import { CLIENT_ID } from '../../common/twitch-names.js';
 import { twitchLogin } from './twitch-login.js';
@@ -55,6 +56,7 @@ if (IS_PAGE) {
     noteTwitchRequest(input, init);
     return wrapped.apply(this, arguments);
   };
+  noteOurs('fetch');
 }
 
 /** 2,000 channels */

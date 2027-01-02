@@ -1,3 +1,10 @@
+import { log } from '../base/hook-log.js';
+import { isLivePage } from '../../common/live-page.js';
+import { noteOurs } from '../base/other-code.js';
+
+/** The player workers started in this page: { hooked, live, error } (`live`: left alone, on a live page), for the diagnostic report (ui/diagnostics.js). */
+const playerWorkers = (globalThis.__vodUnmuterWorkers = []);
+
 /**
  * Page only (src/hook/page-only/): never part of the player worker's copy of the hook.
  *
@@ -16,6 +23,8 @@
  * synchronous request (slow, and a console warning in Firefox). Only Blobs that can be a worker's code are read: no type, or a script type,
  *   and not huge. Images, video and other data made into Blobs on twitch.tv are
  *   left alone (decoding them would only make garbage).
+ * On a live page (common/live-page.js) nothing is added: the player and every
+ * other worker get exactly what Twitch gave.
  */
 export function hookPlayerWorkers(hookSource) {
   const MARK = '__vodUnmuterHooked';
@@ -57,7 +66,7 @@ export function hookPlayerWorkers(hookSource) {
         const decoded = list.length && mayBeCode(list, options) ? list.map(partToText) : [];
         if (decoded.length && decoded.every((s) => s !== null)) {
           text = decoded.join('');
-          if (isPlayerWorkerCode(text) && !text.includes(MARK)) {
+          if (isPlayerWorkerCode(text) && !text.includes(MARK) && !isLivePage(location.href)) {
             parts = [hookSource].concat(list);
             text = hookSource + text;
           }
@@ -94,11 +103,15 @@ export function hookPlayerWorkers(hookSource) {
      */
     constructor(scriptURL, options) {
       let finalURL = scriptURL;
+      let player = null;
       try {
         const isModule = !!(options && options.type === 'module');
         const src = scriptURL instanceof URL ? scriptURL.href : String(scriptURL);
         let code = null;
-        if (src.startsWith('blob:')) {
+        if (isLivePage(location.href)) {
+          const text = urlText.get(src) || src;
+          if (isPlayerWorkerCode(text)) player = { hooked: text.includes(MARK), live: true, error: '' };
+        } else if (src.startsWith('blob:')) {
           let text = urlText.get(src);
           if (text === undefined && !isModule) {
             const xhr = new XMLHttpRequest();
@@ -107,8 +120,10 @@ export function hookPlayerWorkers(hookSource) {
             xhr.send();
             text = xhr.responseText;
           }
+          if (text !== undefined && isPlayerWorkerCode(text)) player = { hooked: true, live: false, error: '' };
           if (text !== undefined && !text.includes(MARK)) code = hookSource + text;
         } else if (isPlayerWorkerCode(src)) {
+          player = { hooked: true, live: false, error: '' };
           const href = JSON.stringify(new URL(src, location.href).href);
           code = hookSource + (isModule ? `import ${href};` : `importScripts(${href});`);
         }
@@ -116,8 +131,17 @@ export function hookPlayerWorkers(hookSource) {
       } catch (e) {
         console.warn('[VOD Unmuter] could not wrap worker, using the original', e);
         finalURL = scriptURL;
+        if (player) player.hooked = false;
       }
       super(finalURL, options);
+      if (!player) return;
+      playerWorkers.push(player);
+      if (playerWorkers.length > 10) playerWorkers.shift();
+      this.addEventListener('error', (e) => {
+        player.error = e.message || 'no reason given';
+        log('warn', `Twitch's player worker had an error: ${player.error}`);
+      });
     }
   };
+  noteOurs('Worker', 'Blob');
 }

@@ -317,10 +317,10 @@ export const TEXTS = {
   'Copy report': { es: 'Copiar informe', fr: 'Copier le rapport', ru: 'Скопировать отчёт' },
   'Twitch VOD Unmuter': { es: 'Twitch VOD Unmuter', fr: 'Twitch VOD Unmuter', ru: 'Twitch VOD Unmuter' },
   'Status: checking': { es: 'Estado: comprobando', fr: 'État\u00a0: vérification', ru: 'Состояние: проверка' },
-  "<1>Firefox doesn't let the extension run on twitch.tv.</1> Nothing works until you allow it.": {
-    es: '<1>Firefox no deja que la extensión funcione en twitch.tv.</1> Nada funcionará hasta que lo permitas.',
-    fr: "<1>Firefox n'autorise pas l'extension sur twitch.tv.</1> Rien ne fonctionne tant que vous ne l'autorisez pas.",
-    ru: '<1>Firefox не разрешает расширению работать на twitch.tv.</1> Пока вы не разрешите, ничего работать не будет.',
+  "<1>The extension isn't allowed to run on twitch.tv.</1> Nothing works until you allow it.": {
+    es: '<1>La extensión no tiene permiso para funcionar en twitch.tv.</1> Nada funcionará hasta que lo permitas.',
+    fr: "<1>L'extension n'est pas autorisée sur twitch.tv.</1> Rien ne fonctionne tant que vous ne l'autorisez pas.",
+    ru: '<1>Расширению не разрешено работать на twitch.tv.</1> Пока вы не разрешите, ничего работать не будет.',
   },
   Allow: { es: 'Permitir', fr: 'Autoriser', ru: 'Разрешить' },
   'Settings from before you reinstalled were found.': {
@@ -870,10 +870,10 @@ export const TEXTS = {
     fr: "Ouvrez n'importe quelle VOD Twitch\u00a0: les parties muettes sont lues avec leur son, tant que Twitch l'a encore.",
     ru: 'Откройте любую запись на Twitch: заглушённые части воспроизводятся со звуком, пока он ещё есть у Twitch.',
   },
-  "<1>Firefox doesn't let the extension run on twitch.tv yet.</1> Nothing works until you allow it. <2>Allow</2>": {
-    es: '<1>Firefox aún no deja que la extensión funcione en twitch.tv.</1> Nada funcionará hasta que lo permitas. <2>Permitir</2>',
-    fr: "<1>Firefox n'autorise pas encore l'extension sur twitch.tv.</1> Rien ne fonctionne tant que vous ne l'autorisez pas. <2>Autoriser</2>",
-    ru: '<1>Firefox пока не разрешает расширению работать на twitch.tv.</1> Пока вы не разрешите, ничего работать не будет. <2>Разрешить</2>',
+  "<1>The extension isn't allowed to run on twitch.tv yet.</1> Nothing works until you allow it. <2>Allow</2>": {
+    es: '<1>La extensión aún no tiene permiso para funcionar en twitch.tv.</1> Nada funcionará hasta que lo permitas. <2>Permitir</2>',
+    fr: "<1>L'extension n'est pas encore autorisée sur twitch.tv.</1> Rien ne fonctionne tant que vous ne l'autorisez pas. <2>Autoriser</2>",
+    ru: '<1>Расширению пока не разрешено работать на twitch.tv.</1> Пока вы не разрешите, ничего работать не будет. <2>Разрешить</2>',
   },
   "What it can and can't do": {
     es: 'Qué puede y qué no puede hacer',

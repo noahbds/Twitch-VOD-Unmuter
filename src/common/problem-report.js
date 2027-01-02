@@ -101,7 +101,7 @@ export function issueUrl(text) {
   const own = { vod, channel: watchedChannel(parts.head) };
   const head = parts.head
     .filter((l) => !/^ {2}- VOD \d+ \(/.test(l) || /, error: /.test(l))
-    .map((l) => cut(/^ {2}- \w+ job /.test(l) ? withoutOthers(l, own) : l, MAX_HEAD_LINE));
+    .map((l) => cut(/^ {2}- \w+ (job|step) /.test(l) ? withoutOthers(l, own) : l, MAX_HEAD_LINE));
   const log = parts.log.map((l) => cut(withoutOthers(l, own), MAX_LINE));
   const urlWith = (report) =>
     `${REPO}/issues/new?` +

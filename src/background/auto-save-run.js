@@ -292,7 +292,7 @@ async function checkRun(force, kind, runId, only = null) {
   if (picked && picked.noAccess) {
     log(
       'warn',
-      `auto-save: ${work.length} VOD(s) to save, waiting: the extension isn't allowed on twitch.tv (Firefox: open the menu and click Allow)`,
+      `auto-save: ${work.length} VOD(s) to save, waiting: the extension isn't allowed on twitch.tv (open the menu and click Allow)`,
     );
     await updateState((state) => {
       state.note = "The extension isn't allowed on twitch.tv: click Allow at the top of this menu";

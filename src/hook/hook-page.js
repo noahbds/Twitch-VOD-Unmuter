@@ -9,6 +9,7 @@ import './page-only/auto-save-runner.js';
 import { hookPlayerWorkers } from './page-only/worker-injection.js';
 import { startPageBridge } from './page-only/page-bridge.js';
 import { startStoreRelay } from './page-only/store-relay.js';
+import { watchVodAfterLive } from './page-only/vod-after-live.js';
 // Dev version only: empty in the release build (build.mjs).
 import '../dev/collect/page/page-tools.js';
 
@@ -39,3 +40,4 @@ import '../dev/collect/page/page-tools.js';
 hookPlayerWorkers('self.__vodUnmuterTab = ' + JSON.stringify(globalThis.__vodUnmuterTab) + ';\n' + __VU_WORKER_HOOK__);
 startStoreRelay();
 startPageBridge();
+watchVodAfterLive();

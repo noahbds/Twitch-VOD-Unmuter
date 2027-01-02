@@ -112,8 +112,8 @@ function stripSsaiFromGqlBody(rawReqBody) {
   return touched ? JSON.stringify(parsed) : rawReqBody;
 }
 
-/** The answer with a VOD's token: when it has ads put in by Twitch's servers, asks for one without. Else, or if that fails, as it was. */
-export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
+/** The answer with a VOD's token: when it has ads put in by Twitch's servers, asks for one without. Else, or if that fails, as it was. `note`: told how it went, for the diagnostic report. */
+export async function maybeStripVodSsai(input, init, url, res, rawReqBody, note = () => {}) {
   if (!res.ok || !rawReqBody || !/(?:videoPlaybackAccessToken|PlaybackAccessToken)/.test(rawReqBody)) return res;
   let info = null;
   let limit = null;
@@ -211,6 +211,7 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
             newToken: info2.token,
           }),
         );
+        note('with ads, replaced by one without');
         return r2;
       }
       log(
@@ -235,6 +236,7 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
         Object.assign(baseData, { outcome: 'fallback' }),
       );
     }
+    note(`with ads, kept: asked for one without, ${r2.ok ? 'not given' : `refused (${r2.status})`}`);
   } catch (e) {
     if (info && info.ssaiEnabled) {
       const ms = Date.now() - t0;
@@ -254,6 +256,7 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
         error: String((e && e.message) || e),
       });
     }
+    note(`with ads, kept: asked for one without, ${(e && e.message) || e}`);
   } finally {
     if (limit) limit.done();
   }
@@ -263,11 +266,11 @@ export async function maybeStripVodSsai(input, init, url, res, rawReqBody) {
 /**
  * The direct playlist for an SSAI master playlist, or null (then Twitch's
  * answer is used). The token is asked with the viewer's login when there is
- * one: anonymous tokens stop at 1080p (ssai-token.js).
+ * one: anonymous tokens stop at 1080p (ssai-token.js). `note`: as above.
  * - The player called its own request off (it left the VOD, or asked again):
  *   nothing failed, and the VOD it plays next gets its own bypass.
  */
-export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
+export async function maybeUnwrapWeaverMaster(playlistUrl, text, init, note = () => {}) {
   const idMatch = String(playlistUrl || '').match(VOD_MASTER_RE);
   if (!idMatch || !/\/v\d+\/vod\//.test(text)) return null;
   const vodId = idMatch[1];
@@ -318,6 +321,7 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
         `master SSAI fallback failed: GQL HTTP ${got.status} (${ms} ms)`,
         Object.assign({}, baseData, { outcome: 'fallback', ms, status: got.status }),
       );
+      note(`with ads, kept: no token for one without (${got.status})`);
       return null;
     }
     const tok = got.tok;
@@ -330,6 +334,7 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
         `master SSAI fallback failed: no token (${ms} ms)`,
         Object.assign({}, baseData, { outcome: 'fallback', ms }),
       );
+      note(`with ads, kept: no token for one without (${got.status || 'no status'})`);
       return null;
     }
     const u2 = new URL(playlistUrl);
@@ -347,6 +352,7 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
         `master SSAI fallback failed: usher HTTP ${r2.status} (${ms} ms)`,
         Object.assign({}, baseData, { outcome: 'fallback', ms, status: r2.status }),
       );
+      note(`with ads, kept: the one without was refused (${r2.status})`);
       return null;
     }
     step = 'read';
@@ -388,6 +394,7 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
           gained: diff.gained,
         }),
       );
+      note('with ads, replaced by the one without');
       return { res: r2, text: t2, url: r2.url || u2.href };
     }
     log('warn', `VOD ${vodId}: SSAI master fallback still returned /v1/vod/ (${ms} ms)`);
@@ -403,7 +410,9 @@ export async function maybeUnwrapWeaverMaster(playlistUrl, text, init) {
         directList: variantsOf(t2),
       }),
     );
+    note('with ads, kept: the other one had ads too');
   } catch (e) {
+    note(`with ads, kept: ${(e && e.message) || e}`);
     const ms = Date.now() - t0;
     const error = String((e && e.message) || e);
     if ((init && init.signal && init.signal.aborted) || (e && e.name === 'AbortError') || /abort|cancel/i.test(error)) {

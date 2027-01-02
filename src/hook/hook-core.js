@@ -4,6 +4,7 @@
 // after the ones it imports. build.mjs wraps each bundle in a guard, so a page
 // or worker that already has the hook (`__vodUnmuterHooked`) skips it.
 import { scope } from '../common/global-scope.js';
+import './base/other-code.js';
 import './base/log-names.js';
 import './base/per-vod-notes.js';
 import { renditions } from './base/hook-state.js';
