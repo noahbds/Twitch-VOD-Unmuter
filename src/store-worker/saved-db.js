@@ -70,6 +70,7 @@ function mergeInfo(info, m) {
   if (m.muted && !info.muted) {
     info.muted = m.muted;
     info.restorable = m.restorable || 0;
+    if (m.unknown) info.unknown = m.unknown;
   }
   if (typeof m.behind === 'number' && !(info.behind >= m.behind)) info.behind = m.behind;
   return info;

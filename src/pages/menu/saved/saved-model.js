@@ -31,7 +31,7 @@ export const amount = (vods) => `${tn(vods.length, '{n} VOD', '{n} VODs')}, ${si
 export function coverage(v) {
   const saved = v.segments || 0;
   const total = Math.max(v.muted || 0, saved);
-  const lost = Math.min(total - saved, Math.max(0, (v.muted || 0) - (v.restorable || 0)));
+  const lost = Math.min(total - saved, Math.max(0, (v.muted || 0) - (v.restorable || 0) - (v.unknown || 0)));
   const heard = Math.min(total - saved - lost, v.heardGone || 0);
   const left = total - saved - lost - heard;
   const text =

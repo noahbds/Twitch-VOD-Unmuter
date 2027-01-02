@@ -14,7 +14,7 @@ function entryText(x) {
       text: t('Not saved: {why}', { why: shownError(x.error) }),
       tone: /subscriber-only/i.test(x.error) ? '' : 'bad',
     };
-  const gone = x.muted - x.restorable;
+  const gone = x.muted - x.restorable - (x.unknown || 0);
   const text = [
     x.saved ? `${tn(x.saved, '{n} part saved', '{n} parts saved')}, ${mb(x.bytes)}` : t('Nothing saved'),
     gone > 0 && tn(gone, '{n} already deleted by Twitch', '{n} already deleted by Twitch'),
